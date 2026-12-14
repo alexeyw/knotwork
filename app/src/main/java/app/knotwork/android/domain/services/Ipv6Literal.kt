@@ -26,11 +26,12 @@ package app.knotwork.android.domain.services
  * - `fc00::/7` — unique local addresses, the IPv6 counterpart of the RFC 1918 ranges
  *   (RFC 4193).
  * - `200::/7` — the range the Yggdrasil overlay network gives its nodes and their subnets.
- *   Traffic inside it is encrypted end to end by the overlay itself, which is why plain HTTP to
- *   such an address is not unencrypted on the wire.
+ *   The project documents its traffic as encrypted end to end by the overlay; that is the
+ *   reason plain HTTP to such an address is offered for approval, and it is the project's
+ *   statement, not something this app checks.
  *
- * Link-local addresses (`fe80::/10`) are left out: without a zone id they cannot be reached,
- * and with one neither this reader nor OkHttp accepts them.
+ * Link-local addresses (`fe80::/10`) are left out: such an address is written with a zone id,
+ * and neither this reader nor OkHttp accepts one.
  */
 object Ipv6Literal {
 
