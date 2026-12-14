@@ -23,6 +23,10 @@ details.
   Until now every IPv6 address was refused as public, with nothing to approve.
   Link-local addresses (`fe80::/10`) and all other IPv6 addresses are still
   refused over `http`. ([#639](https://github.com/alexeyw/knotwork/issues/639))
+- **Links in the issue forms are absolute.** The bug-report and feature-request
+  forms pointed at the FAQ, troubleshooting, extending and security documents
+  with relative links, which a reporter found dead
+  ([#639](https://github.com/alexeyw/knotwork/issues/639)).
 
 ## [0.15.0] - 2026-11-15
 
