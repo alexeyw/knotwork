@@ -103,6 +103,7 @@ Only Kotlin files appear inside the generated blocks.
     - `StagedDatabasePreparerFailureTest.kt` - How `SqlCipherStagedDatabasePreparer` names a failure of the staged database's work: a full disk anywhere in the chain is the phone being full, never a damaged archive; anything else is a database that cannot be used.
   - `engine/` - Tests for the inference engines, client factories and the task queue.
     - `CloudModelListGuardTest.kt` - The cloud model lists against Koog's own catalogue: every model the app offers is one of Koog's chat constants, and every chat constant Koog declares for the four providers it lists is either offered or left out here with a reason.
+    - `Ipv6LoopbackServerEndToEndTest.kt` - A server the user runs at an IPv6 address, reached on the wire through the production `KoogClientFactory`: the address is typed as a bracketed literal, judged by `ModelNetworkGate` and by the transport's per-hop rule, and then has to be the address the client connects to.
     - `KoogClientFactoryTest.kt` - Tests for KoogClientFactory.
     - `KoogClientFactoryTimeoutTest.kt` - Guards the network deadlines applied to cloud clients.
     - `KoogCloudLlmModelResolverTest.kt` - Unit tests for `KoogCloudLlmModelResolver` — the model object a Cloud node sends, resolved from the saved id through `KoogCloudModelCatalog`, the same answer the screens show.
@@ -440,6 +441,7 @@ Only Kotlin files appear inside the generated blocks.
     - `EnglishChatSystemRows.kt` - `ChatSystemRows` with the English values of the resources, for tests that run without resources.
     - `EnglishDefaultNames.kt` - `DefaultNames` with the English values of the resources, for tests that run without resources.
     - `HttpRequestPolicyTest.kt` - Unit tests for `HttpRequestPolicy` — the pure security policy behind the `http_request` tool.
+    - `Ipv6LiteralTest.kt` - Unit tests for `Ipv6Literal` — the strict reading of an IPv6 address and the three ranges the app treats as this device or a private network.
     - `KMeansClustererTest.kt` - Unit tests for `KMeansClusterer`.
     - `LocalOnlyPolicyTest.kt` - Unit tests for `LocalOnlyPolicy` — which model endpoints stay reachable while "Block network from local model" is on.
     - `McpToolRoutingTest.kt` - Pins the one rule for which MCP server answers a tool name: a device tool wins, then the first server in the user's order with the name switched on.

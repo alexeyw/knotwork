@@ -26,6 +26,9 @@ class LocalOnlyPolicyTest {
             "http://192.168.1.42:11434",
             "HTTPS://192.168.1.42:11434",
             "https://user:pw@192.168.1.42:11434",
+            "http://[::1]:11434",
+            "https://[fd00::1]:11434",
+            "http://[200:1234:5678::1]:11434",
         ).forEach { url -> assertTrue("$url should be local", LocalOnlyPolicy.isLocalEndpoint(url)) }
     }
 
@@ -57,12 +60,14 @@ class LocalOnlyPolicyTest {
 
     @Test
     fun `given addresses outside the supported literal forms when judged then they are not local`() {
-        // Tailscale's CGNAT range, IPv6 and non-decimal IPv4 spellings are refused rather
-        // than parsed: the documented rule is localhost plus private IPv4 in plain decimal.
+        // Tailscale's CGNAT range, public and link-local IPv6, IPv4 written inside an IPv6
+        // literal and non-decimal IPv4 spellings are refused rather than parsed.
         listOf(
             "https://100.100.1.1:11434",
-            "https://[::1]:11434",
-            "https://[fd00::1]:11434",
+            "https://[2001:db8::1]:11434",
+            "https://[fe80::1]:11434",
+            "https://[::ffff:192.168.1.42]:11434",
+            "https://[fd00::1].evil.example",
             "https://010.0.0.1",
             "https://0x7f.0.0.1",
             "https://127.1",

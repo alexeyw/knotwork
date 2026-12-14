@@ -3088,10 +3088,12 @@ Basic:
   - **A server you run** — Ollama or an OpenAI-compatible server — answers only
     when its address is `localhost` or a private IP
     address (`127.x.x.x`, `10.x.x.x`, `172.16.x.x`–`172.31.x.x`,
-    `192.168.x.x`), over `http` or `https`. A server on the internet is refused
+    `192.168.x.x`; in IPv6 `[::1]`, unique local `[fc00:…]`–`[fdff:…]` and
+    Yggdrasil `[200:…]`–`[3ff:…]`), over `http` or `https`. A server on the internet is refused
     even over `https`, and so is **any host name** — `ollama.lan`, `nas.local` —
     because a name says nothing about where it resolves; type the IP address
-    instead. Tailscale (`100.x.x.x`) and IPv6 addresses are refused too. A Cloud
+    instead. Tailscale (`100.x.x.x`), link-local IPv6 (`[fe80:…]`) and every
+    other IPv6 address are refused too. A Cloud
     step that hits the restriction fails and names the refused address.
   - **One tool is affected: `search_tool`.** The built-in Wikipedia lookup is
     withheld from the model while the restriction is on, and a pipeline step

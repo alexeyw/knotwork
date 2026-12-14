@@ -13,6 +13,17 @@ details.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A server at a private IPv6 address can be used over plain `http`.** An
+  Ollama, OpenAI-compatible or MCP server at `[::1]`, at a unique local
+  address (`fc00::/7`) or at a Yggdrasil address (`200::/7`) is now treated
+  like one at a private IPv4 address: the app asks once to approve the
+  unencrypted address, and *Block network from local model* lets it through.
+  Until now every IPv6 address was refused as public, with nothing to approve.
+  Link-local addresses (`fe80::/10`) and all other IPv6 addresses are still
+  refused over `http`. ([#639](https://github.com/alexeyw/knotwork/issues/639))
+
 ## [0.15.0] - 2026-11-15
 
 ### Changed

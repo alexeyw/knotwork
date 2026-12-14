@@ -982,8 +982,9 @@ The defences are layered so that no single one has to be perfect:
   stripped when a redirect crosses to a different host. A redirect cannot be
   used to slip past the allowlist.
 - **Transport floor.** Public hosts must use `https`; cleartext `http` is
-  permitted only for loopback / private-LAN addresses written as plain decimal
-  IPv4 literals (the same rule the app applies to a local Ollama or MCP server;
+  permitted only for loopback / private addresses written as literals — plain
+  decimal IPv4, or IPv6 `::1`, `fc00::/7` and the Yggdrasil range `200::/7` (the
+  same rule the app applies to a local Ollama or MCP server;
   the platform network-security config permits cleartext app-wide, because it
   cannot express "any private address"). The shared client that model
   downloads and discovery use enforces the same floor on **every hop**,

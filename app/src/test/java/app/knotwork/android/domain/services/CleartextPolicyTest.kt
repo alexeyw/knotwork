@@ -88,6 +88,10 @@ class CleartextPolicyTest {
             "http://172.16.0.9:11434",
             "http://172.31.255.1:11434",
             "http://192.168.0.5:11434",
+            "http://[::1]:11434",
+            "http://[fd12:3456::1]:11434",
+            "http://[200:1234:5678::1]:11434/v1",
+            "http://[300:1234::1]",
         ).forEach { url ->
             assertTrue(
                 "$url should be approvable, not refused outright",
@@ -106,6 +110,55 @@ class CleartextPolicyTest {
                 CleartextPolicy.Verdict.PublicRefused,
                 CleartextPolicy.classify(url, emptySet()),
             )
+        }
+    }
+
+    @Test
+    fun `given a public or link-local IPv6 address when classified then it is refused`() {
+        listOf(
+            "http://[2001:db8::1]:11434",
+            "http://[400::1]:11434",
+            "http://[fe80::1]:11434",
+            "http://[fe80::1%25wlan0]:11434",
+            "http://[::ffff:192.168.1.42]:11434",
+        ).forEach { url ->
+            assertEquals(
+                "$url should be refused",
+                CleartextPolicy.Verdict.PublicRefused,
+                CleartextPolicy.classify(url, emptySet()),
+            )
+        }
+    }
+
+    @Test
+    fun `given a bracketed address when the host and origin are derived then the brackets stay in the origin only`() {
+        assertEquals("200:1234::1", CleartextPolicy.hostOf("http://[200:1234::1]:11434/v1"))
+        assertEquals("fd00::1", CleartextPolicy.hostOf("HTTP://[FD00::1]"))
+        assertEquals("http://[200:1234::1]:11434", CleartextPolicy.originOf("http://[200:1234::1]:11434/v1"))
+    }
+
+    @Test
+    fun `given an approved IPv6 origin when classified then it is allowed on that port only`() {
+        val approvedOrigins = setOf("http://[200:1234::1]:11434")
+        assertTrue(CleartextPolicy.isAllowed("http://[200:1234::1]:11434/v1/chat", approvedOrigins))
+        assertFalse(CleartextPolicy.isAllowed("http://[200:1234::1]:8080/", approvedOrigins))
+    }
+
+    @Test
+    fun `given anything but a port after the closing bracket when the host is derived then there is none`() {
+        // Ktor takes everything before the port as the host: for the first of these it looks
+        // up a name, while the text between the brackets reads as a private address.
+        listOf(
+            "http://[fd00::1].evil.example",
+            "http://[fd00::1]evil.example:80",
+            "http://[fd00::1]:80evil",
+            "http://[fd00::1]:",
+            "http://[fd00::1]:123456",
+            "http://[fd00::1",
+            "http://[fd00::1:80",
+        ).forEach { url ->
+            assertNull("$url must have no host", CleartextPolicy.hostOf(url))
+            assertEquals(CleartextPolicy.Verdict.PublicRefused, CleartextPolicy.classify(url, emptySet()))
         }
     }
 

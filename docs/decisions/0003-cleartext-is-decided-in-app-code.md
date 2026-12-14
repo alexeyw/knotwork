@@ -19,8 +19,9 @@ actually be expressed.
 The manifest permits cleartext. The rule lives in `CleartextPolicy` in the
 domain layer:
 
-- Plain HTTP is allowed **only** to a loopback or RFC-1918 address that the user
-  has **explicitly approved**.
+- Plain HTTP is allowed **only** to a loopback or private address that the user
+  has **explicitly approved** — RFC-1918 at first; since 0.16.0 also the IPv6
+  literals `::1`, `fc00::/7` and the Yggdrasil range `200::/7`.
 - A public host is refused always, and cannot be approved — by construction a
   public origin never reaches the state where approval is offered.
 - Consent is taken **when the address is entered** (the Ollama base URL, an MCP
