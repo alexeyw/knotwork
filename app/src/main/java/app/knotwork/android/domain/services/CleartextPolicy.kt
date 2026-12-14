@@ -128,8 +128,9 @@ object CleartextPolicy {
      * Delegates to [HttpRequestPolicy.isLoopbackOrPrivateHost] so the rule has a
      * single definition shared with the `http_request` tool's own gate.
      *
-     * @param host bare host name or IPv4 literal.
-     * @return `true` for `localhost`, `127.0.0.0/8`, `10/8`, `172.16/12`, `192.168/16`.
+     * @param host bare host name, IPv4 literal, or IPv6 literal without brackets.
+     * @return `true` for `localhost`, `127.0.0.0/8`, `10/8`, `172.16/12`, `192.168/16`, and the
+     *   IPv6 literals `::1`, `fc00::/7` and `200::/7`.
      */
     fun isPrivateHost(host: String): Boolean = HttpRequestPolicy.isLoopbackOrPrivateHost(host)
 
@@ -168,20 +169,35 @@ object CleartextPolicy {
      * Extracts the bare host from [url], dropping scheme, userinfo, port and path.
      *
      * @param url the URL to read.
-     * @return the lowercased host, or `null` when there is none.
+     * @return the lowercased host — an IPv6 address without its brackets — or `null` when
+     *   there is none.
      */
     fun hostOf(url: String): String? {
         val origin = originOf(url) ?: return null
         val hostPort = origin.substringAfter(SCHEME_MARKER)
-        // IPv6 literals are bracketed; everything after the bracket is the port.
-        val host = if (hostPort.startsWith('[')) {
-            hostPort.substringAfter('[').substringBefore(']')
-        } else {
-            hostPort.substringBefore(':')
-        }
-        return host.takeIf { it.isNotBlank() }
+        val host = if (hostPort.startsWith(IPV6_OPEN)) bracketedHost(hostPort) else hostPort.substringBefore(':')
+        return host?.takeIf { it.isNotBlank() }
+    }
+
+    /**
+     * Reads the address out of a bracketed IPv6 authority, `[address]` or `[address]:port`.
+     *
+     * Anything else after the closing bracket means there is no host: Ktor takes everything
+     * before the port as the host, so for `[fd00::1].evil.example` it would look up a name
+     * while the text between the brackets reads as a private address.
+     */
+    private fun bracketedHost(hostPort: String): String? {
+        val close = hostPort.indexOf(IPV6_CLOSE)
+        if (close < 0) return null
+        val rest = hostPort.substring(close + 1)
+        val restIsPort = rest.isEmpty() ||
+            (rest.startsWith(':') && rest.length in 2..MAX_PORT_LENGTH + 1 && rest.drop(1).all { it in '0'..'9' })
+        return hostPort.substring(1, close).takeIf { restIsPort }
     }
 
     private const val HTTP_SCHEME = "http://"
     private const val SCHEME_MARKER = "://"
+    private const val IPV6_OPEN = '['
+    private const val IPV6_CLOSE = ']'
+    private const val MAX_PORT_LENGTH = 5
 }

@@ -112,6 +112,24 @@ class HttpRequestPolicyTest {
     }
 
     @Test
+    fun `given loopback and private IPv6 literals when isLoopbackOrPrivateHost then true`() {
+        // Without brackets: the form `CleartextPolicy.hostOf` and OkHttp's `HttpUrl.host` hand over.
+        assertTrue(HttpRequestPolicy.isLoopbackOrPrivateHost("::1"))
+        assertTrue(HttpRequestPolicy.isLoopbackOrPrivateHost("fd00::1"))
+        assertTrue(HttpRequestPolicy.isLoopbackOrPrivateHost("200:1234:5678::1"))
+        assertTrue(HttpRequestPolicy.isLoopbackOrPrivateHost(" FD00::1 "))
+    }
+
+    @Test
+    fun `given public or malformed IPv6 literals when isLoopbackOrPrivateHost then false`() {
+        assertFalse(HttpRequestPolicy.isLoopbackOrPrivateHost("2001:db8::1"))
+        assertFalse(HttpRequestPolicy.isLoopbackOrPrivateHost("fe80::1"))
+        assertFalse(HttpRequestPolicy.isLoopbackOrPrivateHost("[fd00::1]"))
+        assertFalse(HttpRequestPolicy.isLoopbackOrPrivateHost("fd00::1.evil.example"))
+        assertFalse(HttpRequestPolicy.isLoopbackOrPrivateHost("::ffff:192.168.1.42"))
+    }
+
+    @Test
     fun `given public host or out-of-range octets when isLoopbackOrPrivateHost then false`() {
         assertFalse(HttpRequestPolicy.isLoopbackOrPrivateHost("example.com"))
         assertFalse(HttpRequestPolicy.isLoopbackOrPrivateHost("8.8.8.8"))

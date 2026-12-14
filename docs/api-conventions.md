@@ -230,7 +230,7 @@ interface Tool {
   built** — the chat clients in `KoogClientFactory` and the network embedding
   providers alike. The gate applies the *Block network from local model*
   restriction (hosted providers refused; a server the user runs — Ollama, an
-  OpenAI-compatible server — only at `localhost` or a private IPv4 literal,
+  OpenAI-compatible server — only at `localhost` or a private IPv4 or IPv6 literal,
   whatever the scheme — see [architecture.md](architecture.md) §4.4) and, for such a
   server, the cleartext rule. A model client that skips it breaks the
   restriction silently: the Ollama chat client and both embedding providers once

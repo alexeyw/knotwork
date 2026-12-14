@@ -150,7 +150,8 @@ that runs on one. A node's settings show its engine, so you can see which do.
 **Block network from local model** (Settings → Tools & workspace) keeps every
 path in this section on your own network: no hosted provider is contacted — memory uses the
 on-device embedding model instead — and a server you run (Ollama, or one that speaks the
-OpenAI API) is used only at `localhost` or a private IP address on your own network. The
+OpenAI API) is used only at `localhost` or a private IP address — your own network, or an address of
+the Yggdrasil overlay network (`200::/7`) that you entered. The
 check applies to every hop of a request: a server that answers with a redirect elsewhere
 does not take the request with it. It also withholds the
 built-in `search_tool` (3.4), which is the one tool it covers. It does not

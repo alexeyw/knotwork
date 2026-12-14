@@ -1317,9 +1317,11 @@ Android's `network_security_config.xml` supports neither ranges nor wildcards,
 so "permit HTTP to any private-LAN address" — the scenario a local Ollama or
 MCP server *is* — cannot be expressed there. The manifest therefore permits
 cleartext, and the rule lives in `domain/services/CleartextPolicy.kt`:
-unencrypted traffic is allowed only to a loopback / RFC-1918 address the user
+unencrypted traffic is allowed only to a loopback or private address the user
 has explicitly approved, and never to a public host (which cannot be approved
-by construction).
+by construction). Private means an RFC-1918 IPv4 literal or one of the IPv6
+literals `::1`, `fc00::/7` (unique local) and `200::/7` (the Yggdrasil overlay,
+which encrypts its own traffic).
 
 Consent is taken where the address is typed — the Ollama base URL and the MCP
 server URL — not at request time: the network layer is three unrelated stacks
@@ -1343,7 +1345,10 @@ The host is read by `CleartextPolicy.hostOf`, a small parser of its own, while t
 connection is opened by Ktor's. Where they could disagree the policy refuses
 instead of guessing: an authority containing `\` or whitespace has no host (Ktor
 reads `https://evil.example\@192.168.1.42` as `evil.example`), and an IPv4 octet
-with a leading zero is not private (`inet_aton` reads `010` as octal).
+with a leading zero is not private (`inet_aton` reads `010` as octal). An IPv6
+address is read by `Ipv6Literal`, strictly: a bracketed host followed by anything
+but a port has no host (Ktor reads `http://[fd00::1].evil.example` as a name), and
+a zone id or an IPv4 tail inside the brackets is not an address.
 `LocalOnlyPolicyParserAgreementTest` checks adversarial URLs against Ktor itself.
 
 The interceptor runs per request rather than per connection, so it also catches
@@ -1380,8 +1385,8 @@ traffic asks before it is built: the chat clients in `KoogClientFactory` (Cloud
 nodes, structured output, `delegate_task`) and both network embedding providers
 (memory search and writes). While the restriction is on, hosted providers are
 refused and a server the user runs (Ollama, an OpenAI-compatible server) is
-admitted only when its host is `localhost` or a loopback /
-RFC-1918 IPv4 literal (`domain/services/LocalOnlyPolicy`) — **whatever the
+admitted only when its host is `localhost`, a loopback / RFC-1918 IPv4 literal or
+a private IPv6 literal (`domain/services/LocalOnlyPolicy`) — **whatever the
 scheme**, because `CleartextPolicy` answers whether traffic may be unencrypted
 and waves every `https://` address through. Host names are refused: a name says
 nothing about where DNS will send the request. A refused embedding provider
