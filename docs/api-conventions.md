@@ -25,11 +25,12 @@ layering rationale, see [`architecture.md`](architecture.md).
   access.
 - **Never close a `Conversation` while its native work is running.** On an
   early stop, call `cancelProcess()` and wait for `onDone` / `onError` from
-  the callback overload of `sendMessageAsync` before `close()`. Repeat the
+  the callback overload of `sendMessageStream` before `close()`. Repeat the
   cancel while waiting: a decode task started after the first cancel does
   not see it. The Flow overload cannot report that native work has ended
-  once its collector is gone. Closing earlier crashes the process inside
-  LiteRT-LM.
+  once its collector is gone. `close()` alone does not stop the work: it
+  blocks its thread until the model has generated the whole answer. Before
+  LiteRT-LM 0.21.0 it crashed the process.
 - **Inside a pipeline run, reach the on-device model only through the node's
   `NodeInference`** (`scope.inference.local(engine, prompt)`), never
   `generateResponseStream` directly. It runs the call on the run header's sampler

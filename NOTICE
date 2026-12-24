@@ -29,6 +29,7 @@ required for their redistribution beyond this acknowledgment:
   * Kotlin Coroutines — JetBrains s.r.o. and Kotlin Programming Language contributors
   * Kotlin Serialization — JetBrains s.r.o. and Kotlin Programming Language contributors
   * Hilt / Dagger — Google LLC
+  * LiteRT — Google LLC
   * LiteRT-LM — Google LLC
   * MediaPipe — Google LLC
   * Koog — JetBrains s.r.o.

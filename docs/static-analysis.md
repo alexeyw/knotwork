@@ -2311,12 +2311,12 @@ classes.
 AppFunctions rules naming `androidx.appfunctions.AppFunctionInventory`,
 `…AppFunctionInvoker` and `@androidx.appfunctions.AppFunction` (the library ships
 them under `…internal`, `…service.internal` and `…service`), and
-`org.tensorflow.lite.**`, a package no dependency has. Every other name in the
+`org.tensorflow.lite.**`, a package no dependency had. Every other name in the
 file resolved.
 
 ### Pinned NDK (`verify<Variant>PinnedNdk`)
 
-The app packages five prebuilt native libraries, and AGP strips them with the
+The app packages eight prebuilt native libraries, and AGP strips them with the
 NDK of `android.ndkVersion`. When that NDK is not installed, AGP neither
 downloads it nor fails — it logs *"Unable to strip the following libraries,
 packaging them as they are"* and ships them unstripped, so the artefact follows
@@ -2737,7 +2737,7 @@ requests are measured by. `release.yml` adds the checks that only make sense on
 a release build — the tag ↔ `versionName` agreement, the pinned NDK installed and
 checked, `verify<Variant>KeepRuleTargets` and `verify<Variant>KeepRules` on both
 flavours, a check that the `foss` APK carries no Firebase configuration,
-a check that both APKs ship the native libraries the app loads (LiteRT-LM and
+a check that both APKs ship the native libraries the app loads (LiteRT-LM, LiteRT and
 MediaPipe Tasks) and not the MediaPipe text-generation library the build
 excludes, and a signature check of every published artefact against the
 expected certificate fingerprint and for both APK signature schemes, v2 and v3.

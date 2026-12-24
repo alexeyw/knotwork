@@ -406,9 +406,12 @@ class LiteRTLlmEngine @Inject constructor(
         // without, the plain-string overload keeps the text path byte-identical.
         streamConversation(sampling) { conversation, callback ->
             if (imagePath == null) {
-                conversation.sendMessageAsync(prompt, callback)
+                conversation.sendMessageStream(prompt, callback)
             } else {
-                conversation.sendMessageAsync(Contents.of(Content.ImageFile(imagePath), Content.Text(prompt)), callback)
+                conversation.sendMessageStream(
+                    Contents.of(Content.ImageFile(imagePath), Content.Text(prompt)),
+                    callback,
+                )
             }
         }
 
@@ -428,7 +431,7 @@ class LiteRTLlmEngine @Inject constructor(
      */
     override fun transcribe(audioPath: String, prompt: String): Flow<String> =
         streamConversation(sampling = null) { conversation, callback ->
-            conversation.sendMessageAsync(Contents.of(Content.AudioFile(audioPath), Content.Text(prompt)), callback)
+            conversation.sendMessageStream(Contents.of(Content.AudioFile(audioPath), Content.Text(prompt)), callback)
         }
 
     /**
@@ -444,12 +447,14 @@ class LiteRTLlmEngine @Inject constructor(
      * **The conversation is closed only once its native work has ended.** A
      * stream that stops early — Stop, a cancelled run, a memory-pressure unload —
      * cancels the native work and waits for LiteRT-LM's terminal callback before
-     * closing (see [awaitNativeWorkEnded]). Closing any earlier crashes the
-     * process: the Conversation's native destructor clears its session and then
-     * waits for pending tasks, and a prefill finishing inside that wait calls
-     * into the cleared session. This is why the callback overload of
-     * `sendMessageAsync` is used — the Flow overload never reports that its
-     * native work has ended once the collector is gone.
+     * closing (see [awaitNativeWorkEnded]). `close()` does not stop the work: it
+     * blocks its thread until the model has generated the rest of the answer
+     * nobody reads, and [generationMutex] with it — 9 to 11 seconds for an
+     * answer capped at 200 tokens, measured on a Galaxy S25 Ultra with
+     * LiteRT-LM 0.21.0. Before 0.21.0 closing early crashed the process
+     * (LiteRT-LM#3771). This is why the callback overload of `sendMessageStream`
+     * is used — the Flow overload never reports that its native work has ended
+     * once the collector is gone.
      *
      * @param sampling The sampler and seed to use (see [generateResponseStream]);
      *   `null` uses the user's configured sampler and a fresh seed.
@@ -536,8 +541,8 @@ class LiteRTLlmEngine @Inject constructor(
      * cancel flag. A prefill that is already running is not interrupted either;
      * the terminal callback arrives when it ends.
      *
-     * There is deliberately no upper bound on the wait: closing before the
-     * native side ends is the crash this function exists to prevent, and how
+     * There is deliberately no upper bound on the wait: `close()` would itself
+     * block until the native side ends, on a thread nothing can cancel, and how
      * long a long prefill runs on a slow device is not known. The cost is that
      * native work that never ends would hold [generationMutex] until the process
      * restarts. A warning is logged every [STILL_WAITING_LOG_EVERY] attempts so

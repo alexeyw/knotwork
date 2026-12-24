@@ -366,12 +366,12 @@ so `verify<Variant>KeepRuleTargets` (§7) fails the build on one.
 
 ## 5. APK size breakdown
 
-> A **point-in-time snapshot**, measured on 14 September 2026 from a local
-> `./gradlew :app:assembleFullRelease` of the 0.10.0 development line. Byte
+> A **point-in-time snapshot**, measured on 24 December 2026 from a local
+> `./gradlew :app:assembleFullRelease` of the line after 0.15.0. Byte
 > counts move with every dependency bump; the published release assets are the
 > numbers to trust for a given version.
 
-`app-full-release.apk` measures **60.7 MiB on disk** (63,613,649 bytes). The
+`app-full-release.apk` measures **63.3 MiB on disk** (66,402,801 bytes). The
 published full APKs, for comparison:
 
 | Release | Full APK (bytes) | What changed |
@@ -380,24 +380,28 @@ published full APKs, for comparison:
 | 0.8.0   | 77,902,632 | **+15.7 MB, unnoticed at the time.** MediaPipe `tasks-text` 1.0.0 began shipping `libmediapipe_tasks_textgenai_jni.so` (14.4 MB), the native half of its new `TextSummarizer` / `TextProofreader`. |
 | 0.9.0   | 77,930,200 | — |
 | 0.10.0  | 63,613,649 (local build, before release) | That library is excluded from packaging (below). |
+| 0.15.0  | 65,762,858 | — |
+| next    | 66,402,801 (local build, before release) | LiteRT-LM 0.21.0 ships as four native libraries instead of one, together 0.4 MB larger; the rest is mostly DEX. |
 
 The 30 MB target from the original plan is **not achievable** with the current
 dependency set: the native libraries and the bundled embedding model account for
-~41 MB before a single line of agent code.
+~40 MB before a single line of agent code.
 
 Top contributors (uncompressed bytes inside the APK, arm64-v8a only):
 
 | Entry                                          | Size    | Notes                                     |
 |------------------------------------------------|---------|-------------------------------------------|
-| `lib/arm64-v8a/liblitertlm_jni.so`             | 21.5 MB | LiteRT-LM runtime and tokenizer JNI (the separate `libLiteRt.so` and GPU accelerator of earlier versions are folded into it). |
-| `classes.dex`                                  | 12.3 MB | App + Koog agents (post-R8).              |
-| `lib/arm64-v8a/libmediapipe_tasks_jni.so`      | 11.0 MB | MediaPipe Tasks (text embedding host).    |
-| `classes2.dex`                                 |  8.1 MB | App + Koog agents (overflow DEX).         |
-| `assets/universal_sentence_encoder.tflite`     |  6.1 MB | Bundled embedding model (long-term memory). |
-| `lib/arm64-v8a/libsqlcipher.so`                |  2.1 MB | SQLCipher engine.                         |
-| `resources.arsc`                               |  1.0 MB | Compiled resources.                       |
-| `classes3.dex`                                 |  0.9 MB | Overflow DEX.                             |
-| Everything else combined                       | ~1.0 MB | Presets, bundled documentation, DataStore native, baseline profiles, manifest. |
+| `classes.dex`                                  | 11.8 MB | App + Koog agents (post-R8).              |
+| `lib/arm64-v8a/libmediapipe_tasks_jni.so`      | 10.5 MB | MediaPipe Tasks (text embedding host).    |
+| `lib/arm64-v8a/liblitertlm_jni.so`             |  9.5 MB | LiteRT-LM engine and tokenizer JNI.       |
+| `lib/arm64-v8a/libLiteRt.so`                   |  8.3 MB | LiteRT runtime and CPU backend. `liblitertlm_jni.so` links against it: without it no model loads. |
+| `classes2.dex`                                 |  6.3 MB | App + Koog agents (overflow DEX).         |
+| `assets/universal_sentence_encoder.tflite`     |  5.8 MB | Bundled embedding model (long-term memory). |
+| `lib/arm64-v8a/libLiteRtClGlAccelerator.so`    |  4.0 MB | LiteRT's GPU backend, loaded by name at run time. |
+| `classes3.dex`                                 |  3.5 MB | Overflow DEX.                             |
+| `lib/arm64-v8a/libsqlcipher.so`                |  2.0 MB | SQLCipher engine.                         |
+| `resources.arsc`                               |  0.7 MB | Compiled resources.                       |
+| Everything else combined                       | ~1.3 MB | Presets, bundled documentation, DataStore native, baseline profiles, manifest. |
 
 What we already did to keep this in check:
 
@@ -418,7 +422,7 @@ What we already did to keep this in check:
   logcat. Every configuration excludes it; with no provider SLF4J 2 uses its no-op
   logger, and `verify<Variant>NoSlf4jProvider` keeps any other provider out
   ([static analysis](static-analysis.md)). Four classes fewer in the release mapping.
-- **Drop MediaPipe's text-generation library.** `**/libmediapipe_tasks_textgenai_jni.so` is excluded via `android.packaging.jniLibs`. Only `TextSummarizer` and `TextProofreader` load it — the app uses `TextEmbedder`, which loads `libmediapipe_tasks_jni.so` — and text generation belongs to LiteRT-LM. An exclude is a file-name pattern that stops matching silently if the library is renamed, so the release workflow asserts it on the artefact (§9): the library absent, and the LiteRT-LM and MediaPipe Tasks libraries present.
+- **Drop MediaPipe's text-generation library.** `**/libmediapipe_tasks_textgenai_jni.so` is excluded via `android.packaging.jniLibs`. Only `TextSummarizer` and `TextProofreader` load it — the app uses `TextEmbedder`, which loads `libmediapipe_tasks_jni.so` — and text generation belongs to LiteRT-LM. An exclude is a file-name pattern that stops matching silently if the library is renamed, so the release workflow asserts it on the artefact (§9): the library absent, and the LiteRT-LM, LiteRT and MediaPipe Tasks libraries present.
 
 Future wins (left out of scope for now):
 
@@ -634,7 +638,8 @@ the app with both:
   (see the flogger section of `proguard-rules.pro`). A `NoClassDefFoundError`
   there is invisible to the JVM gate and fatal to long-term memory. The manifest
   route reaches the same observable end state with no runtime surface.
-- **Prebuilt on-device inference binaries.** `com.google.ai.edge.litertlm` and
+- **Prebuilt on-device inference binaries.** `com.google.ai.edge.litertlm`, the
+  `com.google.ai.edge.litert` modules it brings and
   `com.google.mediapipe:tasks-core` ship large prebuilt native libraries that
   F-Droid's build server does not compile from source. They are **freely
   licensed** — the LiteRT-LM POM declares Apache-2.0 and the AAR carries both
@@ -645,9 +650,14 @@ the app with both:
   whether F-Droid accepts a prebuilt binary under its allowance for
   freely-licensed artefacts from trusted Maven repositories, Google Maven
   included. It does: the app is on F-Droid with these libraries.) The `foss`
-  release APK contains exactly five native libraries — `liblitertlm_jni.so`,
+  release APK contains exactly eight native libraries — `liblitertlm_jni.so`,
+  `libLiteRt.so`, `libLiteRtClGlAccelerator.so`, `liblitert_jni.so`,
   `libmediapipe_tasks_jni.so`, `libsqlcipher.so`, `libandroidx.graphics.path.so`
   and `libdatastore_shared_counter.so` — all from freely-licensed upstreams.
+  The LiteRT modules are Apache-2.0 as well. Their third-party notice covers
+  more than the modules hold. The GPL texts in it belong to `config.guess` build
+  scripts and Bison parsers, whose exceptions allow use in any program, and to
+  J2ObjC and "Google Runtime Environment", no class of which is in the modules.
 
 ### The Google dependency-metadata block
 
@@ -780,7 +790,7 @@ The tag push starts the workflow. It reuses the `check` gate, verifies the tag
 against `versionName`, materialises the keystore and the real
 `google-services.json`, builds `fullRelease` (APK + AAB) and — in a separate
 Gradle invocation, so the Google plugins stay out of it (§8) — `fossRelease`
-(APK), checks that both APKs ship the LiteRT-LM and MediaPipe Tasks libraries and
+(APK), checks that both APKs ship the LiteRT-LM, LiteRT and MediaPipe Tasks libraries and
 not MediaPipe's excluded text-generation one (§5), re-verifies the signer of all
 three artefacts against `RELEASE_CERT_SHA256`, and attaches them plus a `SHA256SUMS.txt` to a **draft**
 GitHub Release. The R8 mapping files are uploaded as a workflow artefact (90-day

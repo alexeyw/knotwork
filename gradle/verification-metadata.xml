@@ -38,6 +38,7 @@
             <trusting group="androidx.room"/>
             <trusting group="androidx.sqlite"/>
             <trusting group="androidx.work"/>
+            <trusting group="com.google.ai.edge.litert"/>
             <trusting group="com.google.ai.edge.litertlm"/>
             <trusting group="com.google.gms"/>
             <trusting group="com.google.mediapipe"/>
