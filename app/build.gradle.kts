@@ -14,6 +14,7 @@ import app.knotwork.android.buildtools.GenerateDocumentationLinksTask
 import app.knotwork.android.buildtools.GenerateFileMapTask
 import app.knotwork.android.buildtools.GitCommitId
 import app.knotwork.android.buildtools.LintBaselineGuard
+import app.knotwork.android.buildtools.LowerClassFileVersionTask
 import app.knotwork.android.buildtools.PinnedNdk
 import app.knotwork.android.buildtools.R8MappingChecker
 import app.knotwork.android.buildtools.ReleaseVersionChecker
@@ -2898,6 +2899,28 @@ tasks.withType<Test>().configureEach { mustRunAfter(committedFileGenerators) }
 // upstream build opens a dozen more, for its own javac-based tests.
 tasks.withType<Test>().configureEach {
     jvmArgs("--add-exports=java.base/jdk.internal.access=ALL-UNNAMED")
+}
+
+// LiteRT-LM is compiled for Java 25 since 0.20.0 (google-ai-edge/LiteRT-LM#5222), and
+// this build's JDK is 21. Android packaging reads such classes, so the app is not
+// affected; the unit-test JVM refuses them with `UnsupportedClassVersionError`. The
+// tests therefore see a copy of the library's classes with a lower version, ahead of
+// the original on their classpath. `lowerLiteRtLmClassVersion` fails when no class
+// needs it any more: remove this block then.
+val liteRtLmAar = configurations.detachedConfiguration(dependencies.create("${libs.litertlm.get()}@aar"))
+val lowerLiteRtLmClassVersion by tasks.registering(LowerClassFileVersionTask::class) {
+    description = "Copies LiteRT-LM's classes with a class file version the unit-test JVM loads."
+    aar.from(liteRtLmAar)
+    javaVersion.set(JavaVersion.current().majorVersion.toInt())
+    loweredJar.set(layout.buildDirectory.file("intermediates/litertlm-for-tests/classes.jar"))
+}
+tasks.withType<Test>().configureEach {
+    val loweredClasses = files(lowerLiteRtLmClassVersion.flatMap { it.loweredJar })
+    inputs.files(loweredClasses)
+        .withPropertyName("liteRtLmClassesForTests")
+        .withNormalizer(ClasspathNormalizer::class)
+    // Set when the task runs: AGP assigns the classpath after this block is applied.
+    doFirst { classpath = loweredClasses + classpath }
 }
 
 // The version number, in every place a human wrote it down. `versionName` below

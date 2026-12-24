@@ -133,6 +133,7 @@ internal object AboutAcknowledgments {
         AcknowledgmentEntry(name = "Hilt", license = APACHE_2_0),
         AcknowledgmentEntry(name = "Room", license = APACHE_2_0),
         AcknowledgmentEntry(name = "AppFunctions", license = APACHE_2_0),
+        AcknowledgmentEntry(name = "LiteRT", license = APACHE_2_0),
         AcknowledgmentEntry(name = "LiteRT-LM", license = APACHE_2_0),
         AcknowledgmentEntry(name = "MediaPipe", license = APACHE_2_0),
         AcknowledgmentEntry(name = "Universal Sentence Encoder", license = APACHE_2_0),

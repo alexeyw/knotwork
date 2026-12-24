@@ -217,9 +217,9 @@ browser's `prefers-color-scheme`.
 - Optional: **location permission**, requested only if you scope a Wi-Fi
   trigger to specific network names (Android ties the Wi-Fi name to location).
   Nothing else uses it, and the name never leaves the device.
-- To build from source: **JDK 21** and the Android SDK (the Android Studio
-  bundled JBR already ships JDK 21). See [CONTRIBUTING.md](CONTRIBUTING.md) for
-  the full dev setup.
+- To build from source: **JDK 21** (Gradle downloads one if the machine has
+  none) and the Android SDK. See [CONTRIBUTING.md](CONTRIBUTING.md) for the full
+  dev setup.
 
 ## Install
 

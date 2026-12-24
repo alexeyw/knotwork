@@ -480,7 +480,7 @@ class LiteRTLlmEngineTest {
     fun `given a generation that ends normally when it completes then the conversation is closed without a cancel`() =
         runTest {
             val native = NativeStub()
-            every { native.conversation.sendMessageAsync(any<String>(), any<MessageCallback>()) } answers {
+            every { native.conversation.sendMessageStream(any<String>(), any<MessageCallback>()) } answers {
                 val callback = secondArg<MessageCallback>()
                 callback.onMessage(Message.model("Hi"))
                 callback.onDone()
@@ -495,10 +495,29 @@ class LiteRTLlmEngineTest {
         }
 
     @Test
+    fun `given the turn ends with a message without text when streaming then no empty chunk is emitted`() = runTest {
+        val native = NativeStub()
+        every { native.conversation.sendMessageStream(any<String>(), any<MessageCallback>()) } answers {
+            val callback = secondArg<MessageCallback>()
+            callback.onMessage(Message.model("Hi"))
+            // LiteRT-LM ends every turn that did not fail with a message that has no
+            // content and only says why the turn ended.
+            callback.onMessage(Message.model())
+            callback.onDone()
+        }
+        val subject = loadedSubject(native, StandardTestDispatcher(testScheduler))
+
+        val chunks = subject.generateResponseStream("Hello").toList()
+
+        assertEquals(listOf("Hi"), chunks)
+        verify(exactly = 1) { native.conversation.close() }
+    }
+
+    @Test
     fun `given the message is refused synchronously when streaming then the conversation is closed at once`() =
         runTest {
             val native = NativeStub()
-            every { native.conversation.sendMessageAsync(any<String>(), any<MessageCallback>()) } throws
+            every { native.conversation.sendMessageStream(any<String>(), any<MessageCallback>()) } throws
                 LiteRtLmJniException("Failed to start nativeSendMessageAsync")
             val subject = loadedSubject(native, StandardTestDispatcher(testScheduler))
 
@@ -515,7 +534,7 @@ class LiteRTLlmEngineTest {
     fun `given the native side reports an error mid-stream when collecting then the error reaches the caller`() =
         runTest {
             val native = NativeStub()
-            every { native.conversation.sendMessageAsync(any<String>(), any<MessageCallback>()) } answers {
+            every { native.conversation.sendMessageStream(any<String>(), any<MessageCallback>()) } answers {
                 secondArg<MessageCallback>().onError(LiteRtLmJniException("Native error 13: decode failed"))
             }
             val subject = loadedSubject(native, StandardTestDispatcher(testScheduler))
@@ -594,7 +613,7 @@ class LiteRTLlmEngineTest {
      * @param text The single response chunk.
      */
     private fun answersContentsWith(conversation: Conversation, text: String) {
-        every { conversation.sendMessageAsync(any<Contents>(), any<MessageCallback>()) } answers {
+        every { conversation.sendMessageStream(any<Contents>(), any<MessageCallback>()) } answers {
             val callback = secondArg<MessageCallback>()
             callback.onMessage(Message.model(text))
             callback.onDone()
@@ -616,7 +635,7 @@ class LiteRTLlmEngineTest {
 
     /** Stubs [conversation] so every message ends at once with `onDone`. */
     private fun completesAtOnce(conversation: Conversation) {
-        every { conversation.sendMessageAsync(any<String>(), any<MessageCallback>()) } answers {
+        every { conversation.sendMessageStream(any<String>(), any<MessageCallback>()) } answers {
             secondArg<MessageCallback>().onDone()
         }
     }
@@ -658,13 +677,13 @@ class LiteRTLlmEngineTest {
         private val captured = slot<MessageCallback>()
 
         init {
-            every { conversation.sendMessageAsync(any<String>(), capture(captured)) } just Runs
+            every { conversation.sendMessageStream(any<String>(), capture(captured)) } just Runs
             // The Flow overloads cannot report that native work ended once the
             // collector is gone, and a discarded Flow never sends the message at
             // all. Using one is the regression, so it fails loudly here instead
             // of leaving the engine waiting for a callback that never comes.
-            every { conversation.sendMessageAsync(any<String>()) } throws AssertionError(FLOW_OVERLOAD_USED)
-            every { conversation.sendMessageAsync(any<Contents>()) } throws AssertionError(FLOW_OVERLOAD_USED)
+            every { conversation.sendMessageStream(any<String>()) } throws AssertionError(FLOW_OVERLOAD_USED)
+            every { conversation.sendMessageStream(any<Contents>()) } throws AssertionError(FLOW_OVERLOAD_USED)
         }
 
         /**
@@ -705,6 +724,6 @@ class LiteRTLlmEngineTest {
         const val ONE_SECOND_MS = 1_000L
 
         /** Failure raised when the engine sends through a Flow overload. */
-        const val FLOW_OVERLOAD_USED = "sendMessageAsync must use the MessageCallback overload"
+        const val FLOW_OVERLOAD_USED = "sendMessageStream must use the MessageCallback overload"
     }
 }

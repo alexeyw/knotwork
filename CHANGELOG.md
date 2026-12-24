@@ -13,6 +13,17 @@ details.
 
 ## [Unreleased]
 
+### Changed
+
+- **The on-device engine is LiteRT-LM 0.21.0** (was 0.19.0). It fixes the
+  crash Knotwork reported when a conversation was closed while the model was
+  still reading the prompt
+  ([LiteRT-LM#3771](https://github.com/google-ai-edge/LiteRT-LM/issues/3771));
+  the app has avoided that crash since 0.11.1 and keeps doing so. As after
+  every engine update, a run recorded with an earlier version cannot be
+  verified any more, and the run screen names both versions. The app grows by
+  about 0.6 MB.
+
 ### Fixed
 
 - **A server at a private IPv6 address can be used over plain `http`.** An

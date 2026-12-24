@@ -288,14 +288,17 @@ jobs:
         # asserted on the artefact, together with the libraries that must stay: an
         # exclude widened by mistake would ship an app whose memory or inference
         # dies at the first native call, and nothing before a device would say so.
+        # LiteRT-LM arrives as several files: `liblitertlm_jni.so` links against
+        # `libLiteRt.so`, and loads the GPU backend by name at run time.
         run: |
           set -euo pipefail
           for apk in app/build/outputs/apk/full/release/app-full-release.apk \
                      app/build/outputs/apk/foss/release/app-foss-release.apk; do
             # Captured whole before filtering, for the SIGPIPE reason given above.
             entries="$(unzip -Z1 "$apk")"
-            for required in lib/arm64-v8a/liblitertlm_jni.so lib/arm64-v8a/libmediapipe_tasks_jni.so; do
-              if ! grep -qxF "$required" <<< "$entries"; then
+            for required in liblitertlm_jni.so libLiteRt.so libLiteRtClGlAccelerator.so \
+                            libmediapipe_tasks_jni.so; do
+              if ! grep -qxF "lib/arm64-v8a/$required" <<< "$entries"; then
                 echo "::error::$apk is missing $required — the packaging excludes removed a library the app loads."
                 exit 1
               fi

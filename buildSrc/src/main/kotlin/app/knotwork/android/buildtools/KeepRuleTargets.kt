@@ -13,7 +13,7 @@ import java.util.zip.ZipFile
  * `androidx.appfunctions.AppFunctionInventory`, `…AppFunctionInvoker` and
  * `@androidx.appfunctions.AppFunction`, while the library ships them under
  * `…internal`, `…service.internal` and `…service`; a fifth kept
- * `org.tensorflow.lite.**`, a package no dependency has. None of them protected
+ * `org.tensorflow.lite.**`, a package no dependency had. None of them protected
  * anything, and nothing noticed.
  *
  * The property checked is narrow and exact: every fully-qualified name in a
