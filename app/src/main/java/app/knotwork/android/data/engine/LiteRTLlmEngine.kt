@@ -185,9 +185,9 @@ class LiteRTLlmEngine @Inject constructor(
      *   vision-capable model can read an attached image; when `false` the vision
      *   backend is left unset, keeping text-only runs lean. The flag is recorded
      *   in [isVisionEnabled] so the loader can detect a needed mode switch.
-     * @param enableAudio When `true`, the engine is built with an audio backend
-     *   (mirroring the compute [Backend]) so a multimodal model can transcribe an
-     *   audio clip; when `false` the audio backend is left unset. The flag is
+     * @param enableAudio When `true`, the engine is built with an audio backend —
+     *   always the CPU, whatever runs the text — so a multimodal model can transcribe
+     *   an audio clip; when `false` the audio backend is left unset. The flag is
      *   recorded in [isAudioEnabled] so the loader can detect a needed mode switch.
      * @return [Result.Success] on successful initialization, or [Result.Error] on failure.
      */
@@ -347,11 +347,13 @@ class LiteRTLlmEngine @Inject constructor(
         // contract of this phase.
         val visionBackend = if (enableVision) newBackend(resolved) else null
 
-        // The audio encoder, like vision, runs on a fresh backend instance of the
-        // same compute family and is fixed at engine construction (LiteRT-LM
-        // exposes no `maxNumAudio` budget — the audio backend's presence alone
-        // enables transcription). A non-audio init leaves it `null`.
-        val audioBackend = if (enableAudio) newBackend(resolved) else null
+        // The audio encoder runs on the CPU whatever the text runs on. The Gemma 4
+        // files published before 14 December 2026 allow it nowhere else, and LiteRT-LM
+        // refuses the whole load over the mismatch; with a newer file the GPU was no
+        // faster (Galaxy S25 Ultra). It is fixed at engine construction like vision
+        // (LiteRT-LM exposes no `maxNumAudio` budget — the audio backend's presence
+        // alone enables transcription). A non-audio init leaves it `null`.
+        val audioBackend = if (enableAudio) Backend.CPU() else null
 
         // Initialize Engine Configuration
         val config = EngineConfig(

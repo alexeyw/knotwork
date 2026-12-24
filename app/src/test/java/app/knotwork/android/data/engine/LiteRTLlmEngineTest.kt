@@ -8,13 +8,16 @@ import app.knotwork.android.domain.models.LocalSampling
 import app.knotwork.android.domain.models.Result
 import app.knotwork.android.domain.models.RunSampler
 import app.knotwork.android.domain.repositories.SettingsRepository
+import com.google.ai.edge.litertlm.Backend
 import com.google.ai.edge.litertlm.Contents
 import com.google.ai.edge.litertlm.Conversation
 import com.google.ai.edge.litertlm.ConversationConfig
 import com.google.ai.edge.litertlm.Engine
+import com.google.ai.edge.litertlm.EngineConfig
 import com.google.ai.edge.litertlm.LiteRtLmJniException
 import com.google.ai.edge.litertlm.Message
 import com.google.ai.edge.litertlm.MessageCallback
+import io.mockk.FunctionMatcher
 import io.mockk.Runs
 import io.mockk.coVerify
 import io.mockk.every
@@ -42,6 +45,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -150,6 +154,31 @@ class LiteRTLlmEngineTest {
 
         assertTrue(result is Result.Success)
         assertTrue(engine.isAudioEnabled)
+    }
+
+    @Test
+    fun `given the model runs on the GPU when it is loaded for audio then only the audio encoder is on the CPU`() =
+        runTest {
+            every { settingsRepository.localModelBackend } returns flowOf("GPU")
+
+            val config = configOfLoad(enableVision = true, enableAudio = true)
+
+            // A Gemma 4 file from before 14 December 2026 allows its audio encoder on
+            // the CPU only, and the engine refuses the whole load over it.
+            assertTrue(config.audioBackend is Backend.CPU)
+            assertTrue(config.backend is Backend.GPU)
+            assertTrue(config.visionBackend is Backend.GPU)
+            assertEquals(LocalBackend.GPU, engine.activeBackend)
+        }
+
+    @Test
+    fun `given a load without audio when the engine is built then it has no audio backend`() = runTest {
+        every { settingsRepository.localModelBackend } returns flowOf("GPU")
+
+        val config = configOfLoad(enableVision = false, enableAudio = false)
+
+        assertNull(config.audioBackend)
+        assertTrue(config.backend is Backend.GPU)
     }
 
     @Test
@@ -711,6 +740,30 @@ class LiteRTLlmEngineTest {
                 end()
             }
         }
+    }
+
+    /**
+     * Loads a model file and returns the configuration the native engine was built with.
+     *
+     * @param enableVision Passed to [LiteRTLlmEngine.initialize].
+     * @param enableAudio Passed to [LiteRTLlmEngine.initialize].
+     */
+    private suspend fun configOfLoad(enableVision: Boolean, enableAudio: Boolean): EngineConfig {
+        val tempFile = File.createTempFile("model", ".tflite")
+        tempFile.deleteOnExit()
+        var config: EngineConfig? = null
+        // A mocked constructor keeps no properties, so the argument is read as it is passed.
+        val readConfig = FunctionMatcher<EngineConfig>({
+            config = it
+            true
+        }, EngineConfig::class)
+        every { constructedWith<Engine>(readConfig).initialize() } returns Unit
+        every { constructedWith<Engine>(readConfig).close() } returns Unit
+
+        val result = engine.initialize(tempFile.absolutePath, enableVision = enableVision, enableAudio = enableAudio)
+
+        assertTrue(result is Result.Success)
+        return checkNotNull(config) { "the native engine was never built" }
     }
 
     private companion object {
