@@ -26,6 +26,12 @@ details.
 
 ### Fixed
 
+- **Voice input works when the model runs on the GPU.** The first recording
+  ended with *Couldn't process the recording. Try again.*, and the next load of
+  the model went to the CPU. The app put the model's audio part on the GPU
+  together with the text, which the Gemma 4 files published before 14 December
+  2026 do not allow. The audio part now always runs on the CPU; text and images
+  stay on the hardware you chose.
 - **A server at a private IPv6 address can be used over plain `http`.** An
   Ollama, OpenAI-compatible or MCP server at `[::1]`, at a unique local
   address (`fc00::/7`) or at a Yggdrasil address (`200::/7`) is now treated

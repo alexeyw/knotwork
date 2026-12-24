@@ -31,6 +31,11 @@ layering rationale, see [`architecture.md`](architecture.md).
   once its collector is gone. `close()` alone does not stop the work: it
   blocks its thread until the model has generated the whole answer. Before
   LiteRT-LM 0.21.0 it crashed the process.
+- **The audio encoder always runs on the CPU** (`audioBackend =
+  Backend.CPU()`), whatever backend runs the text and the images. A model file
+  can restrict the backend of each of its parts, and LiteRT-LM refuses the whole
+  load over a mismatch: the Gemma 4 files published before 14 December 2026 allow
+  the audio encoder on the CPU only.
 - **Inside a pipeline run, reach the on-device model only through the node's
   `NodeInference`** (`scope.inference.local(engine, prompt)`), never
   `generateResponseStream` directly. It runs the call on the run header's sampler
