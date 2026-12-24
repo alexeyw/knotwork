@@ -36,6 +36,10 @@ layering rationale, see [`architecture.md`](architecture.md).
   can restrict the backend of each of its parts, and LiteRT-LM refuses the whole
   load over a mismatch: the Gemma 4 files published before 14 December 2026 allow
   the audio encoder on the CPU only.
+- **A load never turns off a mode of the model that is already loaded.** Vision and
+  audio are fixed when the engine is built, and `LiteRTLlmEngine.initialize` adds what is
+  already on for the same model, under the engine's lock. A caller passes only what it
+  needs: read outside the lock, the modes are off while another load is in progress.
 - **Inside a pipeline run, reach the on-device model only through the node's
   `NodeInference`** (`scope.inference.local(engine, prompt)`), never
   `generateResponseStream` directly. It runs the call on the run header's sampler

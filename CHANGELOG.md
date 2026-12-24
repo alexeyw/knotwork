@@ -26,6 +26,11 @@ details.
 
 ### Fixed
 
+- **A voice clip no longer fails when it is sent about 30 seconds after an
+  answer.** That is when the app picks facts for its memory out of the
+  conversation. If the model was being reloaded for the clip at that moment, it
+  came back without audio, and the clip ended with *Couldn't process the
+  recording. Try again.*
 - **Voice input works when the model runs on the GPU.** The first recording
   ended with *Couldn't process the recording. Try again.*, and the next load of
   the model went to the CPU. The app put the model's audio part on the GPU

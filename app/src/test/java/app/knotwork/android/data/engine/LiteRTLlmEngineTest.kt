@@ -29,15 +29,19 @@ import io.mockk.unmockkAll
 import io.mockk.verify
 import io.mockk.verifyOrder
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -45,6 +49,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -180,6 +185,64 @@ class LiteRTLlmEngineTest {
         assertNull(config.audioBackend)
         assertTrue(config.backend is Backend.GPU)
     }
+
+    @Test
+    fun `given a load for a voice clip in progress when another load needs only text then audio stays on`() = runTest {
+        val subject = engineOn(UnconfinedTestDispatcher(testScheduler))
+        val model = modelFile()
+        subject.initialize(model)
+
+        duringLoad(load = { subject.initialize(model, enableAudio = true) }) {
+            // The second caller sees no audio yet, so it asks for none. Memory extraction
+            // does this 30 seconds after an answer, and the clip was then sent to an
+            // engine without an audio encoder.
+            assertFalse(subject.isAudioEnabled)
+            subject.initialize(model)
+        }
+
+        assertTrue(subject.isAudioEnabled)
+        verify(exactly = 2) { anyConstructed<Engine>().initialize() }
+    }
+
+    @Test
+    fun `given a load for an image in progress when another load needs only text then vision stays on`() = runTest {
+        val subject = engineOn(UnconfinedTestDispatcher(testScheduler))
+        val model = modelFile()
+        subject.initialize(model)
+
+        duringLoad(load = { subject.initialize(model, enableVision = true) }) {
+            assertFalse(subject.isVisionEnabled)
+            subject.initialize(model)
+        }
+
+        assertTrue(subject.isVisionEnabled)
+        verify(exactly = 2) { anyConstructed<Engine>().initialize() }
+    }
+
+    @Test
+    fun `given a load for a voice clip in progress when an image needs the model then it gets both modes`() = runTest {
+        val subject = engineOn(UnconfinedTestDispatcher(testScheduler))
+        val model = modelFile()
+
+        duringLoad(load = { subject.initialize(model, enableAudio = true) }) {
+            subject.initialize(model, enableVision = true)
+        }
+
+        assertTrue(subject.isAudioEnabled)
+        assertTrue(subject.isVisionEnabled)
+    }
+
+    @Test
+    fun `given a model loaded with audio and vision when another model is loaded then neither mode carries over`() =
+        runTest {
+            val subject = engineOn(UnconfinedTestDispatcher(testScheduler))
+            subject.initialize(modelFile(), enableVision = true, enableAudio = true)
+
+            subject.initialize(modelFile())
+
+            assertFalse(subject.isAudioEnabled)
+            assertFalse(subject.isVisionEnabled)
+        }
 
     @Test
     fun `an ordinary generation carries the user's sampling settings`() = runTest {
@@ -740,6 +803,36 @@ class LiteRTLlmEngineTest {
                 end()
             }
         }
+    }
+
+    /** An engine whose loads run on [dispatcher], so a test decides where they stop. */
+    private fun engineOn(dispatcher: CoroutineDispatcher) =
+        LiteRTLlmEngine(context, settingsRepository, appScope, dispatcher)
+
+    /** The path of a new, empty model file. */
+    private fun modelFile(): String = File.createTempFile("model", ".tflite").apply { deleteOnExit() }.absolutePath
+
+    /**
+     * Stops [load] halfway — the old engine gone, the new one not built, the engine's lock
+     * held — starts [meanwhile] there, then lets both finish.
+     *
+     * The load stops at the first setting it reads after it took the engine down.
+     */
+    private suspend fun TestScope.duringLoad(load: suspend () -> Unit, meanwhile: suspend () -> Unit) {
+        val release = CompletableDeferred<Unit>()
+        every { settingsRepository.maxContextLength } returns flow {
+            release.await()
+            emit(4096)
+        }
+        val first = launch { load() }
+        runCurrent()
+        assertTrue("the load must be stopped halfway", first.isActive)
+        val second = launch { meanwhile() }
+        runCurrent()
+        assertTrue("the second load must wait for the first", second.isActive)
+
+        release.complete(Unit)
+        joinAll(first, second)
     }
 
     /**

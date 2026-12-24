@@ -177,7 +177,8 @@ class LiteRTLlmEngine @Inject constructor(
 
     /**
      * Initializes the LiteRT-LM engine by configuring its options with the
-     * specified model path.
+     * specified model path. A mode the engine already has on for the same model stays
+     * on, whatever this call asks for.
      *
      * @param modelPath The exact path to the locally downloaded model file.
      * @param enableVision When `true`, the engine is built with a vision backend
@@ -265,17 +266,15 @@ class LiteRTLlmEngine @Inject constructor(
             )
         }
 
-        // Atomic reuse check (runs under `generationMutex`, held by [initialize]):
-        // if the engine is already built for this exact model and modality set,
-        // a concurrent load that raced to here observes the finished result and
-        // skips a redundant teardown/rebuild. The caller (`LoadModelUseCase`)
-        // does an unlocked pre-check, so this is the race-safe confirmation.
-        if (
-            engine != null &&
-            _currentModelPath == modelPath &&
-            _isVisionEnabled == enableVision &&
-            _isAudioEnabled == enableAudio
-        ) {
+        // What the loaded engine already has on for this model stays on. Decided here,
+        // under `generationMutex` (held by [initialize]), because a caller cannot know:
+        // while another load is in progress it reads both modes as off. A text-only
+        // load that waited here for a voice clip's load used to rebuild the engine
+        // without audio, and the clip then failed.
+        val sameModel = engine != null && _currentModelPath == modelPath
+        val withVision = enableVision || (sameModel && _isVisionEnabled)
+        val withAudio = enableAudio || (sameModel && _isAudioEnabled)
+        if (sameModel && withVision == _isVisionEnabled && withAudio == _isAudioEnabled) {
             return Result.Success(Unit)
         }
 
@@ -345,7 +344,7 @@ class LiteRTLlmEngine @Inject constructor(
         // construction). A text-only init leaves it `null` so no vision encoder
         // is loaded. `maxNumImages` mirrors the one-attachment-per-message
         // contract of this phase.
-        val visionBackend = if (enableVision) newBackend(resolved) else null
+        val visionBackend = if (withVision) newBackend(resolved) else null
 
         // The audio encoder runs on the CPU whatever the text runs on. The Gemma 4
         // files published before 14 December 2026 allow it nowhere else, and LiteRT-LM
@@ -353,7 +352,7 @@ class LiteRTLlmEngine @Inject constructor(
         // faster (Galaxy S25 Ultra). It is fixed at engine construction like vision
         // (LiteRT-LM exposes no `maxNumAudio` budget — the audio backend's presence
         // alone enables transcription). A non-audio init leaves it `null`.
-        val audioBackend = if (enableAudio) Backend.CPU() else null
+        val audioBackend = if (withAudio) Backend.CPU() else null
 
         // Initialize Engine Configuration
         val config = EngineConfig(
@@ -362,7 +361,7 @@ class LiteRTLlmEngine @Inject constructor(
             visionBackend = visionBackend,
             audioBackend = audioBackend,
             maxNumTokens = maxTokens,
-            maxNumImages = if (enableVision) MAX_NUM_IMAGES else null,
+            maxNumImages = if (withVision) MAX_NUM_IMAGES else null,
             cacheDir = context.cacheDir.absolutePath,
         )
 
@@ -371,8 +370,8 @@ class LiteRTLlmEngine @Inject constructor(
             initialize()
         }
         _currentModelPath = modelPath
-        _isVisionEnabled = enableVision
-        _isAudioEnabled = enableAudio
+        _isVisionEnabled = withVision
+        _isAudioEnabled = withAudio
         // Init succeeded — clear the crash-recovery breadcrumb so the
         // next launch trusts the persisted backend, and drop the failure
         // streak: whatever killed earlier attempts is evidently not fatal.
@@ -382,7 +381,7 @@ class LiteRTLlmEngine @Inject constructor(
         _activeContextLength = maxTokens
         Timber.i(
             "LiteRT-LM Engine successfully initialized with $modelPath " +
-                "(vision=$enableVision, audio=$enableAudio)",
+                "(vision=$withVision, audio=$withAudio)",
         )
 
         return Result.Success(Unit)

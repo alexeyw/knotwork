@@ -18,20 +18,24 @@ interface LlmInferenceEngine {
     /**
      * Initializes the LLM engine with the given model path.
      *
+     * A mode already on for the same model stays on: a load that does not need vision
+     * or audio never takes it away, so it cannot break a clip or an image another caller
+     * has just loaded the model for. Only another model, or an unload, resets the modes.
+     *
      * @param modelPath The absolute path to the model file on the device.
      * @param enableVision When `true`, the engine is configured with a vision
      *   backend so the model can accept an image alongside the text prompt (see
      *   [generateResponseStream]). Defaults to `false`: a text-only run never
      *   pays the extra vision-encoder memory cost, and only a run carrying an
-     *   image (gated by the pre-flight vision check) requests `true`. Toggling
-     *   this relative to the currently loaded mode forces a re-initialization —
+     *   image (gated by the pre-flight vision check) requests `true`. Turning
+     *   it on for a model loaded without it forces a re-initialization —
      *   the underlying runtime fixes the vision backend at engine-construction
      *   time.
      * @param enableAudio When `true`, the engine is configured with an audio
      *   backend so the model can transcribe an audio clip (see [transcribe]).
      *   Defaults to `false` for the same reason as [enableVision]: only the
      *   voice-input transcription step (gated by the active model's audio-support
-     *   flag) requests `true`, and toggling it relative to the loaded mode forces
+     *   flag) requests `true`, and turning it on for a model loaded without it forces
      *   a re-initialization, since the runtime fixes the audio backend at
      *   engine-construction time.
      * @return A [Result] indicating success or containing an [AppError] if initialization failed.
@@ -54,7 +58,7 @@ interface LlmInferenceEngine {
 
     /**
      * Whether the currently loaded engine was initialized with its vision
-     * backend enabled (`enableVision = true` on the last [initialize]). `false`
+     * backend enabled (by any [initialize] since the model was loaded). `false`
      * when no model is loaded or the model was loaded text-only. Used by
      * `LoadModelUseCase` to decide whether an image-carrying run needs a
      * vision-enabling re-initialization of an already-loaded model.
@@ -63,7 +67,7 @@ interface LlmInferenceEngine {
 
     /**
      * Whether the currently loaded engine was initialized with its audio
-     * backend enabled (`enableAudio = true` on the last [initialize]). `false`
+     * backend enabled (by any [initialize] since the model was loaded). `false`
      * when no model is loaded or the model was loaded without audio. Used by
      * `LoadModelUseCase` to decide whether a transcription request needs an
      * audio-enabling re-initialization of an already-loaded model.
