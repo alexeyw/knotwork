@@ -31,8 +31,10 @@ details.
   LFM2.5 1.2B and 788 MB for Gemma 4 E2B when they ran on the CPU. They now go
   with the model. What earlier versions left behind is removed by the daily
   maintenance pass, which runs while the phone is charging and not in use. A
-  model that is loaded when it is deleted, or when another file is installed
-  under its name, is now released from memory as well.
+  model that is loaded when it is deleted is now released from memory as well.
+- **A model file installed over an older one is used at once.** If the older
+  file had been loaded, the app went on answering with it, and then with the
+  weights it had cached for it, until the app was restarted.
 - **A voice clip no longer fails when it is sent about 30 seconds after an
   answer.** That is when the app picks facts for its memory out of the
   conversation. If the model was being reloaded for the clip at that moment, it
