@@ -1848,7 +1848,9 @@ already on disk but not yet sent (still in the composer) is never reclaimed.
 The same worker then runs `TransientCacheSweeper` over every handoff directory
 in the cache registered in `TransientCacheDirectory` (camera captures, workspace
 share copies, journal exports, voice clips), removing entries older than an hour
-— the backstop for a file its owner never got to clean up.
+— the backstop for a file its owner never got to clean up. Last,
+`LiteRtModelCache` deletes what LiteRT-LM cached for models that are no longer on
+disk.
 `TransientCacheDirectoryGuardTest` refuses a cache directory that is not in the
 registry.
 

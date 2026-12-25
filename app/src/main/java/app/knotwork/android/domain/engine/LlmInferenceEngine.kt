@@ -163,4 +163,16 @@ interface LlmInferenceEngine {
      * generation to finish (or be cancelled) before releasing.
      */
     suspend fun unload()
+
+    /**
+     * Tells the engine that the model file at [modelPath] was deleted or replaced.
+     *
+     * Everything the runtime cached for the old file is gone when this returns. If the
+     * engine still runs the old file, it is released as well — later, because the release
+     * waits for a running generation, and without holding up the caller. A model loaded
+     * from the new file in the meantime stays loaded.
+     *
+     * @param modelPath The absolute path the file is, or was, at.
+     */
+    suspend fun onModelFileChanged(modelPath: String)
 }

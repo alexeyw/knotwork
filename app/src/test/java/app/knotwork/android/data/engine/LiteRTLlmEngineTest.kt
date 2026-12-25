@@ -19,7 +19,9 @@ import com.google.ai.edge.litertlm.Message
 import com.google.ai.edge.litertlm.MessageCallback
 import io.mockk.FunctionMatcher
 import io.mockk.Runs
+import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.coVerifyOrder
 import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
@@ -63,6 +65,7 @@ class LiteRTLlmEngineTest {
 
     private lateinit var context: Context
     private lateinit var settingsRepository: SettingsRepository
+    private lateinit var modelCache: LiteRtModelCache
     private lateinit var engine: LiteRTLlmEngine
 
     // Drives the engine's fire-and-forget unload path (close / onTrimMemory).
@@ -74,7 +77,6 @@ class LiteRTLlmEngineTest {
     @Before
     fun setup() {
         context = mockk(relaxed = true)
-        every { context.cacheDir } returns File(System.getProperty("java.io.tmpdir") ?: "/tmp")
         settingsRepository = mockk(relaxed = true)
         every { settingsRepository.maxContextLength } returns flowOf(4096)
         every { settingsRepository.localModelBackend } returns flowOf("CPU")
@@ -88,7 +90,11 @@ class LiteRTLlmEngineTest {
         every { anyConstructed<Engine>().initialize() } returns Unit
         every { anyConstructed<Engine>().close() } returns Unit
 
-        engine = LiteRTLlmEngine(context, settingsRepository, appScope, Dispatchers.IO)
+        modelCache = mockk()
+        every { modelCache.directory } returns File("/cache")
+        coEvery { modelCache.deleteFor(any()) } returns 0
+
+        engine = LiteRTLlmEngine(context, settingsRepository, appScope, Dispatchers.IO, modelCache)
     }
 
     @After
@@ -372,7 +378,7 @@ class LiteRTLlmEngineTest {
             every { context.unregisterComponentCallbacks(any()) } answers {
                 registered -= firstArg<ComponentCallbacks>()
             }
-            val subject = LiteRTLlmEngine(context, settingsRepository, appScope, Dispatchers.IO)
+            val subject = LiteRTLlmEngine(context, settingsRepository, appScope, Dispatchers.IO, modelCache)
             val model = File.createTempFile("model", ".tflite").apply { deleteOnExit() }
 
             // First service life: a model is loaded, then the service's onDestroy closes the engine.
@@ -396,7 +402,7 @@ class LiteRTLlmEngineTest {
         // order: trim first, reload second, unload delivered last.
         val queued = StandardTestDispatcher(testScheduler)
         val deferredScope = CoroutineScope(queued)
-        val subject = LiteRTLlmEngine(context, settingsRepository, deferredScope, Dispatchers.IO)
+        val subject = LiteRTLlmEngine(context, settingsRepository, deferredScope, Dispatchers.IO, modelCache)
 
         subject.initialize(tempFile.absolutePath)
         subject.onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_BACKGROUND)
@@ -667,6 +673,127 @@ class LiteRTLlmEngineTest {
             }
         }
 
+    @Test
+    fun `given a loaded model when its file is deleted then the engine is released and the cache goes with it`() =
+        runTest {
+            val subject = engineOn(UnconfinedTestDispatcher(testScheduler))
+            val model = modelFile()
+            subject.initialize(model)
+
+            File(model).delete()
+            subject.onModelFileChanged(model)
+
+            assertFalse(subject.isInitialized)
+            assertNull(subject.currentModelPath)
+            verify(exactly = 1) { anyConstructed<Engine>().close() }
+            coVerify { modelCache.deleteFor(model) }
+        }
+
+    @Test
+    fun `given a loaded model when its file is replaced then the next load reads the new file`() = runTest {
+        val subject = engineOn(UnconfinedTestDispatcher(testScheduler))
+        val model = modelFile()
+        subject.initialize(model)
+
+        File(model).writeText("other weights")
+        subject.onModelFileChanged(model)
+
+        assertFalse("the old file must not go on answering", subject.isInitialized)
+        subject.initialize(model)
+        verify(exactly = 2) { anyConstructed<Engine>().initialize() }
+    }
+
+    @Test
+    fun `given a loaded model when the file of another one is deleted then it stays loaded`() = runTest {
+        val subject = engineOn(UnconfinedTestDispatcher(testScheduler))
+        val model = modelFile()
+        val other = modelFile()
+        subject.initialize(model)
+
+        File(other).delete()
+        subject.onModelFileChanged(other)
+
+        assertEquals(model, subject.currentModelPath)
+        verify(exactly = 0) { anyConstructed<Engine>().close() }
+        coVerify(exactly = 1) { modelCache.deleteFor(other) }
+        coVerify(exactly = 0) { modelCache.deleteFor(model) }
+    }
+
+    @Test
+    fun `given the new file is already loaded when the release of the old one runs then the new one stays`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val subject = LiteRTLlmEngine(
+            context,
+            settingsRepository,
+            CoroutineScope(dispatcher),
+            UnconfinedTestDispatcher(testScheduler),
+            modelCache,
+        )
+        val model = modelFile()
+
+        // An install ends, and the model is loaded before the release gets its turn.
+        subject.onModelFileChanged(model)
+        subject.initialize(model)
+        advanceUntilIdle()
+
+        assertEquals(model, subject.currentModelPath)
+        verify(exactly = 0) { anyConstructed<Engine>().close() }
+        // A second deletion would take the cache the new file has just built.
+        coVerify(exactly = 1) { modelCache.deleteFor(model) }
+    }
+
+    @Test
+    fun `given a generation in flight when the model is deleted then the caller goes on and the release waits`() =
+        runTest {
+            val native = NativeStub()
+            val dispatcher = StandardTestDispatcher(testScheduler)
+            val subject = loadedSubject(native, dispatcher, CoroutineScope(dispatcher))
+            val model = checkNotNull(subject.currentModelPath)
+            native.endingAfter {
+                launch { subject.generateResponseStream("Hello").collect {} }
+                runCurrent()
+
+                File(model).delete()
+                val caller = launch { subject.onModelFileChanged(model) }
+                runCurrent()
+
+                assertTrue("deleting a model must not wait for its answer", caller.isCompleted)
+                coVerify(exactly = 1) { modelCache.deleteFor(model) }
+                verify(exactly = 0) { native.conversation.cancelProcess() }
+                verify(exactly = 0) { anyConstructed<Engine>().close() }
+
+                native.end()
+                advanceUntilIdle()
+
+                assertFalse(subject.isInitialized)
+                // Once more after the release: the old engine may have written files meanwhile.
+                coVerifyOrder {
+                    modelCache.deleteFor(model)
+                    anyConstructed<Engine>().close()
+                    modelCache.deleteFor(model)
+                }
+            }
+        }
+
+    @Test
+    fun `given a model being released when a run asks what is loaded then it no longer counts as loaded`() = runTest {
+        val subject = engineOn(UnconfinedTestDispatcher(testScheduler))
+        subject.initialize(modelFile())
+        var loadedWhileClosing: String? = "never closed"
+        var initializedWhileClosing = true
+        every { anyConstructed<Engine>().close() } answers {
+            loadedWhileClosing = subject.currentModelPath
+            initializedWhileClosing = subject.isInitialized
+        }
+
+        subject.unload()
+
+        // Read as loaded, the model would not be loaded again, and the next step of the run
+        // would wait for the release only to find no engine.
+        assertNull(loadedWhileClosing)
+        assertFalse(initializedWhileClosing)
+    }
+
     /** Reflective handle on the engine's private in-flight generation job. */
     private fun activeGenerationJob() = LiteRTLlmEngine::class.java.getDeclaredField("activeGenerationJob")
         .apply { isAccessible = true }
@@ -752,7 +879,7 @@ class LiteRTLlmEngineTest {
         every { settingsRepository.topK } returns flowOf(40)
         every { settingsRepository.topP } returns flowOf(0.9f)
         every { anyConstructed<Engine>().createConversation(any()) } returns native.conversation
-        return LiteRTLlmEngine(context, settingsRepository, scope, dispatcher).also {
+        return LiteRTLlmEngine(context, settingsRepository, scope, dispatcher, modelCache).also {
             it.initialize(tempFile.absolutePath)
         }
     }
@@ -807,7 +934,7 @@ class LiteRTLlmEngineTest {
 
     /** An engine whose loads run on [dispatcher], so a test decides where they stop. */
     private fun engineOn(dispatcher: CoroutineDispatcher) =
-        LiteRTLlmEngine(context, settingsRepository, appScope, dispatcher)
+        LiteRTLlmEngine(context, settingsRepository, appScope, dispatcher, modelCache)
 
     /** The path of a new, empty model file. */
     private fun modelFile(): String = File.createTempFile("model", ".tflite").apply { deleteOnExit() }.absolutePath

@@ -54,6 +54,8 @@ import kotlin.random.Random
  * @property ioDispatcher Dispatcher for engine construction and for the native
  *   generation stream. Injected so a test can order a cancellation against the
  *   native callbacks deterministically.
+ * @property modelCache The files LiteRT-LM caches for the models it loads: where it is
+ *   told to keep them, and what deletes those of a model file that is gone.
  */
 @Singleton
 class LiteRTLlmEngine @Inject constructor(
@@ -61,12 +63,24 @@ class LiteRTLlmEngine @Inject constructor(
     private val generationSettings: GenerationSettings,
     @ApplicationScope private val appScope: CoroutineScope,
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
+    private val modelCache: LiteRtModelCache,
 ) : LlmInferenceEngine,
     ComponentCallbacks2 {
 
+    /** `@Volatile`, like [_currentModelPath]: written under [generationMutex], read without it. */
+    @Volatile
     private var engine: Engine? = null
     private var conversation: Conversation? = null
+
+    @Volatile
     private var _currentModelPath: String? = null
+
+    /**
+     * The model file the live engine was built from, as it was on disk then; `null` when no
+     * engine is loaded. Tells an engine that runs the file now at its path from one that
+     * still runs a deleted or replaced file (see [releaseIfFileChanged]).
+     */
+    private var loadedFile: LoadedModelFile? = null
     private var _isVisionEnabled: Boolean = false
     private var _isAudioEnabled: Boolean = false
 
@@ -362,13 +376,16 @@ class LiteRTLlmEngine @Inject constructor(
             audioBackend = audioBackend,
             maxNumTokens = maxTokens,
             maxNumImages = if (withVision) MAX_NUM_IMAGES else null,
-            cacheDir = context.cacheDir.absolutePath,
+            cacheDir = modelCache.directory.absolutePath,
         )
 
-        // Create Engine from config and initialize
+        // Create Engine from config and initialize. The file is stamped first: replaced
+        // while the engine reads it, it must count as changed.
+        val fileBeforeLoad = LoadedModelFile.of(modelPath)
         engine = Engine(config).apply {
             initialize()
         }
+        loadedFile = fileBeforeLoad
         _currentModelPath = modelPath
         _isVisionEnabled = withVision
         _isAudioEnabled = withAudio
@@ -616,27 +633,81 @@ class LiteRTLlmEngine @Inject constructor(
     override suspend fun unload() = generationMutex.withLock { unloadInternal() }
 
     /**
+     * Deletes what LiteRT-LM cached for the file that was at [modelPath] and, on the
+     * application scope, releases the engine if it still runs that file.
+     *
+     * The cache goes first and at once, before a load of the new file can read it: for the
+     * life of the process LiteRT-LM names the cache after the first file it saw at a path,
+     * and it does not compare the cached weights with the model's.
+     *
+     * @param modelPath The absolute path the file is, or was, at.
+     */
+    override suspend fun onModelFileChanged(modelPath: String) {
+        withContext(NonCancellable) { modelCache.deleteFor(modelPath) }
+        appScope.launch { releaseIfFileChanged(modelPath) }
+    }
+
+    /**
+     * Unloads the engine **only if** it runs a file that is no longer the one at [modelPath].
+     *
+     * Asked under [generationMutex], like [unloadGeneration]: by the time the lock is free
+     * another model may be loaded, or the new file itself. The old engine may have cached
+     * files again since the first deletion, so they are deleted once more after it is gone.
+     *
+     * @param modelPath The absolute path the file is, or was, at.
+     */
+    private suspend fun releaseIfFileChanged(modelPath: String) = generationMutex.withLock {
+        val loaded = loadedFile
+        if (loaded == null || loaded.path != modelPath || loaded == LoadedModelFile.of(modelPath)) return@withLock
+        Timber.i("The loaded model's file was deleted or replaced, unloading the engine")
+        unloadInternal()
+        modelCache.deleteFor(modelPath)
+    }
+
+    /**
      * Performs the actual native teardown **without** acquiring [generationMutex].
      * Callers must already hold the mutex (the public [unload] and the
      * re-initialization path in [initializeInternal]). The mutex is not
      * reentrant, so this split is what lets `initialize` release-then-rebuild
      * under a single lock acquisition without self-deadlocking.
+     *
+     * The model stops counting as loaded before the native close, not after it: a caller
+     * that looks without the lock while the engine closes would skip its load, and then
+     * wait here for an engine that is gone.
      */
     private fun unloadInternal() {
+        val closingConversation = conversation
+        val closingEngine = engine
+        conversation = null
+        engine = null
+        loadedFile = null
+        _currentModelPath = null
+        _isVisionEnabled = false
+        _isAudioEnabled = false
+        _activeBackend = null
+        _activeContextLength = null
         try {
-            conversation?.close()
-            engine?.close()
+            closingConversation?.close()
+            closingEngine?.close()
             Timber.i("LiteRT-LM engine unloaded successfully")
         } catch (e: Exception) {
             Timber.e(e, "Error unloading LiteRT-LM engine")
-        } finally {
-            conversation = null
-            engine = null
-            _currentModelPath = null
-            _isVisionEnabled = false
-            _isAudioEnabled = false
-            _activeBackend = null
-            _activeContextLength = null
+        }
+    }
+
+    /**
+     * A model file as it was on disk at one moment. Two are equal when the path, the size and
+     * the modification time are — what a replaced file does not keep.
+     *
+     * @property path Absolute path of the file.
+     * @property sizeBytes Its length; `0` when there is no file.
+     * @property modifiedAtMs Its modification time; `0` when there is no file.
+     */
+    private data class LoadedModelFile(val path: String, val sizeBytes: Long, val modifiedAtMs: Long) {
+        companion object {
+            /** The file now at [path]. */
+            fun of(path: String): LoadedModelFile =
+                File(path).let { LoadedModelFile(path, sizeBytes = it.length(), modifiedAtMs = it.lastModified()) }
         }
     }
 

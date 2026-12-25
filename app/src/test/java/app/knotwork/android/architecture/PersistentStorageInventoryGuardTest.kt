@@ -454,6 +454,7 @@ class PersistentStorageInventoryGuardTest {
             "/data/local/crypto/KeystoreBackedPrefsStore.kt" to "SECRET_STORES",
             "/data/network/ResumableFileDownloader.kt" to "DOWNLOADED_MODELS",
             "/data/local/DownloadedModelFilesImpl.kt" to "DOWNLOADED_MODELS (read-only listing)",
+            "/data/engine/LiteRtModelCache.kt" to "DOWNLOADED_MODELS (read-only: which models still have a file)",
             "/data/engine/MediaPipeTextEmbeddingEngine.kt" to "DOWNLOADED_MODELS (the embedding model)",
             "/debug/TriggerJournalDumpReceiver.kt" to "DEBUG_SOAK_DUMPS",
             "/data/services/DownloadForegroundBudget.kt" to "DOWNLOAD_BUDGET",

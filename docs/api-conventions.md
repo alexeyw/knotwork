@@ -40,6 +40,15 @@ layering rationale, see [`architecture.md`](architecture.md).
   audio are fixed when the engine is built, and `LiteRTLlmEngine.initialize` adds what is
   already on for the same model, under the engine's lock. A caller passes only what it
   needs: read outside the lock, the modes are off while another load is in progress.
+- **Whoever deletes or replaces a model file tells the engine**
+  (`LlmInferenceEngine.onModelFileChanged`), as `DeleteModelUseCase` and
+  `DownloadedModelInstaller` do. It deletes what LiteRT-LM cached for the file — as much
+  as the model itself on the CPU, and removed by the library only when a model of the same
+  name is loaded — and releases the engine if it still runs the old file. For the life of
+  the process LiteRT-LM names the cache after the first file it saw at a path, and it does
+  not compare the cached weights with the model's. `LiteRtModelCache` alone knows where
+  the cache is and which file belongs to which model; the daily maintenance pass has it
+  delete what no model on disk owns.
 - **Inside a pipeline run, reach the on-device model only through the node's
   `NodeInference`** (`scope.inference.local(engine, prompt)`), never
   `generateResponseStream` directly. It runs the call on the run header's sampler

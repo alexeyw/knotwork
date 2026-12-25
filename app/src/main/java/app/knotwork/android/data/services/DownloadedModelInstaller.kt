@@ -1,6 +1,7 @@
 package app.knotwork.android.data.services
 
 import app.knotwork.android.data.network.ResumableFileDownloader
+import app.knotwork.android.domain.engine.LlmInferenceEngine
 import app.knotwork.android.domain.models.DownloadedModelCheck
 import app.knotwork.android.domain.models.ModelFileHash
 import app.knotwork.android.domain.services.ModelFileHasher
@@ -31,10 +32,13 @@ import javax.inject.Inject
  *
  * @property hasher Reads the part file and returns its SHA-256 with its stamp.
  * @property registerDownloadedModel Records the installed file in the model registry.
+ * @property llmInferenceEngine Told that the file at the final name changed, so that nothing it
+ *   holds of an older file there is used for the new one.
  */
 class DownloadedModelInstaller @Inject constructor(
     private val hasher: ModelFileHasher,
     private val registerDownloadedModel: RegisterDownloadedModelUseCase,
+    private val llmInferenceEngine: LlmInferenceEngine,
 ) {
 
     /** What became of a downloaded file. */
@@ -122,7 +126,8 @@ class DownloadedModelInstaller @Inject constructor(
     }
 
     /**
-     * Moves a file that passed (or had nothing to pass) its check to its final name and registers it.
+     * Moves a file that passed (or had nothing to pass) its check to its final name, makes the
+     * engine drop what it holds of an older file there, and registers it.
      *
      * The hash goes with the registration only while it still describes the file at its final
      * name: a rename keeps the file's length and modification time, so it does, unless something
@@ -141,6 +146,9 @@ class DownloadedModelInstaller @Inject constructor(
         verified: Boolean,
     ): Result {
         if (!part.renameTo(target)) return Result.NotInstalled(Result.Cause.NOT_MOVED)
+        // Always, not only when a file was replaced: one deleted outside the app leaves the
+        // engine and its cache as they were.
+        llmInferenceEngine.onModelFileChanged(target.absolutePath)
         registerDownloadedModel(
             fileName = fileName,
             path = target.absolutePath,

@@ -14,6 +14,7 @@ import app.knotwork.android.domain.repositories.ModelDownloadManager
 import app.knotwork.android.domain.repositories.SettingsRepository
 import app.knotwork.android.domain.usecases.BenchmarkOutcome
 import app.knotwork.android.domain.usecases.BenchmarkReport
+import app.knotwork.android.domain.usecases.DeleteModelUseCase
 import app.knotwork.android.domain.usecases.GetModelPerformanceUseCase
 import app.knotwork.android.domain.usecases.RunBenchmarkUseCase
 import io.mockk.coEvery
@@ -53,6 +54,7 @@ class ModelsViewModelTest {
     private val getModelPerformanceUseCase: GetModelPerformanceUseCase = mockk()
     private val runBenchmarkUseCase: RunBenchmarkUseCase = mockk()
     private val taskQueueManager: TaskQueueManager = mockk()
+    private val deleteModelUseCase: DeleteModelUseCase = mockk(relaxed = true)
 
     private lateinit var viewModel: ModelsViewModel
 
@@ -65,6 +67,7 @@ class ModelsViewModelTest {
         getModelPerformanceUseCase,
         runBenchmarkUseCase,
         taskQueueManager,
+        deleteModelUseCase,
     )
 
     @Before
@@ -376,6 +379,15 @@ class ModelsViewModelTest {
         // Re-attaching must never enqueue: opening a screen is not a request to
         // download anything.
         verify(exactly = 0) { downloadManager.downloadModel(any(), any(), any()) }
+    }
+
+    @Test
+    fun `given a listed model when deleted then it goes with everything kept for it`() = runTest {
+        viewModel.deleteModel(7L)
+        advanceUntilIdle()
+
+        // Not the repository alone: it would leave the runtime's cache and the loaded engine behind.
+        coVerify(exactly = 1) { deleteModelUseCase(7L) }
     }
 
     @Test
