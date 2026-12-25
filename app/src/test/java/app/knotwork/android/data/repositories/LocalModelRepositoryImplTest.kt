@@ -93,7 +93,7 @@ class LocalModelRepositoryImplTest {
         val entity = LocalModelEntity(7, "Model", file.absolutePath, 3L, false)
         coEvery { localModelDao.findById(7) } returns entity
 
-        repository.deleteModelById(7)
+        assertEquals(file.absolutePath, repository.deleteModelById(7))
 
         assertFalse("model weights file must be removed from disk", file.exists())
         coVerify(exactly = 1) { localModelDao.deleteModelById(7) }
@@ -135,6 +135,13 @@ class LocalModelRepositoryImplTest {
         repository.deleteModelById(8)
 
         coVerify(exactly = 1) { localModelDao.deleteModelById(8) }
+    }
+
+    @Test
+    fun `given no model with the id when deleted then no path is returned`() = runTest {
+        coEvery { localModelDao.findById(9) } returns null
+
+        assertNull(repository.deleteModelById(9))
     }
 
     @Test

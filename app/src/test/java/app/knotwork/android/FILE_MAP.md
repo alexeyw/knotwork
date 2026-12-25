@@ -113,6 +113,7 @@ Only Kotlin files appear inside the generated blocks.
     - `KoogTimeoutReflection.kt` - Reads the `ConnectionTimeoutConfig` a Koog provider client was built with.
     - `KoogTransportFactoryTest.kt` - Unit tests for `KoogTransportFactory`.
     - `LiteRTLlmEngineTest.kt` - Tests for LiteRTLlmEngine.
+    - `LiteRtModelCacheTest.kt` - Covers which cached files belong to which model: a deletion that takes too little leaves hundreds of megabytes behind, one that takes too much makes another model rebuild its cache.
     - `LocalOnlyPolicyParserAgreementTest.kt` - Checks `LocalOnlyPolicy` against the parser that actually opens the connection.
     - `MediaPipeTextEmbeddingEngineTest.kt` - Tests for MediaPipeTextEmbeddingEngine.
     - `ModelHopRuleTest.kt` - Unit tests for `ModelHopRule`: where one request of a model client may go.
@@ -497,6 +498,7 @@ Only Kotlin files appear inside the generated blocks.
     - `CompressChatHistoryUseCaseTest.kt` - Unit tests for `CompressChatHistoryUseCase` — the background pass that summarises the older tail of a long session.
     - `ComputeModelFileHashesUseCaseTest.kt` - `ComputeModelFileHashesUseCase`: one pass hashes every file the registry lists as needing it, stores each result, and leaves an unreadable file for the next pass.
     - `CreatePipelineUseCaseTest.kt` - Unit tests for `CreatePipelineUseCase`.
+    - `DeleteModelUseCaseTest.kt` - Covers the deletion of a model: the engine is told which file went, after it went, and a deletion that has begun is finished.
     - `DeletePipelineUseCaseTest.kt` - Unit tests for `DeletePipelineUseCase`.
     - `DuplicatePipelineUseCaseTest.kt` - Unit tests for `DuplicatePipelineUseCase`.
     - `EstimateCompactionUseCaseTest.kt` - Unit tests for `EstimateCompactionUseCase`.

@@ -53,6 +53,7 @@ Only Kotlin files appear inside the generated blocks.
     - `KoogStructuredInferenceClientFactory.kt` - Data-layer impl of `domain/engine/structured/CloudStructuredInferenceClientFactory`; builds a retry-wrapped Koog client and exposes a `StructuredInferenceClient` that collapses the streamed response for the gate; no JSON mode is switched on.
     - `KoogTransportFactory.kt` - The transport every Koog model client the app builds runs on: Koog's own Ktor client, extended to check every hop (first request and each redirect) against `ModelHopRule` and to record the `Retry-After` of each error answer for the retry policy.
     - `LiteRTLlmEngine.kt` - LiteRT LLM engine implementation.
+    - `LiteRtModelCache.kt` - The files LiteRT-LM caches for the models it loads: weights repacked for the CPU, and programs and weights compiled for the GPU.
     - `MediaPipeTextEmbeddingEngine.kt` - MediaPipe text embedding engine.
     - `ModelHopRule.kt` - Where one request of a model client may go: the rule `KoogTransportFactory` applies to every hop — the request the client sends and each redirect a server answers with.
     - `ModelNetworkGate.kt` - The one place that decides whether a model request may leave the device right now.
@@ -763,6 +764,7 @@ Only Kotlin files appear inside the generated blocks.
     - `ComputeModelFileHashesUseCase.kt` - Hashes every installed model file that has no current SHA-256 and stores the result in the registry.
     - `CreatePipelineUseCase.kt` - Creates and persists a new pipeline pre-seeded with `INPUT → OUTPUT` so it passes `PipelineGraph.validate` immediately; powers the library FAB.
     - `DailyTriggerTime.kt` - Pure device-local daily time math (`instantTodayMillis` / `millisUntilNext`, with coerced hour/minute bounds) shared by the evaluator (fired-today check) and the scheduler (initial delay) so both compute the same instant.
+    - `DeleteModelUseCase.kt` - Deletes an installed model with everything kept for it: the file, the record and the performance history, what the runtime cached for the file, and the loaded engine if it runs this model.
     - `DeletePipelineUseCase.kt` - Deletes a pipeline by id — any pipeline, including the one the editor holds (the ViewModel moves the editor off it).
     - `DuplicatePipelineUseCase.kt` - Deep-copies an existing pipeline with fresh ids for the graph and every node/connection; suffixes the name with `(copy)`.
     - `EstimateCompactionUseCase.kt` - LLM-free preview of a prospective compaction pass: loads the same candidate set as `MemoryCompactionUseCase`, derives the clusterer's `k`, and returns a `CompactionEstimate` (≈ removed chunks / freed bytes / runtime) for the Memory screen's "Compact memory?" confirm dialog.

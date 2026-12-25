@@ -62,21 +62,23 @@ class LocalModelRepositoryImpl @Inject constructor(
         localModelDao.updateModel(model.toEntity())
     }
 
-    override suspend fun deleteModelById(id: Long): Unit = withContext(Dispatchers.IO) {
+    override suspend fun deleteModelById(id: Long): String? = withContext(Dispatchers.IO) {
         // Remove the on-disk model file before dropping the record, otherwise
         // deleting a model leaks its (often multi-GB) weights file on disk.
         // Best-effort: a missing file or an unreadable path must not block the
         // record deletion, so the file removal is wrapped in runCatching.
-        localModelDao.findById(id)?.let { entity ->
+        val path = localModelDao.findById(id)?.path
+        if (path != null) {
             runCatching {
-                val file = File(entity.path)
+                val file = File(path)
                 if (file.exists()) file.delete()
             }
             // Drop the model's performance history too — samples are keyed by
             // path with no foreign key, so they would otherwise be orphaned.
-            modelPerformanceRepository.deleteForModel(entity.path)
+            modelPerformanceRepository.deleteForModel(path)
         }
         localModelDao.deleteModelById(id)
+        path
     }
 
     override suspend fun setActiveModel(id: Long): Unit = withContext(Dispatchers.IO) {

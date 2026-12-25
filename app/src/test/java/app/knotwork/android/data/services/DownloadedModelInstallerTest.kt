@@ -2,11 +2,13 @@ package app.knotwork.android.data.services
 
 import app.knotwork.android.data.local.StreamingModelFileHasher
 import app.knotwork.android.data.network.ResumableFileDownloader
+import app.knotwork.android.domain.engine.LlmInferenceEngine
 import app.knotwork.android.domain.models.ModelFileHash
 import app.knotwork.android.domain.services.ModelFileHasher
 import app.knotwork.android.domain.usecases.RegisterDownloadedModelUseCase
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.coVerifyOrder
 import io.mockk.mockk
 import io.mockk.slot
 import kotlinx.coroutines.Dispatchers
@@ -30,6 +32,7 @@ class DownloadedModelInstallerTest {
 
     private lateinit var dir: File
     private lateinit var registerDownloadedModel: RegisterDownloadedModelUseCase
+    private lateinit var engine: LlmInferenceEngine
     private lateinit var installer: DownloadedModelInstaller
 
     private val sourceSha256 = slot<String?>()
@@ -49,7 +52,12 @@ class DownloadedModelInstallerTest {
                 captureNullable(fileHash),
             )
         } returns 1L
-        installer = DownloadedModelInstaller(StreamingModelFileHasher(Dispatchers.Unconfined), registerDownloadedModel)
+        engine = mockk(relaxed = true)
+        installer = DownloadedModelInstaller(
+            StreamingModelFileHasher(Dispatchers.Unconfined),
+            registerDownloadedModel,
+            engine,
+        )
     }
 
     @After
@@ -82,6 +90,32 @@ class DownloadedModelInstallerTest {
             assertEquals(sha256Of("weights"), fileHash.captured?.sha256)
             assertTrue(fileHash.captured!!.describes(target.length(), target.lastModified()))
         }
+
+    @Test
+    fun `given a model installed over another file when it is in place then the engine is told before it is listed`() =
+        runTest {
+            target.writeText("old weights")
+            var seenByTheEngine: String? = null
+            coEvery { engine.onModelFileChanged(target.absolutePath) } answers { seenByTheEngine = target.readText() }
+
+            installer.install(part("weights", published = null), fileName = "m.litertlm", sourceUrl = SOURCE)
+
+            assertEquals("the engine drops what it has of the old file", "weights", seenByTheEngine)
+            coVerifyOrder {
+                engine.onModelFileChanged(target.absolutePath)
+                registerDownloadedModel(any(), any(), any(), any(), any(), any())
+            }
+        }
+
+    @Test
+    fun `given a file that fails its check when it is refused then the installed model is left alone`() = runTest {
+        target.writeText("old weights")
+
+        installer.install(part("tampered", sha256Of("weights")), fileName = "m.litertlm", sourceUrl = SOURCE)
+
+        assertEquals("old weights", target.readText())
+        coVerify(exactly = 0) { engine.onModelFileChanged(any()) }
+    }
 
     @Test
     fun `given a published hash in upper case when the file matches then it is installed as checked`() = runTest {
@@ -131,7 +165,7 @@ class DownloadedModelInstallerTest {
         coEvery { unreadable.hash(any()) } returns null
         val downloaded = part("weights", published = sha256Of("weights"))
 
-        val result = DownloadedModelInstaller(unreadable, registerDownloadedModel)
+        val result = DownloadedModelInstaller(unreadable, registerDownloadedModel, engine)
             .install(downloaded, fileName = "m.litertlm", sourceUrl = SOURCE)
 
         // Installing it unread would skip the check the source made possible; deleting it
@@ -151,7 +185,7 @@ class DownloadedModelInstallerTest {
         coEvery { unreadable.hash(any()) } returns null
         val downloaded = part("weights", published = null)
 
-        val result = DownloadedModelInstaller(unreadable, registerDownloadedModel)
+        val result = DownloadedModelInstaller(unreadable, registerDownloadedModel, engine)
             .install(downloaded, fileName = "m.litertlm", sourceUrl = SOURCE)
 
         assertEquals(DownloadedModelInstaller.Result.Installed(target.absolutePath, verified = false), result)

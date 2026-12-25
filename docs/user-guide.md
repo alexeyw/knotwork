@@ -3410,6 +3410,9 @@ LLMs.
   one of four states: `Get` (not downloaded), progress bar with
   cancel-X (downloading), a three-dot menu with `Activate` and `Delete`
   (on disk), or `ACTIVE` with a menu holding `Delete` (the active model).
+  `Delete` also removes the files the engine cached for the model, which can
+  take as much space as the model itself. If the model is answering at that
+  moment, the answer is finished first and the space is freed after it.
 
 ### Model performance & benchmark
 
