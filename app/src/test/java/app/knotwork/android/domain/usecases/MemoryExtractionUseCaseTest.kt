@@ -21,13 +21,13 @@ import app.knotwork.android.domain.repositories.MetricsRepository
 import app.knotwork.android.domain.repositories.SettingsRepository
 import app.knotwork.android.domain.services.EmbeddingProvider
 import app.knotwork.android.domain.services.EmbeddingProviderResolver
+import app.knotwork.android.domain.services.EmbeddingSimilarityScale
 import app.knotwork.android.domain.services.EnglishDefaultNames
 import app.knotwork.android.domain.services.MemoryExtractionProgress
 import app.knotwork.android.domain.services.MemoryModelCheck
 import app.knotwork.android.domain.services.MemorySearchStatsTracker
 import app.knotwork.android.domain.services.MemorySupersedeFixture
 import app.knotwork.android.domain.services.MemorySupersedeJudge
-import app.knotwork.android.domain.services.MemoryVectorSimilarity
 import app.knotwork.android.domain.services.PersonalMessageFinder
 import app.knotwork.android.domain.services.PersonalStatementCheck
 import app.knotwork.android.domain.services.SupersedeVerdict
@@ -111,6 +111,7 @@ class MemoryExtractionUseCaseTest {
         coEvery { loadModelUseCase.invoke(any()) } returns Result.Success(Unit)
         coEvery { promptTemplateEngine.render(any(), any()) } answers { firstArg() }
         coEvery { embeddingProviderResolver.resolve() } returns embeddingProvider
+        every { embeddingProvider.similarityScale } returns EmbeddingSimilarityScale.UNIVERSAL_SENTENCE_ENCODER
         // Default batch stub: one orthogonal (one-hot) vector per fact so
         // facts are distinct by default. Index-aligned with the input list,
         // matching the EmbeddingProvider.embed(List) contract.
@@ -550,7 +551,7 @@ class MemoryExtractionUseCaseTest {
                 useCase("chat: ${pair.stored} / ${pair.incoming}", messages)
 
                 // Then
-                val candidate = pair.cosine >= MemoryVectorSimilarity.NEAR_DUPLICATE_THRESHOLD
+                val candidate = pair.cosine >= EmbeddingSimilarityScale.UNIVERSAL_SENTENCE_ENCODER.supersedeCandidate
                 val written = when {
                     !candidate || pair.verdict == SupersedeVerdict.DIFFERENT -> "new"
                     pair.verdict == SupersedeVerdict.UPDATE -> "replaced"
@@ -679,6 +680,45 @@ class MemoryExtractionUseCaseTest {
             assertEquals(1, outcome.saved)
             coVerify(exactly = 0) { supersedeJudge.judge(any(), any()) }
         }
+
+    @Test
+    fun `given a provider with its own scale when invoke then its candidate threshold asks the judge`() = runTest {
+        // Given - 0.6 is no candidate on the bundled encoder's scale (0.92).
+        every { embeddingProvider.similarityScale } returns
+            EmbeddingSimilarityScale(supersedeCandidate = 0.55f, sameFact = 0.85f, indistinguishable = 0.8f)
+        stubReply("""[{"type": "preference", "text": "Lives in Munich"}]""")
+        coEvery { memoryHistoryRepository.findSupersedeCandidate(any()) } returns
+            (storedChunk("Lives in Berlin") to 0.6f)
+        coEvery { supersedeJudge.judge("Lives in Berlin", "Lives in Munich") } returns SupersedeVerdict.UPDATE
+
+        // When
+        val outcome = useCase(sessionId, messages)
+
+        // Then
+        assertEquals(1, outcome.replaced)
+    }
+
+    @Test
+    fun `given two facts between the thresholds in one pass when invoke then neither is skipped unread`() = runTest {
+        // Given - a cosine of 0.8: close enough for a judge to read, not to merge without one.
+        every { embeddingProvider.similarityScale } returns
+            EmbeddingSimilarityScale(supersedeCandidate = 0.55f, sameFact = 0.85f, indistinguishable = 0.8f)
+        stubReply(
+            """[
+              {"type": "event", "text": "Has a doctor appointment on Monday"},
+              {"type": "event", "text": "Has a dentist appointment on Monday"}
+            ]""",
+        )
+        coEvery { embeddingProvider.embed(any<List<String>>()) } returns
+            listOf(floatArrayOf(1f, 0f), floatArrayOf(0.8f, 0.6f))
+
+        // When
+        val outcome = useCase(sessionId, messages)
+
+        // Then
+        assertEquals(2, outcome.saved)
+        assertEquals(0, outcome.skippedDuplicates)
+    }
 
     @Test
     fun `given two near-identical facts in one pass when invoke then saves only the first`() = runTest {

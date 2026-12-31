@@ -11,6 +11,7 @@ import app.knotwork.android.domain.repositories.SettingsRepository
 import app.knotwork.android.domain.services.CompactionCoverageVerifier
 import app.knotwork.android.domain.services.EmbeddingProvider
 import app.knotwork.android.domain.services.EmbeddingProviderResolver
+import app.knotwork.android.domain.services.EmbeddingSimilarityScale
 import app.knotwork.android.domain.services.KMeansClusterer
 import app.knotwork.android.domain.services.MemorySupersedeFixture
 import io.mockk.coEvery
@@ -78,6 +79,7 @@ class MemoryCompactionUseCaseTest {
         coEvery { loadModelUseCase.invoke(any()) } returns Result.Success(Unit)
         coEvery { promptTemplateEngine.render(any(), any()) } answers { firstArg() }
         coEvery { embeddingProviderResolver.resolve() } returns embeddingProvider
+        every { embeddingProvider.similarityScale } returns EmbeddingSimilarityScale.UNIVERSAL_SENTENCE_ENCODER
         // The default summary sits at the centre of the default cluster (0, 15
         // and 30 degrees), so the coverage gate passes unless a test moves it.
         coEvery { embeddingProvider.embed(any<String>()) } returns unit(DEFAULT_SPACING)
@@ -171,6 +173,37 @@ class MemoryCompactionUseCaseTest {
         coEvery { memoryRepository.getCompactionCandidates(any()) } returns candidates
         every { kMeansClusterer.cluster(any()) } returns listOf(listOf(0, 1, 2))
         coEvery { embeddingProvider.embed(any<String>()) } returns MemorySupersedeFixture.vector("Кошку зовут Мурка")
+
+        val outcome = useCase(now)
+
+        assertEquals(1, outcome.clustersRejected)
+        coVerify(exactly = 0) { memoryRepository.replaceWithConsolidated(any(), any(), any()) }
+    }
+
+    @Test
+    fun `given a provider that cannot tell the members apart when invoke then nothing is deleted`() = runTest {
+        // Neighbours sit at cos 15 = 0.966: told apart on the bundled encoder's scale
+        // (0.98), not on this provider's.
+        every { embeddingProvider.similarityScale } returns
+            EmbeddingSimilarityScale(supersedeCandidate = 0.55f, sameFact = 0.85f, indistinguishable = 0.8f)
+        coEvery { memoryRepository.getCompactionCandidates(any()) } returns
+            listOf(chunk(1, "a"), chunk(2, "b"), chunk(3, "c"))
+        every { kMeansClusterer.cluster(any()) } returns listOf(listOf(0, 1, 2))
+
+        val outcome = useCase(now)
+
+        assertEquals(1, outcome.clustersRejected)
+        coVerify(exactly = 0) { memoryRepository.replaceWithConsolidated(any(), any(), any()) }
+    }
+
+    @Test
+    fun `given facts still embedded by the previous provider when invoke then nothing is deleted`() = runTest {
+        // The provider was switched and the background re-embed has not reached these
+        // chunks: the summary comes from the new one, in another space.
+        coEvery { memoryRepository.getCompactionCandidates(any()) } returns
+            listOf(chunk(1, "a"), chunk(2, "b"), chunk(3, "c"))
+        every { kMeansClusterer.cluster(any()) } returns listOf(listOf(0, 1, 2))
+        coEvery { embeddingProvider.embed(any<String>()) } returns floatArrayOf(1f, 0f, 0f)
 
         val outcome = useCase(now)
 

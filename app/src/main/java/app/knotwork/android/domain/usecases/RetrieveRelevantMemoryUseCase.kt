@@ -133,6 +133,7 @@ class RetrieveRelevantMemoryUseCase @Inject constructor(
                     nowMillis = System.currentTimeMillis(),
                     halfLifeDays = halfLifeDays,
                     threshold = effectiveThreshold,
+                    scale = provider.similarityScale,
                     limit = effectiveLimit,
                 )
             }

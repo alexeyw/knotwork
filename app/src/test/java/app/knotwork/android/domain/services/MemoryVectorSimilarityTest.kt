@@ -1,7 +1,6 @@
 package app.knotwork.android.domain.services
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -60,14 +59,6 @@ class MemoryVectorSimilarityTest {
         val similarity = MemoryVectorSimilarity.cosine(floatArrayOf(0f, 0f), floatArrayOf(1f, 1f))
 
         assertEquals(0f, similarity, 0f)
-    }
-
-    @Test
-    fun `given the near-duplicate threshold then it sits between paraphrase and unrelated similarity`() {
-        // Guards the constant against being nudged to a value that would either
-        // merge distinct facts or stop catching restatements.
-        assertTrue(MemoryVectorSimilarity.NEAR_DUPLICATE_THRESHOLD > 0.5f)
-        assertTrue(MemoryVectorSimilarity.NEAR_DUPLICATE_THRESHOLD < 1f)
     }
 
     @Test

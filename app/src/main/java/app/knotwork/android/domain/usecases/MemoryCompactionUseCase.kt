@@ -189,8 +189,9 @@ class MemoryCompactionUseCase @Inject constructor(
         if (summary.isEmpty()) return null
 
         return try {
-            val embedding = embeddingProviderResolver.resolve().embed(summary)
-            val verdict = coverageVerifier.verify(members, embedding)
+            val provider = embeddingProviderResolver.resolve()
+            val embedding = provider.embed(summary)
+            val verdict = coverageVerifier.verify(members, embedding, provider.similarityScale)
             if (verdict.covered.size < MIN_COVERED_TO_CONSOLIDATE) {
                 Timber.tag(TAG).w(
                     "Consolidation summary covered only %d of %d facts; discarding it and keeping the originals",

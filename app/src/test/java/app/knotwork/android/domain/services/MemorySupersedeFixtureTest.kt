@@ -67,7 +67,7 @@ class MemorySupersedeFixtureTest {
     fun `given same-shape different facts when compared then they score like paraphrases`() {
         // Given
         val byClass = MemorySupersedeFixture.pairs.groupBy { it.pairClass }
-        val threshold = MemoryVectorSimilarity.NEAR_DUPLICATE_THRESHOLD
+        val threshold = EmbeddingSimilarityScale.UNIVERSAL_SENTENCE_ENCODER.supersedeCandidate
 
         // When
         val distinctAbove = byClass.getValue(PairClass.DISTINCT).count { it.cosine >= threshold }

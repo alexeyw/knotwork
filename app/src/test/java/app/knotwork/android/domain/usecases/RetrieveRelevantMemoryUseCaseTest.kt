@@ -5,10 +5,12 @@ import app.knotwork.android.domain.repositories.MemoryRepository
 import app.knotwork.android.domain.repositories.SettingsRepository
 import app.knotwork.android.domain.services.EmbeddingProvider
 import app.knotwork.android.domain.services.EmbeddingProviderResolver
+import app.knotwork.android.domain.services.EmbeddingSimilarityScale
 import app.knotwork.android.domain.services.MemoryReranker
 import app.knotwork.android.domain.services.MemorySearchStatsTracker
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
@@ -56,6 +58,7 @@ class RetrieveRelevantMemoryUseCaseTest {
         )
 
         coEvery { embeddingProviderResolver.resolve() } returns provider
+        every { provider.similarityScale } returns EmbeddingSimilarityScale.UNIVERSAL_SENTENCE_ENCODER
         coEvery { settingsRepository.memorySearchTopK } returns flowOf(settingsTopK)
         coEvery { settingsRepository.memorySearchThreshold } returns flowOf(settingsThreshold)
         coEvery { settingsRepository.memoryRecencyHalfLifeDays } returns flowOf(settingsHalfLifeDays)
@@ -222,6 +225,25 @@ class RetrieveRelevantMemoryUseCaseTest {
         val result = useCase(query, limit = 2)
 
         assertEquals(listOf(fact, distinct), result)
+    }
+
+    @Test
+    fun `given a provider with its own scale when invoked then it decides which facts are one`() = runTest {
+        val query = "when is the appointment?"
+        val queryEmbedding = floatArrayOf(1f, 0f)
+        coEvery { provider.embed(query) } returns queryEmbedding
+        // A cosine of 0.9: two facts on the bundled encoder's scale (0.92), one on this provider's.
+        every { provider.similarityScale } returns
+            EmbeddingSimilarityScale(supersedeCandidate = 0.55f, sameFact = 0.85f, indistinguishable = 0.8f)
+        val fact = chunk(1, "has a dentist appointment on Monday", floatArrayOf(1f, 0f))
+        val restatement = chunk(2, "is seeing the dentist on Monday", floatArrayOf(0.9f, 0.436f))
+        coEvery {
+            memoryRepository.findSimilarMemories(queryEmbedding, limit = null)
+        } returns listOf(fact to 0.93f, restatement to 0.90f)
+
+        val result = useCase(query)
+
+        assertEquals(listOf(fact), result)
     }
 
     private companion object {

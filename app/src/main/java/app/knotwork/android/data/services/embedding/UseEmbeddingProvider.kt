@@ -2,6 +2,7 @@ package app.knotwork.android.data.services.embedding
 
 import app.knotwork.android.domain.engine.TextEmbeddingEngine
 import app.knotwork.android.domain.services.EmbeddingProvider
+import app.knotwork.android.domain.services.EmbeddingSimilarityScale
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
@@ -33,6 +34,8 @@ class UseEmbeddingProvider @Inject constructor(private val engine: TextEmbedding
     override val displayName: String = "On-device (Universal Sentence Encoder)"
 
     override val dimension: Int = DIMENSION
+
+    override val similarityScale: EmbeddingSimilarityScale = EmbeddingSimilarityScale.UNIVERSAL_SENTENCE_ENCODER
 
     /** The on-device model is always available — no credentials, no network. */
     override suspend fun isAvailable(): Boolean = true
