@@ -15,6 +15,27 @@ details.
 
 ### Changed
 
+- **Memory search understands more than English.** The on-device model behind it
+  is now multilingual. The old one took unrelated facts written in Russian for
+  copies of each other and often missed facts in Spanish. In our tests in English,
+  Russian and Spanish the right fact was among the first five for 27 of 30
+  questions; with the old model it was 15 of 30. A question also finds facts
+  written in another language, though less surely.
+  - **After the update your memories are recomputed once**, by themselves and on
+    the phone. Until that is done, usually within a minute of opening the app, a
+    search finds little. If OpenAI or Ollama is your **Embedding model** and
+    works, nothing changes for you.
+  - **Similarity threshold** starts anew for the on-device model, at 0.10 on a
+    scale of 0.05 to 0.50: the old numbers mean nothing for this model. The
+    threshold you set for OpenAI or Ollama is kept.
+  - A memory file exported by 0.15.0 or earlier imports as before, and its
+    memories are recomputed after the import. A new export is about five times
+    larger than before: some 11 MB per thousand memories.
+  - **The app grows by about 65 MB**, and memory search takes about 40 MB more RAM
+    while it runs.
+  - An embedding model file placed in the app's folder on shared storage is no
+    longer used in place of the bundled one.
+
 - **The on-device engine is LiteRT-LM 0.21.0** (was 0.19.0). It fixes the
   crash Knotwork reported when a conversation was closed while the model was
   still reading the prompt
@@ -28,11 +49,10 @@ details.
   search (MediaPipe 1.5), the encrypted-database driver (SQLCipher 4.22), the
   cloud-model client library (Koog 1.5), the crash reporter of the `full` build
   (Firebase 35.3), the interface toolkit (Material 3 1.5) and the build tools
-  (Gradle 9.9, Android Gradle Plugin 9.5, Kotlin 2.5). Memories saved before the
-  update keep working: on a computer, 70 texts gave the same vectors as before to
-  within a hundred-thousandth. The app grows by about 2 MB, most of it MediaPipe.
-  The Markdown renderer stays at 0.45: its newer versions are signed with a key we
-  did not find published by its author, so nothing vouches for them.
+  (Gradle 9.9, Android Gradle Plugin 9.5, Kotlin 2.5). The app grows by about
+  2 MB, most of it MediaPipe. The Markdown renderer stays at 0.45: its newer
+  versions are signed with a key we did not find published by its author, so
+  nothing vouches for them.
 
 - **The current cloud models are in the lists.** OpenAI: GPT-6.3 Astra, GPT-6.2
   Sol, GPT-6.1 Terra and GPT-6 Luna. Anthropic: Claude Fable 5.2, Opus 5.6,

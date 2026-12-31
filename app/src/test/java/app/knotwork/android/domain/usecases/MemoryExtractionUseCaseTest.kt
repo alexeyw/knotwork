@@ -111,7 +111,7 @@ class MemoryExtractionUseCaseTest {
         coEvery { loadModelUseCase.invoke(any()) } returns Result.Success(Unit)
         coEvery { promptTemplateEngine.render(any(), any()) } answers { firstArg() }
         coEvery { embeddingProviderResolver.resolve() } returns embeddingProvider
-        every { embeddingProvider.similarityScale } returns EmbeddingSimilarityScale.UNIVERSAL_SENTENCE_ENCODER
+        every { embeddingProvider.similarityScale } returns EmbeddingSimilarityScale.MULTILINGUAL_SENTENCE_ENCODER
         // Default batch stub: one orthogonal (one-hot) vector per fact so
         // facts are distinct by default. Index-aligned with the input list,
         // matching the EmbeddingProvider.embed(List) contract.
@@ -551,7 +551,7 @@ class MemoryExtractionUseCaseTest {
                 useCase("chat: ${pair.stored} / ${pair.incoming}", messages)
 
                 // Then
-                val candidate = pair.cosine >= EmbeddingSimilarityScale.UNIVERSAL_SENTENCE_ENCODER.supersedeCandidate
+                val candidate = pair.cosine >= EmbeddingSimilarityScale.MULTILINGUAL_SENTENCE_ENCODER.supersedeCandidate
                 val written = when {
                     !candidate || pair.verdict == SupersedeVerdict.DIFFERENT -> "new"
                     pair.verdict == SupersedeVerdict.UPDATE -> "replaced"
@@ -671,6 +671,23 @@ class MemoryExtractionUseCaseTest {
             // Given
             stubReply("""[{"type": "preference", "text": "Owns a cat named Murka"}]""")
             coEvery { memoryHistoryRepository.findSupersedeCandidate(any()) } returns
+                (storedChunk("Lives in Berlin") to 0.54f)
+
+            // When
+            val outcome = useCase(sessionId, messages)
+
+            // Then
+            assertEquals(1, outcome.saved)
+            coVerify(exactly = 0) { supersedeJudge.judge(any(), any()) }
+        }
+
+    @Test
+    fun `given a provider with its own scale when invoke then a pair below its candidate threshold is not read`() =
+        runTest {
+            // Given - 0.75 asks the judge on the bundled encoder's scale (0.55), not on this one (0.92).
+            every { embeddingProvider.similarityScale } returns EmbeddingSimilarityScale.UNMEASURED
+            stubReply("""[{"type": "preference", "text": "Owns a cat named Murka"}]""")
+            coEvery { memoryHistoryRepository.findSupersedeCandidate(any()) } returns
                 (storedChunk("Lives in Berlin") to 0.75f)
 
             // When
@@ -682,27 +699,24 @@ class MemoryExtractionUseCaseTest {
         }
 
     @Test
-    fun `given a provider with its own scale when invoke then its candidate threshold asks the judge`() = runTest {
-        // Given - 0.6 is no candidate on the bundled encoder's scale (0.92).
-        every { embeddingProvider.similarityScale } returns
-            EmbeddingSimilarityScale(supersedeCandidate = 0.55f, sameFact = 0.85f, indistinguishable = 0.8f)
-        stubReply("""[{"type": "preference", "text": "Lives in Munich"}]""")
-        coEvery { memoryHistoryRepository.findSupersedeCandidate(any()) } returns
-            (storedChunk("Lives in Berlin") to 0.6f)
-        coEvery { supersedeJudge.judge("Lives in Berlin", "Lives in Munich") } returns SupersedeVerdict.UPDATE
+    fun `given a candidate just past the bundled encoder's threshold when invoke then the judge reads both`() =
+        runTest {
+            // Given
+            stubReply("""[{"type": "preference", "text": "Lives in Munich"}]""")
+            coEvery { memoryHistoryRepository.findSupersedeCandidate(any()) } returns
+                (storedChunk("Lives in Berlin") to 0.6f)
+            coEvery { supersedeJudge.judge("Lives in Berlin", "Lives in Munich") } returns SupersedeVerdict.UPDATE
 
-        // When
-        val outcome = useCase(sessionId, messages)
+            // When
+            val outcome = useCase(sessionId, messages)
 
-        // Then
-        assertEquals(1, outcome.replaced)
-    }
+            // Then
+            assertEquals(1, outcome.replaced)
+        }
 
     @Test
     fun `given two facts between the thresholds in one pass when invoke then neither is skipped unread`() = runTest {
         // Given - a cosine of 0.8: close enough for a judge to read, not to merge without one.
-        every { embeddingProvider.similarityScale } returns
-            EmbeddingSimilarityScale(supersedeCandidate = 0.55f, sameFact = 0.85f, indistinguishable = 0.8f)
         stubReply(
             """[
               {"type": "event", "text": "Has a doctor appointment on Monday"},

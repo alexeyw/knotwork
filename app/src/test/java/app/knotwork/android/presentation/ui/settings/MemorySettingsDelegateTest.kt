@@ -53,6 +53,8 @@ class MemorySettingsDelegateTest {
         exportMemoryBaseUseCase = mockk(relaxed = true),
         memoryImportUseCase = memoryImport,
         reembedAllMemoriesUseCase = mockk(relaxed = true),
+        observeEmbeddingProvider = mockk(relaxed = true),
+        memoryReembedScheduler = mockk(relaxed = true),
     )
 
     @Test

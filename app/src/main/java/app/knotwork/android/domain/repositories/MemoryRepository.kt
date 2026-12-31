@@ -249,9 +249,21 @@ interface MemoryRepository {
     suspend fun countMemoriesNeedingReembedding(): Int
 
     /**
+     * Flags for re-embedding every chunk whose stored vector has [dimension]
+     * numbers, for vectors of a model the app no longer has. Text, history,
+     * pin and tags are untouched.
+     *
+     * @param dimension Length of the vectors that model produced.
+     * @return How many chunks were flagged by this call; chunks already flagged
+     *   are not counted.
+     */
+    suspend fun flagMemoriesForReembedding(dimension: Int): Int
+
+    /**
      * Retrieves the chunks awaiting re-embedding (imported under a different
-     * provider). Their stored embeddings are in an incompatible space until
-     * re-computed by the background re-embed worker.
+     * provider, or embedded by a model the app no longer has). Their stored
+     * embeddings are in an incompatible space until re-computed by the background
+     * re-embed worker.
      *
      * @return Chunks flagged `needsReembedding`.
      */
@@ -262,10 +274,16 @@ interface MemoryRepository {
      * re-embedding flag, repairing an imported chunk exactly once. The text
      * and timestamp are untouched.
      *
+     * Embedding many chunks takes a while, and the user can edit one meanwhile.
+     * Such a chunk already has a vector of its new text and is left as it is.
+     *
      * @param id Identifier of the chunk to repair.
+     * @param text The text [embedding] was computed from.
      * @param embedding The new vector embedding produced by the active provider.
+     * @return `true` when the vector was stored, `false` when the chunk says
+     *   something else by now or is gone.
      */
-    suspend fun markMemoryReembedded(id: Long, embedding: FloatArray)
+    suspend fun markMemoryReembedded(id: Long, text: String, embedding: FloatArray): Boolean
 
     /**
      * Live snapshot of the persistent aggregate stats rendered in the

@@ -35,17 +35,16 @@ import javax.inject.Inject
  * **A member the embedder cannot tell apart from another is never covered.**
  * When two members of the cluster sit at [EmbeddingSimilarityScale.indistinguishable] or
  * closer, a summary near one is just as near the other, so the vectors cannot
- * say which of the two it carries — and both stay. This is what an embedder
- * that folds a language into one direction looks like: the bundled on-device
- * encoder scores unrelated Russian facts at 0.99 and above, so every Russian
- * member of a cluster would otherwise count as covered by any Russian summary.
+ * say which of the two it carries — and both stay. On the bundled encoder that is
+ * a doctor's and a dentist's appointment on one day; on an embedder that cannot
+ * read a language it is every fact written in it.
  * The cost: two stored copies of one fact no longer merge. After the write-time
  * judge, stored near-twins are mostly facts of the same shape that differ
  * (allergic to cats / allergic to peanuts), which must not be merged blindly anyway.
  *
  * **Why the yardstick is relative, not an absolute similarity floor.**
  * Embedding backends differ in how they distribute similarity (the on-device
- * 100-dimension encoder and a cloud provider do not agree on what `0.75` means), and
+ * encoder and a cloud provider do not agree on what `0.75` means), and
  * clusters differ in tightness. A hard-coded floor would therefore reject
  * honest summaries under one provider and wave through nonsense under another.
  * Judging the summary against the cluster's own centroid makes the gate

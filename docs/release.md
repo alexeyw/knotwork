@@ -381,22 +381,22 @@ published full APKs, for comparison:
 | 0.9.0   | 77,930,200 | — |
 | 0.10.0  | 63,613,649 (local build, before release) | That library is excluded from packaging (below). |
 | 0.15.0  | 65,762,858 | — |
-| next    | 68,435,998 (local build, before release) | LiteRT-LM 0.21.0 ships as four native libraries instead of one, together 0.4 MB larger. MediaPipe `tasks-text` 1.5.0 is 1.7 MB larger than 1.0.0. The rest is mostly DEX. |
+| next    | 133,921,763 (local build, before release) | **The embedding model for memory search is multilingual: 71.6 MB instead of 6.1 MB.** Before it the build was 68,435,998: LiteRT-LM 0.21.0 ships as four native libraries instead of one, together 0.4 MB larger, MediaPipe `tasks-text` 1.5.0 is 1.7 MB larger than 1.0.0, and the rest is mostly DEX. |
 
 The 30 MB target from the original plan is **not achievable** with the current
-dependency set: the native libraries and the bundled embedding model account for
-~42 MB before a single line of agent code.
+dependency set: the bundled embedding model and the native libraries account for
+~105 MB before a single line of agent code.
 
 Top contributors (uncompressed bytes inside the APK, arm64-v8a only):
 
 | Entry                                          | Size    | Notes                                     |
 |------------------------------------------------|---------|-------------------------------------------|
+| `assets/multilingual_sentence_encoder.task`    | 68.3 MB | Bundled embedding model (long-term memory). Stored uncompressed, so that it can be mapped into memory. |
 | `classes.dex`                                  | 11.9 MB | App + Koog agents (post-R8).              |
 | `lib/arm64-v8a/libmediapipe_tasks_jni.so`      | 12.2 MB | MediaPipe Tasks (text embedding host).    |
 | `lib/arm64-v8a/liblitertlm_jni.so`             |  9.5 MB | LiteRT-LM engine and tokenizer JNI.       |
 | `lib/arm64-v8a/libLiteRt.so`                   |  8.3 MB | LiteRT runtime and CPU backend. `liblitertlm_jni.so` links against it: without it no model loads. |
 | `classes2.dex`                                 |  6.5 MB | App + Koog agents (overflow DEX).         |
-| `assets/universal_sentence_encoder.tflite`     |  5.8 MB | Bundled embedding model (long-term memory). |
 | `lib/arm64-v8a/libLiteRtClGlAccelerator.so`    |  4.0 MB | LiteRT's GPU backend, loaded by name at run time. |
 | `classes3.dex`                                 |  3.5 MB | Overflow DEX.                             |
 | `lib/arm64-v8a/libsqlcipher.so`                |  2.0 MB | SQLCipher engine.                         |
@@ -426,7 +426,7 @@ What we already did to keep this in check:
 
 Future wins (left out of scope for now):
 
-- **Move the universal-sentence-encoder model to a first-run download.** Wins ~6 MB; complicates first-run UX. Tracked separately.
+- **Move the embedding model to a first-run download.** Wins ~68 MB; until it is downloaded, memory search would not work.
 - **Promote Koog clients to optional dynamic features.** Cloud LLM clients are bundled today; ~1 MB per provider could move out for users who only use the local model.
 
 ## 6. App Bundle build (Play Store upload)

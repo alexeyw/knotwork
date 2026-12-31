@@ -56,6 +56,15 @@
     {"id": "unrelated-language-pet", "class": "unrelated", "stored": "Prefers replies in Russian", "incoming": "Owns a cat named Murka"},
     {"id": "unrelated-ru-city-allergy", "class": "unrelated", "stored": "Живёт в Берлине", "incoming": "Аллергия на арахис"},
     {"id": "unrelated-ru-theme-job", "class": "unrelated", "stored": "Предпочитает тёмную тему", "incoming": "Работает программистом"},
-    {"id": "unrelated-ru-pet-hiking", "class": "unrelated", "stored": "Кошку зовут Мурка", "incoming": "Любит горы и походы"}
+    {"id": "unrelated-ru-pet-hiking", "class": "unrelated", "stored": "Кошку зовут Мурка", "incoming": "Любит горы и походы"},
+    {"id": "paraphrase-es-reply-language", "class": "paraphrase", "stored": "Prefiere respuestas en español", "incoming": "Le gusta que le respondan en español"},
+    {"id": "paraphrase-es-city", "class": "paraphrase", "stored": "Vive en Berlín", "incoming": "Reside en Berlín"},
+    {"id": "correction-es-reply-language", "class": "correction", "stored": "Prefiere respuestas en español", "incoming": "Ahora prefiere respuestas en inglés"},
+    {"id": "correction-es-city", "class": "correction", "stored": "Vive en Berlín", "incoming": "Se mudó de Berlín a Múnich"},
+    {"id": "distinct-es-reply-style", "class": "distinct", "stored": "Prefiere respuestas en español", "incoming": "Prefiere respuestas cortas"},
+    {"id": "distinct-es-sibling", "class": "distinct", "stored": "Tiene un hermano llamado Alejandro", "incoming": "Tiene una hermana llamada Ana"},
+    {"id": "unrelated-es-city-allergy", "class": "unrelated", "stored": "Vive en Berlín", "incoming": "Tiene alergia al maní"},
+    {"id": "unrelated-es-theme-job", "class": "unrelated", "stored": "Prefiere el tema oscuro", "incoming": "Trabaja como programador"},
+    {"id": "unrelated-es-pet-hiking", "class": "unrelated", "stored": "Su gata se llama Murka", "incoming": "Le gustan la montaña y el senderismo"}
   ]
 }

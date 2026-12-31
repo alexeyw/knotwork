@@ -10,6 +10,7 @@ import app.knotwork.android.domain.models.MemoryStats
 import app.knotwork.android.domain.models.ProviderSummary
 import app.knotwork.android.domain.models.TestProbeResult
 import app.knotwork.android.domain.models.ToolApprovalPolicy
+import app.knotwork.android.domain.services.EmbeddingSimilarityScale
 import app.knotwork.design.screens.settings.HubSearchResultRow
 
 /**
@@ -72,7 +73,10 @@ import app.knotwork.design.screens.settings.HubSearchResultRow
  * @property memorySearchTopK How many ranked chunks a single retrieval
  *   returns into a node's context block.
  * @property memorySearchThreshold Minimum cosine-similarity score a chunk
- *   must reach to be surfaced during retrieval.
+ *   must reach to be surfaced during retrieval, for the selected embedding
+ *   provider.
+ * @property memorySearchThresholdRange Values that threshold can take with the
+ *   selected embedding provider.
  * @property memoryRecencyHalfLifeDays Recency half-life (days) used by the
  *   memory re-ranker.
  * @property memoryCompactionEnabled Whether the daily background compaction
@@ -182,7 +186,9 @@ data class SettingsUiState(
     val autoExtractEnabled: Boolean = SettingsDefaults.AUTO_EXTRACT_ENABLED_DEFAULT,
     val memoryUnfitModelName: String? = null,
     val memorySearchTopK: Int = SettingsDefaults.MEMORY_SEARCH_TOP_K_DEFAULT,
-    val memorySearchThreshold: Float = SettingsDefaults.MEMORY_SEARCH_THRESHOLD_DEFAULT,
+    val memorySearchThreshold: Float = EmbeddingSimilarityScale.MULTILINGUAL_SENTENCE_ENCODER.searchDefault,
+    val memorySearchThresholdRange: ClosedFloatingPointRange<Float> =
+        EmbeddingSimilarityScale.MULTILINGUAL_SENTENCE_ENCODER.searchRange,
     val memoryRecencyHalfLifeDays: Int = SettingsDefaults.MEMORY_RECENCY_HALF_LIFE_DAYS_DEFAULT,
     val memoryCompactionEnabled: Boolean = SettingsDefaults.MEMORY_COMPACTION_ENABLED_DEFAULT,
     val memoryCompactionAgeDays: Int = SettingsDefaults.MEMORY_COMPACTION_AGE_DAYS_DEFAULT,
@@ -278,7 +284,7 @@ enum class MemoryImportWarning {
  *
  * @property id Stable wire id persisted via
  *   [app.knotwork.android.domain.repositories.MemorySettings.activeEmbeddingProviderId]
- *   (e.g. `"use"`).
+ *   (e.g. `"muse"`).
  * @property displayName Human-readable provider label rendered in the dropdown.
  */
 data class EmbeddingProviderOption(val id: String, val displayName: String)

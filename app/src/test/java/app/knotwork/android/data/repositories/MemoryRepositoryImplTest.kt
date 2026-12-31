@@ -14,6 +14,8 @@ import app.knotwork.android.domain.services.MemoryVectorSimilarity
 import io.mockk.mockk
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -413,8 +415,10 @@ class MemoryRepositoryImplTest {
         val embedding = floatArrayOf(0.5f, 0.6f)
         val expected = converters.fromFloatArray(embedding)
 
-        repository.markMemoryReembedded(id = 3L, embedding = embedding)
+        io.mockk.coEvery { memoryDao.markReembedded(id = 3L, text = "fact", embedding = expected!!) } returns 1
+        io.mockk.coEvery { memoryDao.markReembedded(id = 4L, text = "fact", embedding = expected!!) } returns 0
 
-        io.mockk.coVerify(exactly = 1) { memoryDao.markReembedded(id = 3L, embedding = expected!!) }
+        assertTrue(repository.markMemoryReembedded(id = 3L, text = "fact", embedding = embedding))
+        assertFalse(repository.markMemoryReembedded(id = 4L, text = "fact", embedding = embedding))
     }
 }

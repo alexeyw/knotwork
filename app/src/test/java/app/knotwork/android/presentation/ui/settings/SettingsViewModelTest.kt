@@ -15,17 +15,22 @@ import app.knotwork.android.domain.repositories.LocalModelRepository
 import app.knotwork.android.domain.repositories.MemoryRepository
 import app.knotwork.android.domain.repositories.SettingsRepository
 import app.knotwork.android.domain.services.EmbeddingProvider
+import app.knotwork.android.domain.services.EmbeddingProviderResolver
+import app.knotwork.android.domain.services.EmbeddingSimilarityScale
 import app.knotwork.android.domain.services.MemoryModelCheck
+import app.knotwork.android.domain.services.MemoryReembedScheduler
 import app.knotwork.android.domain.services.MemorySearchStatsTracker
 import app.knotwork.android.domain.usecases.ClearAllMemoryUseCase
 import app.knotwork.android.domain.usecases.ExportMemoryBaseUseCase
 import app.knotwork.android.domain.usecases.GetSystemPromptVariableCatalogUseCase
 import app.knotwork.android.domain.usecases.MemoryImportUseCase
+import app.knotwork.android.domain.usecases.ObserveEmbeddingProviderUseCase
 import app.knotwork.android.domain.usecases.PromptVariableCatalogEntry
 import app.knotwork.android.domain.usecases.ReembedAllMemoriesUseCase
 import app.knotwork.android.domain.usecases.ResetSamplingDefaultsUseCase
 import app.knotwork.android.domain.usecases.ResetToRecommendedDefaultsUseCase
 import app.knotwork.android.domain.usecases.TestBackendUseCase
+import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -89,12 +94,17 @@ class SettingsViewModelTest {
     // it directly doubles as integration coverage of the AVG SCORE plumbing.
     private val searchStatsTracker = MemorySearchStatsTracker()
 
-    private val useProvider = fakeProvider(EmbeddingProvider.ID_USE, "On-device (USE)")
+    private val onDeviceProvider = fakeProvider(EmbeddingProvider.ID_MUSE, "On-device")
     private val openAiProvider = fakeProvider(EmbeddingProvider.ID_OPENAI_3_SMALL, "OpenAI (3-small)")
     private val embeddingProviders: Map<String, EmbeddingProvider> = mapOf(
         EmbeddingProvider.ID_OPENAI_3_SMALL to openAiProvider,
-        EmbeddingProvider.ID_USE to useProvider,
+        EmbeddingProvider.ID_MUSE to onDeviceProvider,
     )
+
+    private val activeEmbeddingProviderId = MutableStateFlow(EmbeddingProvider.ID_MUSE)
+    private val openAiKey = MutableStateFlow<String?>(null)
+    private val blockNetwork = MutableStateFlow(false)
+    private val memoryReembedScheduler = mockk<MemoryReembedScheduler>(relaxed = true)
 
     private lateinit var viewModel: SettingsViewModel
     private val dispatcher = StandardTestDispatcher()
@@ -102,6 +112,11 @@ class SettingsViewModelTest {
     private fun fakeProvider(providerId: String, name: String): EmbeddingProvider = mockk(relaxed = true) {
         every { id } returns providerId
         every { displayName } returns name
+        every { similarityScale } returns if (providerId == EmbeddingProvider.ID_MUSE) {
+            EmbeddingSimilarityScale.MULTILINGUAL_SENTENCE_ENCODER
+        } else {
+            EmbeddingSimilarityScale.UNMEASURED
+        }
     }
 
     @Before
@@ -123,7 +138,11 @@ class SettingsViewModelTest {
             MutableStateFlow(SettingsDefaults.WORKSPACE_READ_TOKEN_BUDGET_DEFAULT)
         every { settings.httpToolMaxResponseBytes } returns
             MutableStateFlow(SettingsDefaults.HTTP_TOOL_MAX_RESPONSE_BYTES_DEFAULT)
-        every { settings.blockNetworkFromLocalModel } returns MutableStateFlow(false)
+        every { settings.blockNetworkFromLocalModel } returns blockNetwork
+        every { settings.approvedCleartextOrigins } returns MutableStateFlow(emptySet())
+        every { apiKeys.getBaseUrl(CloudProvider.OLLAMA) } returns MutableStateFlow<String?>(null)
+        coEvery { onDeviceProvider.isAvailable() } returns true
+        coEvery { openAiProvider.isAvailable() } answers { openAiKey.value != null && !blockNetwork.value }
         every { settings.pipelineMaxSteps } returns MutableStateFlow(20)
         every { settings.temperature } returns MutableStateFlow(0.7f)
         every { settings.topK } returns MutableStateFlow(40)
@@ -133,15 +152,14 @@ class SettingsViewModelTest {
         every { settings.lastTestProbeResult } returns MutableStateFlow<TestProbeResult?>(null)
         every { settings.autoExtractEnabled } returns MutableStateFlow(true)
         every { settings.memorySearchTopK } returns MutableStateFlow(SettingsDefaults.MEMORY_SEARCH_TOP_K_DEFAULT)
-        every { settings.memorySearchThreshold } returns
-            MutableStateFlow(SettingsDefaults.MEMORY_SEARCH_THRESHOLD_DEFAULT)
+        every { settings.memorySearchThreshold(any()) } returns MutableStateFlow<Float?>(null)
         every { settings.memoryRecencyHalfLifeDays } returns
             MutableStateFlow(SettingsDefaults.MEMORY_RECENCY_HALF_LIFE_DAYS_DEFAULT)
         every { settings.memoryCompactionEnabled } returns MutableStateFlow(true)
         every { settings.memoryCompactionAgeDays } returns
             MutableStateFlow(SettingsDefaults.MEMORY_COMPACTION_AGE_DAYS_DEFAULT)
         every { settings.maxMemoryChunks } returns MutableStateFlow(SettingsDefaults.MAX_MEMORY_CHUNKS_DEFAULT)
-        every { settings.activeEmbeddingProviderId } returns MutableStateFlow(EmbeddingProvider.ID_USE)
+        every { settings.activeEmbeddingProviderId } returns activeEmbeddingProviderId
         every { settings.lastReembedProviderId } returns MutableStateFlow<String?>(null)
         every { settings.scheduledTaskNotificationsEnabled } returns MutableStateFlow(true)
         every { settings.crashReportingEnabled } returns MutableStateFlow(false)
@@ -150,7 +168,7 @@ class SettingsViewModelTest {
         every { localModels.observeActiveModelMeta() } returns MutableStateFlow(null)
         every { memory.observeStats() } returns MutableStateFlow(MemoryStats.EMPTY)
 
-        every { apiKeys.getApiKey(CloudProvider.OPENAI) } returns MutableStateFlow<String?>(null)
+        every { apiKeys.getApiKey(CloudProvider.OPENAI) } returns openAiKey
         every { apiKeys.getModel(CloudProvider.OPENAI) } returns MutableStateFlow<String?>(null)
         every { apiKeys.getApiKey(CloudProvider.ANTHROPIC) } returns MutableStateFlow<String?>(null)
         every { apiKeys.getModel(CloudProvider.ANTHROPIC) } returns MutableStateFlow<String?>(null)
@@ -355,14 +373,13 @@ class SettingsViewModelTest {
         advanceUntilIdle()
         val state = viewModel.uiState.value
         assertEquals(SettingsDefaults.MEMORY_SEARCH_TOP_K_DEFAULT, state.memorySearchTopK)
-        assertEquals(SettingsDefaults.MEMORY_SEARCH_THRESHOLD_DEFAULT, state.memorySearchThreshold)
         assertEquals(SettingsDefaults.MEMORY_RECENCY_HALF_LIFE_DAYS_DEFAULT, state.memoryRecencyHalfLifeDays)
         assertTrue(state.memoryCompactionEnabled)
         assertEquals(SettingsDefaults.MEMORY_COMPACTION_AGE_DAYS_DEFAULT, state.memoryCompactionAgeDays)
         assertEquals(SettingsDefaults.MAX_MEMORY_CHUNKS_DEFAULT, state.maxMemoryChunks)
-        assertEquals(EmbeddingProvider.ID_USE, state.activeEmbeddingProviderId)
-        // On-device USE is hoisted to the top regardless of map iteration order.
-        assertEquals(EmbeddingProvider.ID_USE, state.embeddingProviderOptions.first().id)
+        assertEquals(EmbeddingProvider.ID_MUSE, state.activeEmbeddingProviderId)
+        // The on-device provider is hoisted to the top regardless of map iteration order.
+        assertEquals(EmbeddingProvider.ID_MUSE, state.embeddingProviderOptions.first().id)
         assertEquals(embeddingProviders.size, state.embeddingProviderOptions.size)
     }
 
@@ -380,9 +397,9 @@ class SettingsViewModelTest {
     @Test
     fun `setMemorySearchThreshold within range persists`() = runTest {
         advanceUntilIdle()
-        viewModel.setMemorySearchThreshold(0.5f)
+        viewModel.setMemorySearchThreshold(0.2f)
         advanceUntilIdle()
-        coVerify { settings.setMemorySearchThreshold(0.5f) }
+        coVerify { settings.setMemorySearchThreshold(EmbeddingProvider.ID_MUSE, 0.2f) }
         assertNull(viewModel.uiState.value.memoryValidationError)
     }
 
@@ -467,11 +484,101 @@ class SettingsViewModelTest {
     @Test
     fun `setMemorySearchThreshold out of range is rejected`() = runTest {
         advanceUntilIdle()
-        viewModel.setMemorySearchThreshold(SettingsDefaults.MEMORY_SEARCH_THRESHOLD_MAX + 0.1f)
+        // The OpenAI default: past the end of the on-device range.
+        viewModel.setMemorySearchThreshold(0.55f)
         advanceUntilIdle()
         assertEquals(MemoryValidationError.SearchThreshold, viewModel.uiState.value.memoryValidationError)
-        coVerify(exactly = 0) { settings.setMemorySearchThreshold(any()) }
+        coVerify(exactly = 0) { settings.setMemorySearchThreshold(any(), any()) }
     }
+
+    @Test
+    fun `given another provider is selected when its threshold is unset then its scale gives value and range`() =
+        runTest {
+            // Given
+            openAiKey.value = "key"
+            every { settings.memorySearchThreshold(EmbeddingProvider.ID_MUSE) } returns MutableStateFlow<Float?>(0.3f)
+            val vm = newViewModel()
+            advanceUntilIdle()
+            assertEquals(0.3f, vm.uiState.value.memorySearchThreshold)
+            assertEquals(0.05f..0.5f, vm.uiState.value.memorySearchThresholdRange)
+
+            // When
+            activeEmbeddingProviderId.value = EmbeddingProvider.ID_OPENAI_3_SMALL
+            advanceUntilIdle()
+
+            // Then
+            assertEquals(0.55f, vm.uiState.value.memorySearchThreshold)
+            assertEquals(0.3f..0.9f, vm.uiState.value.memorySearchThresholdRange)
+
+            // And an edit lands on the provider it was made for.
+            vm.setMemorySearchThreshold(0.7f)
+            advanceUntilIdle()
+            coVerify { settings.setMemorySearchThreshold(EmbeddingProvider.ID_OPENAI_3_SMALL, 0.7f) }
+        }
+
+    @Test
+    fun `given the selected provider cannot be reached when the threshold is shown then it is the on-device one`() =
+        runTest {
+            // Given — OpenAI is selected and answers the searches.
+            openAiKey.value = "key"
+            every { settings.memorySearchThreshold(EmbeddingProvider.ID_MUSE) } returns MutableStateFlow<Float?>(0.3f)
+            activeEmbeddingProviderId.value = EmbeddingProvider.ID_OPENAI_3_SMALL
+            val vm = newViewModel()
+            advanceUntilIdle()
+            assertEquals(0.55f, vm.uiState.value.memorySearchThreshold)
+
+            // When — the restriction makes the on-device model stand in for it.
+            blockNetwork.value = true
+            advanceUntilIdle()
+
+            // Then
+            assertEquals(0.3f, vm.uiState.value.memorySearchThreshold)
+            assertEquals(0.05f..0.5f, vm.uiState.value.memorySearchThresholdRange)
+            vm.setMemorySearchThreshold(0.2f)
+            advanceUntilIdle()
+            coVerify { settings.setMemorySearchThreshold(EmbeddingProvider.ID_MUSE, 0.2f) }
+
+            // And when OpenAI is back, but has no key.
+            blockNetwork.value = false
+            advanceUntilIdle()
+            assertEquals(0.55f, vm.uiState.value.memorySearchThreshold)
+            openAiKey.value = null
+            advanceUntilIdle()
+            assertEquals(0.3f, vm.uiState.value.memorySearchThreshold)
+        }
+
+    @Test
+    fun `given another provider in use when the on-device one takes over then its outdated vectors are recomputed`() =
+        runTest {
+            // Given
+            openAiKey.value = "key"
+            activeEmbeddingProviderId.value = EmbeddingProvider.ID_OPENAI_3_SMALL
+            advanceUntilIdle()
+            clearMocks(memoryReembedScheduler)
+            newViewModel()
+            advanceUntilIdle()
+            coVerify(exactly = 0) { memoryReembedScheduler.rearmIfPending() }
+
+            // When
+            activeEmbeddingProviderId.value = EmbeddingProvider.ID_MUSE
+            advanceUntilIdle()
+
+            // Then — once by each of the two view models that watch the setting here.
+            coVerify(exactly = 2) { memoryReembedScheduler.rearmIfPending() }
+        }
+
+    @Test
+    fun `given a stored provider nothing answers to when the threshold is read then it is the on-device one`() =
+        runTest {
+            activeEmbeddingProviderId.value = "removed_provider"
+            val vm = newViewModel()
+            advanceUntilIdle()
+
+            assertEquals(0.10f, vm.uiState.value.memorySearchThreshold)
+            vm.setMemorySearchThreshold(0.2f)
+            advanceUntilIdle()
+            coVerify { settings.setMemorySearchThreshold(EmbeddingProvider.ID_MUSE, 0.2f) }
+        }
 
     @Test
     fun `setMemoryRecencyHalfLifeDays out of range is rejected`() = runTest {
@@ -720,7 +827,7 @@ class SettingsViewModelTest {
 
     @Test
     fun `given provider mismatch when init then lastReembedProviderId is mirrored into uiState`() = runTest {
-        // Given — vectors were created with OpenAI but USE is now active.
+        // Given — vectors were created with OpenAI but the on-device model is now active.
         every { settings.lastReembedProviderId } returns
             MutableStateFlow<String?>(EmbeddingProvider.ID_OPENAI_3_SMALL)
         val vm = newViewModel()
@@ -730,7 +837,7 @@ class SettingsViewModelTest {
         // Then — the state carries the mismatch the screen turns into a banner.
         val state = vm.uiState.value
         assertEquals(EmbeddingProvider.ID_OPENAI_3_SMALL, state.lastReembedProviderId)
-        assertEquals(EmbeddingProvider.ID_USE, state.activeEmbeddingProviderId)
+        assertEquals(EmbeddingProvider.ID_MUSE, state.activeEmbeddingProviderId)
     }
 
     @Test
@@ -742,7 +849,7 @@ class SettingsViewModelTest {
         advanceUntilIdle()
 
         // The store is now in the active provider's space — the banner condition clears.
-        coVerify { settings.setLastReembedProviderId(EmbeddingProvider.ID_USE) }
+        coVerify { settings.setLastReembedProviderId(EmbeddingProvider.ID_MUSE) }
     }
 
     @Test
@@ -756,7 +863,7 @@ class SettingsViewModelTest {
         advanceUntilIdle()
 
         coVerify { clearMemory() }
-        coVerify { settings.setLastReembedProviderId(EmbeddingProvider.ID_USE) }
+        coVerify { settings.setLastReembedProviderId(EmbeddingProvider.ID_MUSE) }
     }
 
     @Test
@@ -897,6 +1004,13 @@ class SettingsViewModelTest {
         exportMemoryBaseUseCase = exportMemory,
         memoryImportUseCase = memoryImport,
         reembedAllMemoriesUseCase = reembed,
+        observeEmbeddingProvider = ObserveEmbeddingProviderUseCase(
+            EmbeddingProviderResolver(embeddingProviders, settings),
+            settings,
+            apiKeys,
+            settings,
+        ),
+        memoryReembedScheduler = memoryReembedScheduler,
         getSystemPromptVariableCatalogUseCase = variableCatalog,
         embeddingProviders = embeddingProviders,
         memorySearchStatsTracker = searchStatsTracker,

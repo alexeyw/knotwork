@@ -84,7 +84,7 @@ class MemoryExtractionIntegrationTest {
         coEvery { loadModelUseCase.invoke(any()) } returns Result.Success(Unit)
         coEvery { promptTemplateEngine.render(any(), any()) } answers { firstArg() }
         coEvery { embeddingProviderResolver.resolve() } returns embeddingProvider
-        every { embeddingProvider.similarityScale } returns EmbeddingSimilarityScale.UNIVERSAL_SENTENCE_ENCODER
+        every { embeddingProvider.similarityScale } returns EmbeddingSimilarityScale.UNMEASURED
         every { settingsRepository.structuredOutputMaxRepairs } returns flowOf(2)
         every { llmInferenceEngine.generateResponseStream(any(), any(), any()) } returns
             flowOf("""[{"type": "preference", "text": "Prefers dark mode"}]""")

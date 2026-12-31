@@ -11,11 +11,13 @@ import app.knotwork.android.domain.repositories.MemoryRepository
 import app.knotwork.android.domain.repositories.MemorySettings
 import app.knotwork.android.domain.services.EmbeddingProvider
 import app.knotwork.android.domain.services.MemoryModelCheck
+import app.knotwork.android.domain.services.MemoryReembedScheduler
 import app.knotwork.android.domain.services.MemorySearchStatsTracker
 import app.knotwork.android.domain.usecases.ClearAllMemoryUseCase
 import app.knotwork.android.domain.usecases.ExportMemoryBaseUseCase
 import app.knotwork.android.domain.usecases.MemoryImportResult
 import app.knotwork.android.domain.usecases.MemoryImportUseCase
+import app.knotwork.android.domain.usecases.ObserveEmbeddingProviderUseCase
 import app.knotwork.android.domain.usecases.ReembedAllMemoriesUseCase
 import app.knotwork.android.presentation.common.BoundedText
 import app.knotwork.android.presentation.common.importProblemText
@@ -25,8 +27,11 @@ import app.knotwork.android.presentation.ui.common.resolve
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -59,6 +64,8 @@ import java.io.OutputStream
  * @property exportMemoryBaseUseCase Serialises the memory base to a stream.
  * @property memoryImportUseCase Parses + imports a memory export file.
  * @property reembedAllMemoriesUseCase Re-embeds every stored chunk with the active provider.
+ * @property observeEmbeddingProvider Follows the provider that serves the memory.
+ * @property memoryReembedScheduler Recomputes the vectors the on-device provider's earlier model left.
  */
 @Suppress("TooManyFunctions")
 class MemorySettingsDelegate(
@@ -74,16 +81,22 @@ class MemorySettingsDelegate(
     private val exportMemoryBaseUseCase: ExportMemoryBaseUseCase,
     private val memoryImportUseCase: MemoryImportUseCase,
     private val reembedAllMemoriesUseCase: ReembedAllMemoriesUseCase,
+    private val observeEmbeddingProvider: ObserveEmbeddingProviderUseCase,
+    private val memoryReembedScheduler: MemoryReembedScheduler,
 ) {
+
+    /** The provider whose threshold the slider shows, and sets; `null` until it is known. */
+    private var searchProvider: EmbeddingProvider? = null
 
     init {
         loadEmbeddingProviders()
         observeMemoryPreferences()
+        observeSearchProvider()
     }
 
     /**
      * Materialises the Hilt-registered embedding-provider map into the dropdown
-     * options. The on-device default ([EmbeddingProvider.ID_USE]) is hoisted to
+     * options. The on-device default ([EmbeddingProvider.ID_MUSE]) is hoisted to
      * the top; the rest follow in a stable display-name order so the list never
      * re-shuffles between reads.
      */
@@ -91,7 +104,7 @@ class MemorySettingsDelegate(
         val options = embeddingProviders.values
             .map { EmbeddingProviderOption(id = it.id, displayName = it.displayName) }
             .sortedWith(
-                compareByDescending<EmbeddingProviderOption> { it.id == EmbeddingProvider.ID_USE }
+                compareByDescending<EmbeddingProviderOption> { it.id == EmbeddingProvider.ID_MUSE }
                     .thenBy { it.displayName },
             )
         state.update { it.copy(embeddingProviderOptions = options) }
@@ -116,10 +129,6 @@ class MemorySettingsDelegate(
 
         memorySettings.memorySearchTopK.onEach { value ->
             state.update { it.copy(memorySearchTopK = value) }
-        }.launchIn(scope)
-
-        memorySettings.memorySearchThreshold.onEach { value ->
-            state.update { it.copy(memorySearchThreshold = value) }
         }.launchIn(scope)
 
         memorySettings.memoryRecencyHalfLifeDays.onEach { value ->
@@ -167,6 +176,31 @@ class MemorySettingsDelegate(
         }.launchIn(scope)
     }
 
+    /**
+     * Follows the provider that answers a search, which is the on-device one while the selected one
+     * cannot be reached: its search threshold — the user's value, or the default of its scale — and
+     * the range the slider spans.
+     *
+     * When the on-device provider takes over, vectors of the model it had before may be waiting for
+     * it: a user who had switched to OpenAI by the time of the update was not asked to recompute them.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun observeSearchProvider() {
+        observeEmbeddingProvider().onEach { provider ->
+            if (provider.id == EmbeddingProvider.ID_MUSE) scope.launch { memoryReembedScheduler.rearmIfPending() }
+        }.flatMapLatest { provider ->
+            memorySettings.memorySearchThreshold(provider.id).map { value -> provider to value }
+        }.onEach { (provider, value) ->
+            searchProvider = provider
+            state.update {
+                it.copy(
+                    memorySearchThreshold = value ?: provider.similarityScale.searchDefault,
+                    memorySearchThresholdRange = provider.similarityScale.searchRange,
+                )
+            }
+        }.launchIn(scope)
+    }
+
     /** Persists the "Auto-extract from conversations" toggle. */
     fun setAutoExtractEnabled(enabled: Boolean) {
         scope.launch { memorySettings.setAutoExtractEnabled(enabled) }
@@ -200,18 +234,18 @@ class MemorySettingsDelegate(
     }
 
     /**
-     * Persists the memory-retrieval similarity threshold. Out-of-range values
-     * are rejected with [MemoryValidationError.SearchThreshold].
+     * Persists the memory-retrieval similarity threshold of the embedding
+     * provider in use, the one whose value the slider shows. Values outside the
+     * range of its scale are rejected with [MemoryValidationError.SearchThreshold].
      */
     fun setMemorySearchThreshold(value: Float) {
-        if (value < SettingsDefaults.MEMORY_SEARCH_THRESHOLD_MIN ||
-            value > SettingsDefaults.MEMORY_SEARCH_THRESHOLD_MAX
-        ) {
+        val provider = searchProvider ?: return
+        if (value !in provider.similarityScale.searchRange) {
             rejectMemoryEdit(MemoryValidationError.SearchThreshold)
             return
         }
         clearMemoryValidationError()
-        scope.launch { memorySettings.setMemorySearchThreshold(value) }
+        scope.launch { memorySettings.setMemorySearchThreshold(provider.id, value) }
     }
 
     /**

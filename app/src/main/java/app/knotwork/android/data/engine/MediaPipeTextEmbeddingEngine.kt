@@ -1,76 +1,98 @@
 package app.knotwork.android.data.engine
 
-import android.content.Context
 import app.knotwork.android.domain.engine.TextEmbeddingEngine
-import com.google.mediapipe.tasks.core.BaseOptions
-import com.google.mediapipe.tasks.text.textembedder.TextEmbedder
-import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.File
+import timber.log.Timber
 import javax.inject.Inject
 
 /**
- * Implementation of [TextEmbeddingEngine] using MediaPipe Tasks Text Embedder.
- * This class loads a lightweight model (e.g., universal_sentence_encoder.tflite)
- * and uses it to generate text embeddings locally on the device.
+ * [TextEmbeddingEngine] over the bundled multilingual sentence encoder.
  *
- * @property context The application context used to initialize the MediaPipe embedder.
+ * Loads the model on the first text and keeps it. Two properties of MediaPipe's Text Embedder shape
+ * this class:
+ * - **It refuses a text longer than the model's input**, 2 048 tokens. A text is therefore embedded
+ *   by its first [MAX_TEXT_CHARS] characters; whoever stores the text stores all of it. That much
+ *   can still be too long, because a few rare characters expand when the tokenizer normalises them.
+ *   Such a text is embedded by its first [SAFE_TEXT_CHARS] characters: were it to fail instead, a
+ *   pass that recomputes many memories would stop at it every time.
+ * - **A failure breaks it for good**: after one text it could not embed, it fails for every later
+ *   one. So after any failure the model is dropped and loaded again.
+ *
+ * Not safe for concurrent use; [app.knotwork.android.data.services.embedding.MuseEmbeddingProvider]
+ * runs one call at a time.
+ *
+ * @property embedderFactory Loads the model.
  */
-class MediaPipeTextEmbeddingEngine @Inject constructor(
-    @ApplicationContext private val context: Context,
-    private val embedderFactory: TextEmbedderFactory,
-) : TextEmbeddingEngine {
+class MediaPipeTextEmbeddingEngine @Inject constructor(private val embedderFactory: TextEmbedderFactory) :
+    TextEmbeddingEngine {
 
-    private var textEmbedder: TextEmbedder? = null
-    private val modelFileName = "universal_sentence_encoder.tflite"
+    private var embedder: LoadedTextEmbedder? = null
 
     /**
-     * Initializes the [TextEmbedder] if it hasn't been initialized yet.
-     * It attempts to load the model from the external files directory (where it might be downloaded)
-     * or from assets.
+     * Generates the embedding of [text], loading the model if it is not loaded.
+     *
+     * @param text The text to embed; only its beginning is read.
+     * @return The vector of the text.
+     * @throws RuntimeException When the model could not be loaded or could not embed the text.
      */
-    private suspend fun initializeEmbedderIfNeeded() {
-        if (textEmbedder != null) return
-
-        withContext(Dispatchers.IO) {
-            val modelFile = File(context.getExternalFilesDir(null), modelFileName)
-
-            val baseOptionsBuilder = BaseOptions.builder()
-
-            if (modelFile.exists()) {
-                baseOptionsBuilder.setModelAssetPath(modelFile.absolutePath)
-            } else {
-                // As a fallback, try to load from assets if it's bundled
-                baseOptionsBuilder.setModelAssetPath(modelFileName)
-            }
-
-            val options = TextEmbedder.TextEmbedderOptions.builder()
-                .setBaseOptions(baseOptionsBuilder.build())
-                .build()
-
-            textEmbedder = embedderFactory.createFromOptions(context, options)
+    override suspend fun generateEmbedding(text: String): FloatArray {
+        val beginning = text.beginning(MAX_TEXT_CHARS)
+        // Outside the try: a model that does not load says nothing about the text.
+        val loaded = load()
+        return try {
+            embed(loaded, beginning)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: RuntimeException) {
+            if (beginning.length <= SAFE_TEXT_CHARS) throw e
+            Timber.w(e, "A text of %d characters was refused; embedding its beginning", beginning.length)
+            embed(load(), beginning.beginning(SAFE_TEXT_CHARS))
         }
     }
 
-    /**
-     * Generates a text embedding array for a given string using the MediaPipe task.
-     *
-     * @param text The input string to embed.
-     * @return A float array representing the text embedding.
-     * @throws IllegalStateException If the embedder fails to initialize or generate an embedding.
-     */
-    override suspend fun generateEmbedding(text: String): FloatArray = withContext(Dispatchers.Default) {
-        initializeEmbedderIfNeeded()
+    // Kept inside the block: a caller cancelled while the model loads must not lose it unclosed.
+    private suspend fun load(): LoadedTextEmbedder =
+        embedder ?: withContext(Dispatchers.IO) { embedderFactory.create().also { embedder = it } }
 
-        val embedder = textEmbedder ?: throw IllegalStateException("TextEmbedder is not initialized")
-        val result = embedder.embed(text)
-
-        val embeddings = result.embeddingResult().embeddings()
-        if (embeddings.isEmpty()) {
-            throw IllegalStateException("Failed to generate embedding: empty result")
+    private suspend fun embed(loaded: LoadedTextEmbedder, text: String): FloatArray = withContext(Dispatchers.Default) {
+        try {
+            loaded.embed(text)
+        } catch (e: RuntimeException) {
+            embedder = null
+            release(loaded)
+            throw e
         }
+    }
 
-        embeddings.first().floatEmbedding()
+    /** The first [limit] characters, or one fewer where the limit falls inside a surrogate pair. */
+    private fun String.beginning(limit: Int): String = when {
+        length <= limit -> this
+        this[limit - 1].isHighSurrogate() -> substring(0, limit - 1)
+        else -> substring(0, limit)
+    }
+
+    /** Closes a broken embedder. Closing it can fail as well, and must not hide the first failure. */
+    private fun release(broken: LoadedTextEmbedder) {
+        try {
+            broken.close()
+        } catch (e: RuntimeException) {
+            Timber.w(e, "Closing a failed text embedder failed")
+        }
+    }
+
+    internal companion object {
+        /**
+         * How much of a text is embedded. The model takes 2 048 tokens, two of which mark the
+         * beginning and the end, and a token is at least one character of ordinary text.
+         */
+        const val MAX_TEXT_CHARS = 2_000
+
+        /**
+         * How much of any text fits, whatever its characters: normalisation (NFKC) turns one
+         * character into 18 at most.
+         */
+        const val SAFE_TEXT_CHARS = 100
     }
 }

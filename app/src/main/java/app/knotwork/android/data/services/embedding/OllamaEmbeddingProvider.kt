@@ -20,7 +20,7 @@ import kotlin.coroutines.cancellation.CancellationException
  *
  * This targets users who already run Ollama on their LAN (the same server the
  * app can use for chat completions) and want higher-quality embeddings than
- * the on-device USE model without sending data to a third-party cloud. It
+ * the on-device model without sending data to a third-party cloud. It
  * reuses the Ollama base URL configured for chat in [ApiKeyRepository].
  *
  * The address passes through [ModelNetworkGate] — the same decision the Ollama
@@ -55,7 +55,7 @@ class OllamaEmbeddingProvider @Inject constructor(
 
     override val dimension: Int = DIMENSION
 
-    override val similarityScale: EmbeddingSimilarityScale = EmbeddingSimilarityScale.UNIVERSAL_SENTENCE_ENCODER
+    override val similarityScale: EmbeddingSimilarityScale = EmbeddingSimilarityScale.UNMEASURED
 
     /** Available only when a non-blank Ollama base URL is configured and the network gate admits it. */
     override suspend fun isAvailable(): Boolean {

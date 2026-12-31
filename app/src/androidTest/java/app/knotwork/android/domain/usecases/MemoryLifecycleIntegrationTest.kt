@@ -119,10 +119,10 @@ class MemoryLifecycleIntegrationTest {
     )
 
     private val fakeEmbeddingProvider = object : EmbeddingProvider {
-        override val id: String = EmbeddingProvider.ID_USE
+        override val id: String = EmbeddingProvider.ID_MUSE
         override val displayName: String = "Fake on-device"
         override val dimension: Int = DARK_VEC.size
-        override val similarityScale: EmbeddingSimilarityScale = EmbeddingSimilarityScale.UNIVERSAL_SENTENCE_ENCODER
+        override val similarityScale: EmbeddingSimilarityScale = EmbeddingSimilarityScale.UNMEASURED
         override suspend fun isAvailable(): Boolean = true
         override suspend fun embed(text: String): FloatArray = vectorByText[text] ?: OTHER_VEC
         override suspend fun embed(texts: List<String>): List<FloatArray> = texts.map { embed(it) }
@@ -162,16 +162,16 @@ class MemoryLifecycleIntegrationTest {
         }
 
         every { settingsRepository.memorySearchTopK } returns flowOf(TOP_K)
-        every { settingsRepository.memorySearchThreshold } returns flowOf(THRESHOLD)
+        every { settingsRepository.memorySearchThreshold(any()) } returns flowOf(THRESHOLD)
         every { settingsRepository.memoryRecencyHalfLifeDays } returns flowOf(HALF_LIFE_DAYS)
         every { settingsRepository.memoryCompactionAgeDays } returns flowOf(COMPACTION_AGE_DAYS)
         every { settingsRepository.verboseMemoryLoggingEnabled } returns flowOf(false)
         every { settingsRepository.structuredOutputMaxRepairs } returns flowOf(2)
-        every { settingsRepository.activeEmbeddingProviderId } returns flowOf(EmbeddingProvider.ID_USE)
+        every { settingsRepository.activeEmbeddingProviderId } returns flowOf(EmbeddingProvider.ID_MUSE)
         coEvery { settingsRepository.setMemoryLastCompactedAt(any()) } just Runs
 
         embeddingProviderResolver = EmbeddingProviderResolver(
-            providers = mapOf(EmbeddingProvider.ID_USE to fakeEmbeddingProvider),
+            providers = mapOf(EmbeddingProvider.ID_MUSE to fakeEmbeddingProvider),
             memorySettings = settingsRepository,
         )
 

@@ -15,9 +15,9 @@ import javax.inject.Inject
  * into: the root of [Context.getExternalFilesDir] (`null` type). Read-only — it never
  * creates, moves or deletes a file.
  *
- * The same directory also holds partial downloads (`<name>.<hash>.part`), the optional
- * embedding-model override (`.tflite`) and, in debug builds, the soak-dump folder;
- * matching on the model extensions and on regular files keeps all three out.
+ * The same directory also holds partial downloads (`<name>.<hash>.part`) and, in debug
+ * builds, the soak-dump folder; matching on the model extensions and on regular files
+ * keeps both out.
  *
  * @property context Application context, used solely to locate the directory.
  */

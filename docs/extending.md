@@ -1470,9 +1470,12 @@ full memory lifecycle these vectors flow through is documented in
 > **Dimension warning.** Vectors from different providers are **not**
 > comparable — switching the active provider strands every chunk embedded
 > under the old one in a foreign space (cosine collapses to ~0) until they
-> are re-embedded. The app handles this with the `needsReembedding` flag
-> and the background re-embed worker (see §2.1 in `architecture.md`); your
-> provider just needs to report an honest `dimension`.
+> are re-embedded. After a switch that is the user's step: Settings → Memory
+> shows a banner with a **Re-embed** button. The app recomputes by itself, in
+> the background, only the chunks marked `needsReembedding`: imported from
+> another provider, or left by the on-device model before the multilingual one
+> (see §2.1 in `architecture.md`). Your provider just needs to report an honest
+> `dimension`.
 
 ### 6.1. Implement the `EmbeddingProvider` interface
 
@@ -1488,11 +1491,13 @@ implementing
 - `similarityScale` — what a cosine similarity means between two of your
   vectors ([`EmbeddingSimilarityScale`](../app/src/main/java/app/knotwork/android/domain/services/EmbeddingSimilarityScale.kt)):
   from which score a stored fact is worth comparing with a new one, from which
-  two facts are taken for one without reading them, and from which your model
-  cannot tell two facts apart. Embedders differ widely here, so the property has
-  no default. Measure it on labelled pairs of facts
-  (`app/src/test/resources/memory/supersede_pairs_source.json` has some). A
-  scale that is too loose loses facts: they are skipped as repeats of others.
+  two facts are taken for one without reading them, from which your model
+  cannot tell two facts apart, and from which a memory answers a question (the
+  default of **Similarity threshold** and the range of its slider). Embedders
+  differ widely here, so the property has no default. Measure it on labelled
+  pairs of facts (`app/src/test/resources/memory/supersede_pairs_source.json` has
+  some) and on questions with their answers. A scale that is too loose loses
+  facts: they are skipped as repeats of others.
 - `isAvailable()` — return `false` when required configuration is missing
   (no API key, no server URL). The resolver then falls back to the
   always-present on-device default instead of returning a provider that
@@ -1503,13 +1508,13 @@ implementing
 
 Cloud-shaped providers can reuse the `KoogEmbedderFactory` seam (see
 `CloudEmbeddingProvider` / `OllamaEmbeddingProvider`), which already maps
-`List<Double> → FloatArray` and falls back to on-device USE when
+`List<Double> → FloatArray` and falls back to the on-device model when
 unconfigured.
 
 ### 6.2. Add the id constant
 
 Add the new id as a `const val` in the `EmbeddingProvider` companion
-object (alongside `ID_USE` / `ID_OPENAI_3_SMALL` / `ID_OLLAMA`). This is
+object (alongside `ID_MUSE` / `ID_OPENAI_3_SMALL` / `ID_OLLAMA`). This is
 the single source of truth shared by the DI binding, the resolver
 fallback, and `SettingsDefaults`.
 
@@ -1546,7 +1551,7 @@ backend needs credentials (API key / base URL), add that field under
   `EmbeddingException`). Mock the transport / Koog client; do not hit a
   real network.
 - A `EmbeddingProviderResolver` test asserting your id resolves to your
-  provider when active and available, and falls back to `ID_USE` when it
+  provider when active and available, and falls back to `ID_MUSE` when it
   is not (the resolver's two fallback branches).
 
 ---

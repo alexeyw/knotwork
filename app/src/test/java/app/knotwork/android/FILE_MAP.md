@@ -117,7 +117,7 @@ Only Kotlin files appear inside the generated blocks.
     - `LiteRtModelCacheTest.kt` - Covers which cached files belong to which model: a deletion that takes too little leaves hundreds of megabytes behind, one that takes too much makes another model rebuild its cache.
     - `LocalOnlyPolicyParserAgreementTest.kt` - Checks `LocalOnlyPolicy` against the parser that actually opens the connection.
     - `LocalServerClients.kt` - The clients a run uses for the hosted providers, sending to a local server: built by the production `KoogClientFactory`, so the path, the headers and the body are the ones the provider would receive.
-    - `MediaPipeTextEmbeddingEngineTest.kt` - Tests for MediaPipeTextEmbeddingEngine.
+    - `MediaPipeTextEmbeddingEngineTest.kt` - Unit tests for `MediaPipeTextEmbeddingEngine` over a fake model: the cut, a refused text, a failed load, a cancelled caller.
     - `ModelHopRuleTest.kt` - Unit tests for `ModelHopRule`: where one request of a model client may go.
     - `ModelNetworkGateTest.kt` - Unit tests for `ModelNetworkGate` — the single decision every model client asks before it is built.
     - `OfferedCloudModelsEndToEndTest.kt` - Every model the app offers, asked one question through the client a run uses: the request has to leave under the id the user picked, and the answer has to arrive.
@@ -233,6 +233,7 @@ Only Kotlin files appear inside the generated blocks.
     - `PendingInteractionRepositoryImplTest.kt` - Unit tests for `PendingInteractionRepositoryImpl`.
     - `PipelineRunRepositoryImplTest.kt` - Unit tests for `PipelineRunRepositoryImpl`: entity↔domain mapping, the terminal-guard plumbing (every mutating call must pass the terminal status list to the DAO), the ownership-filtered orphan query, and the best-effort contract (storage failures are absorbed, never propagated).
     - `PowerStateRepositoryImplTest.kt` - Tests for PowerStateRepositoryImpl.
+    - `ReplacedModelTransitionTest.kt` - What happens to the memory of an install that had the English on-device model (up to 0.15.0): its facts carry vectors of 100 numbers, which the multilingual model's 512 cannot be compared with.
     - `RunRecordPersistenceTest.kt` - What makes a run checkable, through the repositories and a real (in-memory) Room database: the run header, the hashed node records and the model calls come back exactly as written, in one `seq` order, and go with their run.
     - `RunTraceRepositoryImplTest.kt` - Unit tests for `RunTraceRepositoryImpl` — the buffered write path of the persistent run trace.
     - `ShareAdmissionRepositoryImplTest.kt` - Tests for `ShareAdmissionRepositoryImpl` against a real preferences DataStore on disk — the atomicity the share ceiling rests on is DataStore's, so a mocked store would prove nothing about it.
@@ -254,8 +255,8 @@ Only Kotlin files appear inside the generated blocks.
     - `embedding/` - Tests for the embedding service layer.
       - `CloudEmbeddingProviderTest.kt` - Unit tests for `CloudEmbeddingProvider`.
       - `DefaultKoogEmbedderFactoryTest.kt` - Unit tests for `DefaultKoogEmbedderFactory`.
+      - `MuseEmbeddingProviderTest.kt` - Unit tests for `MuseEmbeddingProvider`.
       - `OllamaEmbeddingProviderTest.kt` - Unit tests for `OllamaEmbeddingProvider`.
-      - `UseEmbeddingProviderTest.kt` - Unit tests for `UseEmbeddingProvider`.
     - `ExternalAutomationCallbackSenderTest.kt` - Robolectric coverage for `ExternalAutomationCallbackSender` — the outbound half of the contract.
     - `MemoryCompactionSchedulerTest.kt` - Unit tests for `MemoryCompactionScheduler`.
     - `MemoryCompactionWorkerTest.kt` - Robolectric coverage for the `@HiltWorker`-annotated `MemoryCompactionWorker`.
@@ -525,6 +526,7 @@ Only Kotlin files appear inside the generated blocks.
     - `FindPipelineBindingsUseCaseTest.kt` - `FindPipelineBindingsUseCase` — every id-keyed binding, one source at a time.
     - `FindPipelinesUsingSkillUseCaseTest.kt` - The skill-usage scan is wired now but dormant until the SKILL node ships (no `PipelineGraph` node can reference a skill yet), so it must return empty for every skill regardless of the saved pipelines.
     - `FireTriggerUseCaseTest.kt` - Unit tests for `FireTriggerUseCase` — the worker-side orchestration that loads a trigger, defers the decision to `EvaluateTriggerFiringUseCase`, acts (resolve the bound session, enqueue, mark fired, disarm event triggers, re-arm, or auto-disable), and — the focus of the journal write-point tests — records exactly one evaluation verdict per evaluated trigger.
+    - `FlagOutdatedEmbeddingsUseCaseTest.kt` - Unit tests for `FlagOutdatedEmbeddingsUseCase`.
     - `GetContextWindowUseCaseTest.kt` - Tests for GetContextWindowUseCase.
     - `GetDiscoverableModelDetailUseCaseTest.kt` - Unit tests for `GetDiscoverableModelDetailUseCase`.
     - `GetModelPerformanceUseCaseTest.kt` - Unit tests for `GetModelPerformanceUseCase`.
@@ -544,6 +546,7 @@ Only Kotlin files appear inside the generated blocks.
     - `MemoryExtractionUseCaseTest.kt` - Unit tests for `MemoryExtractionUseCase`.
     - `MemoryImportUseCaseTest.kt` - Unit tests for `MemoryImportUseCase` — Merge / Replace strategies, the provider-mismatch re-embed scheduling, and the empty-document Replace guard.
     - `NotifyStaleTriggersUseCaseTest.kt` - Unit tests for `NotifyStaleTriggersUseCase`: an overdue trigger is announced once per silence, a healthy one never, and a new sign of life starts the next silence.
+    - `ObserveEmbeddingProviderUseCaseTest.kt` - Unit tests for `ObserveEmbeddingProviderUseCase`: what makes another provider serve the memory.
     - `ObserveTriggerHealthInputsUseCaseTest.kt` - Unit tests for `ObserveTriggerHealthInputsUseCase`: it forwards the reactive per-trigger health-inputs stream from the journal repository.
     - `ObserveTriggerJournalUseCaseTest.kt` - Unit tests for `ObserveTriggerJournalUseCase`: it forwards the reactive journal stream for the requested trigger.
     - `ParkedRunResumerTest.kt` - Unit tests for `ParkedRunResumer` — the shared submission tail of the background-HITL decision use cases.

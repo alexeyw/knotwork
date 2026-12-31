@@ -21,7 +21,7 @@ import org.json.JSONObject
  * ```
  * {
  *   "schemaVersion": 1,
- *   "embeddingProviderId": "use",
+ *   "embeddingProviderId": "muse",
  *   "exportedAt": 1717000000000,
  *   "chunks": [
  *     {

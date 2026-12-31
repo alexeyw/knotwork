@@ -56,7 +56,8 @@ interface MemoryDao {
      *
      * Used by the in-app memory editor: when the user commits an edit the
      * embedding must be regenerated for the new text, so the DAO writes both
-     * columns atomically. The `timestamp` is intentionally left untouched —
+     * columns atomically, and clears the re-embed flag: the new vector comes
+     * from the active provider. The `timestamp` is intentionally left untouched —
      * an edit is not a fresh entry and should keep its original position in
      * the time-ordered history.
      *
@@ -65,7 +66,7 @@ interface MemoryDao {
      * @param embedding Embedding vector encoded into the binary BLOB form
      *   (see [app.knotwork.android.data.local.EmbeddingBlobCodec]).
      */
-    @Query("UPDATE memory_chunks SET text = :text, embedding = :embedding WHERE id = :id")
+    @Query("UPDATE memory_chunks SET text = :text, embedding = :embedding, needsReembedding = 0 WHERE id = :id")
     suspend fun updateMemory(id: Long, text: String, embedding: ByteArray)
 
     /**
@@ -234,6 +235,17 @@ interface MemoryDao {
     suspend fun countNeedingReembedding(): Int
 
     /**
+     * Flags for re-embedding every chunk whose stored vector has [bytes] bytes
+     * and is not flagged yet: the vectors of an embedding model the app no
+     * longer has, told by their length.
+     *
+     * @param bytes Size of such a vector as stored, four bytes per number.
+     * @return How many chunks were flagged by this call.
+     */
+    @Query("UPDATE memory_chunks SET needsReembedding = 1 WHERE needsReembedding = 0 AND LENGTH(embedding) = :bytes")
+    suspend fun flagForReembedding(bytes: Int): Int
+
+    /**
      * Retrieves every chunk awaiting re-embedding. The full embedding payload
      * is returned for symmetry with [getAllMemories]; the recompute use case
      * only needs the text but the mapper is shared.
@@ -246,13 +258,20 @@ interface MemoryDao {
     /**
      * Writes a freshly-computed embedding back to a chunk and clears its
      * `needsReembedding` flag, so a once-imported chunk is repaired exactly
-     * once. The `text` and `timestamp` are untouched.
+     * once. The `text` and `timestamp` are untouched. Does nothing when the
+     * chunk no longer says [text]: whoever changed it stored a vector of the
+     * new text, which one of the old text must not replace.
      *
      * @param id Identifier of the chunk to repair.
+     * @param text The text [embedding] was computed from.
      * @param embedding Binary-encoded embedding vector produced by the active provider.
+     * @return How many chunks were written: 1, or 0 when the text has changed or the chunk is gone.
      */
-    @Query("UPDATE memory_chunks SET embedding = :embedding, needsReembedding = 0 WHERE id = :id")
-    suspend fun markReembedded(id: Long, embedding: ByteArray)
+    @Query(
+        "UPDATE memory_chunks SET embedding = :embedding, needsReembedding = 0 " +
+            "WHERE id = :id AND text = :text",
+    )
+    suspend fun markReembedded(id: Long, text: String, embedding: ByteArray): Int
 
     /**
      * Live count of stored memory chunks. Powers the Settings → Memory

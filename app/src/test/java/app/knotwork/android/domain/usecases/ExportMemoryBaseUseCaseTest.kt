@@ -22,7 +22,7 @@ class ExportMemoryBaseUseCaseTest {
 
     private fun useCase(
         repo: MemoryRepository,
-        providerId: String = EmbeddingProvider.ID_USE,
+        providerId: String = EmbeddingProvider.ID_MUSE,
         history: Map<Long, List<MemoryVersion>> = emptyMap(),
     ): ExportMemoryBaseUseCase {
         val settings = mockk<SettingsRepository>()

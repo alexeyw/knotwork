@@ -20,11 +20,11 @@
         "the-agent-stopped-mid-run": 8954,
         "a-trigger-didnt-fire": 10585,
         "memory-search-isnt-finding-an-obvious-entry": 13195,
-        "your-data-cant-be-unlocked-appears-at-startup": 16881,
-        "installing-over-a-copy-from-google-play-fails": 18308,
-        "a-model-download-paused-after-five-hours": 20318,
-        "a-downloaded-model-did-not-match-its-checksum": 21061,
-        "see-also": 21882
+        "your-data-cant-be-unlocked-appears-at-startup": 16861,
+        "installing-over-a-copy-from-google-play-fails": 18288,
+        "a-model-download-paused-after-five-hours": 20298,
+        "a-downloaded-model-did-not-match-its-checksum": 21041,
+        "see-also": 21862
       },
       "links": {
         "faq.md": {"kind": "bundled", "id": "faq", "anchor": null},
@@ -52,7 +52,6 @@
         "user-guide.md#battery-settings-decide-whether-any-of-this-happens": {"kind": "repository", "path": "docs/user-guide.md", "anchor": "battery-settings-decide-whether-any-of-this-happens"},
         "user-guide.md#checking-what-a-trigger-has-been-doing": {"kind": "repository", "path": "docs/user-guide.md", "anchor": "checking-what-a-trigger-has-been-doing"},
         "user-guide.md#how-soon-a-trigger-fires": {"kind": "repository", "path": "docs/user-guide.md", "anchor": "how-soon-a-trigger-fires"},
-        "faq.md#known-limitations": {"kind": "bundled", "id": "faq", "anchor": "known-limitations"},
         "release.md#signing-identities-by-channel": {"kind": "repository", "path": "docs/release.md", "anchor": "signing-identities-by-channel"},
         "user-guide.md#backup--restore": {"kind": "repository", "path": "docs/user-guide.md", "anchor": "backup--restore"},
         "../SECURITY.md": {"kind": "repository", "path": "SECURITY.md", "anchor": null}
@@ -122,7 +121,7 @@
         "does-memory-move-to-a-new-phone": 24467,
         "why-doesnt-a-memory-i-know-exists-come-back": 24959,
         "known-limitations": 25234,
-        "see-also": 28537
+        "see-also": 28367
       },
       "links": {
         "troubleshooting.md": {"kind": "bundled", "id": "troubleshooting", "anchor": null},

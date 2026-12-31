@@ -23,6 +23,7 @@ import app.knotwork.android.domain.models.RunOrigin
 import app.knotwork.android.domain.repositories.BackgroundPromptRepository
 import app.knotwork.android.domain.repositories.ChatRepository
 import app.knotwork.android.domain.repositories.PipelineRunRepository
+import app.knotwork.android.domain.services.MemoryReembedScheduler
 import app.knotwork.android.domain.services.ScheduledTaskKind
 import app.knotwork.android.domain.services.ScheduledTaskNotifier
 import app.knotwork.android.domain.services.ScheduledTaskTag
@@ -70,6 +71,7 @@ class AgentWorker @AssistedInject constructor(
     private val backgroundPrompts: BackgroundPromptRepository,
     private val taskScheduler: WorkManagerTaskScheduler,
     private val workManager: WorkManager,
+    private val memoryReembedScheduler: MemoryReembedScheduler,
 ) : CoroutineWorker(context, workerParams) {
 
     companion object {
@@ -149,6 +151,10 @@ class AgentWorker @AssistedInject constructor(
         val legacyPeriodic = promptId == null && migrateLegacyPeriodic(prompt)
 
         promoteToForeground()
+
+        // After an app update this can be the first thing to run, before the user has opened the
+        // app: without the pass the run would find none of the memories an older version embedded.
+        memoryReembedScheduler.rearmIfPending()
 
         // Pre-enqueue failures (session lookup, queue write) may be transient
         // infrastructure problems — let WorkManager retry them.

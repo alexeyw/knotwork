@@ -214,6 +214,10 @@ class MemoryRepositoryImpl @Inject constructor(
         memoryDao.countNeedingReembedding()
     }
 
+    override suspend fun flagMemoriesForReembedding(dimension: Int): Int = withContext(Dispatchers.IO) {
+        memoryDao.flagForReembedding(bytes = dimension * Float.SIZE_BYTES)
+    }
+
     override suspend fun getMemoriesNeedingReembedding(): List<MemoryChunk> = withContext(Dispatchers.IO) {
         // Deliberately lenient (no `mapNotNull` drop): the re-embed pass recomputes
         // the vector from `text` and ignores the stored embedding, so a row whose
@@ -270,11 +274,12 @@ class MemoryRepositoryImpl @Inject constructor(
         entity to versions
     }
 
-    override suspend fun markMemoryReembedded(id: Long, embedding: FloatArray) = withContext(Dispatchers.IO) {
-        val embeddingBlob = converters.fromFloatArray(embedding)
-            ?: throw IllegalArgumentException("Failed to serialize embedding")
-        memoryDao.markReembedded(id = id, embedding = embeddingBlob)
-    }
+    override suspend fun markMemoryReembedded(id: Long, text: String, embedding: FloatArray): Boolean =
+        withContext(Dispatchers.IO) {
+            val embeddingBlob = converters.fromFloatArray(embedding)
+                ?: throw IllegalArgumentException("Failed to serialize embedding")
+            memoryDao.markReembedded(id = id, text = text, embedding = embeddingBlob) > 0
+        }
 
     override fun observeStats(): Flow<MemoryStats> = combine(
         memoryDao.observeChunkCount(),

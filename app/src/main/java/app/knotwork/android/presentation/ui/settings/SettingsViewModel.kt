@@ -19,6 +19,7 @@ import app.knotwork.android.domain.repositories.PipelineRepository
 import app.knotwork.android.domain.repositories.SettingsRepository
 import app.knotwork.android.domain.services.EmbeddingProvider
 import app.knotwork.android.domain.services.MemoryModelCheck
+import app.knotwork.android.domain.services.MemoryReembedScheduler
 import app.knotwork.android.domain.services.MemorySearchStatsTracker
 import app.knotwork.android.domain.settings.SettingEntry
 import app.knotwork.android.domain.settings.SettingTier
@@ -30,6 +31,7 @@ import app.knotwork.android.domain.usecases.ClearAllMemoryUseCase
 import app.knotwork.android.domain.usecases.ExportMemoryBaseUseCase
 import app.knotwork.android.domain.usecases.GetSystemPromptVariableCatalogUseCase
 import app.knotwork.android.domain.usecases.MemoryImportUseCase
+import app.knotwork.android.domain.usecases.ObserveEmbeddingProviderUseCase
 import app.knotwork.android.domain.usecases.ReembedAllMemoriesUseCase
 import app.knotwork.android.domain.usecases.ResetSamplingDefaultsUseCase
 import app.knotwork.android.domain.usecases.ResetToRecommendedDefaultsUseCase
@@ -82,6 +84,8 @@ class SettingsViewModel @Inject constructor(
     exportMemoryBaseUseCase: ExportMemoryBaseUseCase,
     memoryImportUseCase: MemoryImportUseCase,
     reembedAllMemoriesUseCase: ReembedAllMemoriesUseCase,
+    observeEmbeddingProvider: ObserveEmbeddingProviderUseCase,
+    memoryReembedScheduler: MemoryReembedScheduler,
     getSystemPromptVariableCatalogUseCase: GetSystemPromptVariableCatalogUseCase,
     embeddingProviders: Map<String, @JvmSuppressWildcards EmbeddingProvider>,
     memorySearchStatsTracker: MemorySearchStatsTracker,
@@ -126,6 +130,8 @@ class SettingsViewModel @Inject constructor(
         exportMemoryBaseUseCase = exportMemoryBaseUseCase,
         memoryImportUseCase = memoryImportUseCase,
         reembedAllMemoriesUseCase = reembedAllMemoriesUseCase,
+        observeEmbeddingProvider = observeEmbeddingProvider,
+        memoryReembedScheduler = memoryReembedScheduler,
     )
 
     private val pipelines = PipelinesSettingsDelegate(viewModelScope, _uiState, settingsRepository)

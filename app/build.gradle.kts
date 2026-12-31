@@ -417,6 +417,10 @@ android {
         // generated `LocaleConfig`. The default locale comes from
         // `res/resources.properties`; the rest from the `values-<lang>` folders.
         generateLocaleConfig = true
+        // The bundled memory model. MediaPipe maps an uncompressed asset into memory;
+        // a compressed one it would have to read into the heap whole, all 72 MB. The
+        // build leaves `.tflite` uncompressed by itself, `.task` it does not.
+        noCompress += "task"
     }
 
     // Every language goes into every install. Google Play installs an app bundle's

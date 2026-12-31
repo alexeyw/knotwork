@@ -197,7 +197,7 @@ jobs:
           profile: pixel_6
           cores: 4
           ram-size: 4096M
-          # Not a round number picked for comfort. The debug APK is ~210 MB
+          # Not a round number picked for comfort. The debug APK is ~310 MB
           # because `abiFilters` strips non-arm64 only in `release`, so the debug
           # build packages all four ABIs; with the test APK and the probe on top,
           # the default AVD userdata partition runs out while adb is still

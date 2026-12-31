@@ -19,7 +19,7 @@ import kotlin.math.sin
 class MemoryRerankerTest {
 
     private val reranker = MemoryReranker()
-    private val scale = EmbeddingSimilarityScale.UNIVERSAL_SENTENCE_ENCODER
+    private val scale = EmbeddingSimilarityScale.UNMEASURED
 
     /**
      * Anchor "now" at a round multiple of [DAY] so chunk ages are exact whole
@@ -381,11 +381,10 @@ class MemoryRerankerTest {
             chunk(id = 1, embedding = unit(0.0)) to 0.9f,
             chunk(id = 2, embedding = unit(25.0)) to 0.8f,
         )
-        val wideSpread =
-            EmbeddingSimilarityScale(supersedeCandidate = 0.55f, sameFact = 0.85f, indistinguishable = 0.95f)
+        val wideSpread = EmbeddingSimilarityScale.MULTILINGUAL_SENTENCE_ENCODER.copy(indistinguishable = 0.95f)
 
         // When
-        val onBundledScale = reranker.rerank(
+        val onNarrowScale = reranker.rerank(
             candidates,
             now,
             halfLifeDays = 30,
@@ -403,7 +402,7 @@ class MemoryRerankerTest {
         )
 
         // Then
-        assertEquals(listOf(1L, 2L), onBundledScale.map { it.first.id })
+        assertEquals(listOf(1L, 2L), onNarrowScale.map { it.first.id })
         assertEquals(listOf(1L), onWideScale.map { it.first.id })
     }
 
@@ -418,11 +417,10 @@ class MemoryRerankerTest {
                 source = MemorySource.Compaction(originalChunkIds = listOf(41L)),
             ) to 0.9f,
         )
-        val wideSpread =
-            EmbeddingSimilarityScale(supersedeCandidate = 0.55f, sameFact = 0.85f, indistinguishable = 0.95f)
+        val wideSpread = EmbeddingSimilarityScale.MULTILINGUAL_SENTENCE_ENCODER.copy(indistinguishable = 0.95f)
 
         // When
-        val onBundledScale = reranker.rerank(
+        val onNarrowScale = reranker.rerank(
             candidates,
             now,
             halfLifeDays = 30,
@@ -440,7 +438,7 @@ class MemoryRerankerTest {
         )
 
         // Then - the summary scored higher, and still gives way to the wording it restates.
-        assertEquals(listOf(2L, 1L), onBundledScale.map { it.first.id })
+        assertEquals(listOf(2L, 1L), onNarrowScale.map { it.first.id })
         assertEquals(listOf(1L), onWideScale.map { it.first.id })
     }
 

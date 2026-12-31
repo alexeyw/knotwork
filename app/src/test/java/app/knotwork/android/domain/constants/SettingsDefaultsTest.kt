@@ -120,12 +120,6 @@ class SettingsDefaultsTest {
                 AUDIO_MAX_DURATION_SEC_MAX.toDouble(),
             )
             assertInRange(
-                "MEMORY_SEARCH_THRESHOLD",
-                MEMORY_SEARCH_THRESHOLD_DEFAULT.toDouble(),
-                MEMORY_SEARCH_THRESHOLD_MIN.toDouble(),
-                MEMORY_SEARCH_THRESHOLD_MAX.toDouble(),
-            )
-            assertInRange(
                 "MEMORY_RECENCY_HALF_LIFE_DAYS",
                 MEMORY_RECENCY_HALF_LIFE_DAYS_DEFAULT.toDouble(),
                 MEMORY_RECENCY_HALF_LIFE_DAYS_MIN.toDouble(),

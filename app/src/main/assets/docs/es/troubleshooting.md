@@ -1,4 +1,4 @@
-<!-- translation of docs/troubleshooting.md, sha256 7e10ed289c700a07bb8a0a08f62c9115c798a0c26bb57deb7c6a930afb54619f -->
+<!-- translation of docs/troubleshooting.md, sha256 ccc4e33dab1ba32a9903d643e4adab9b4a6c87fa40d3c527162cbe7345cdcfb9 -->
 <!-- en: troubleshooting -->
 # Solución de problemas
 
@@ -266,14 +266,13 @@ búsqueda de la pantalla Memoria), recorre esta lista:
   con otro mejor clasificado se funden con él, así que un duplicado con otras
   palabras no ocupa un segundo puesto. La copia que queda es la fijada, si la
   hay; si no, la mejor clasificada, y con relevancia y antigüedad parecidas, una
-  que guardaste a mano va por delante de una extraída. Con el modelo de
-  embeddings local esto también afecta a recuerdos sin relación escritos en
-  ruso, que el modelo no distingue entre sí: consulta [Limitaciones
-  conocidas](faq.md#known-limitations).
+  que guardaste a mano va por delante de una extraída.
 - **El recuerdo está en cola para recalcular su vector.** Un fragmento importado
   con otro proveedor de embeddings no se puede encontrar hasta que termine el
-  recálculo en segundo plano (mientras tanto puntúa cerca de 0). Dale un momento
-  o fuérzalo con **Configuración → Memoria → Recalcular**.
+  recálculo en segundo plano (mientras tanto puntúa cerca de 0). Lo mismo ocurre
+  una vez con todos los recuerdos al actualizar desde la versión 0.15.0 o una
+  anterior, porque el modelo de embeddings local ha cambiado. Dale un momento o
+  fuérzalo con **Configuración → Memoria → Recalcular**.
 - **Cambió el proveedor.** Cambiar el **Modelo de embeddings** deja los
   fragmentos existentes en el espacio vectorial anterior; usa **Recalcular** para
   que todo el almacén vuelva a compartir el espacio del proveedor activo. La

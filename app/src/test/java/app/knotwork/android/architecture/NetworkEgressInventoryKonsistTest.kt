@@ -510,7 +510,6 @@ class NetworkEgressInventoryKonsistTest {
             "$MAIN/data/network/SharedHttpClient.kt" to
                 Egress.None("builds the shared OkHttpClient and registers the cleartext guard; issues no request"),
             "$MAIN/data/engine/TextEmbedderFactory.kt" to Egress.None(MEDIAPIPE_LOGGER_REMOVED),
-            "$MAIN/data/engine/MediaPipeTextEmbeddingEngine.kt" to Egress.None(MEDIAPIPE_LOGGER_REMOVED),
             "$MAIN/data/network/CleartextGuardInterceptor.kt" to
                 Egress.None(
                     "an OkHttp interceptor on the shared client: it inspects and refuses requests " +
