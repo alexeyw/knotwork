@@ -451,6 +451,8 @@ class NetworkEgressInventoryKonsistTest {
                     "3.1",
                     Indicator.RecordedBy(CHAT_CALLERS + EMBEDDING_CALLERS, listOf("KoogTransportFactory")),
                 ),
+            "$MAIN/data/engine/AnthropicClients.kt" to
+                Egress.Opens("3.1", Indicator.RecordedBy(CHAT_CALLERS, listOf("AnthropicClients"))),
             "$MAIN/data/engine/OpenAiCompatibleClients.kt" to
                 Egress.Opens("3.1", Indicator.RecordedBy(CHAT_CALLERS, listOf("OpenAiCompatibleClients"))),
             "$MAIN/data/engine/retry/CloudRetryPolicy.kt" to

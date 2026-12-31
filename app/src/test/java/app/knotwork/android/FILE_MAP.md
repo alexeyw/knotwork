@@ -102,6 +102,7 @@ Only Kotlin files appear inside the generated blocks.
     - `SqlCipherDatabaseSnapshotterTest.kt` - What `SqlCipherDatabaseSnapshotter` decides before it opens anything: a key that is not 32 bytes is refused, and a phone without room for the copy is reported full.
     - `StagedDatabasePreparerFailureTest.kt` - How `SqlCipherStagedDatabasePreparer` names a failure of the staged database's work: a full disk anywhere in the chain is the phone being full, never a damaged archive; anything else is a database that cannot be used.
   - `engine/` - Tests for the inference engines, client factories and the task queue.
+    - `AnthropicAnswerLimitEndToEndTest.kt` - How long an answer the app lets Claude write, read off the request on the wire: the client the production `KoogClientFactory` builds, against a local server.
     - `CloudModelListGuardTest.kt` - The cloud model lists against Koog's own catalogue: every model the app offers is one of Koog's chat constants, and every chat constant Koog declares for the four providers it lists is either offered or left out here with a reason.
     - `Ipv6LoopbackServerEndToEndTest.kt` - A server the user runs at an IPv6 address, reached on the wire through the production `KoogClientFactory`: the address is typed as a bracketed literal, judged by `ModelNetworkGate` and by the transport's per-hop rule, and then has to be the address the client connects to.
     - `KoogClientFactoryTest.kt` - Tests for KoogClientFactory.
