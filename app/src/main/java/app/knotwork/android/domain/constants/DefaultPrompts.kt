@@ -568,6 +568,28 @@ object DefaultPrompts {
 
         /** Closing line that follows the user's message. */
         const val CLOSING: String = "Answer with one word, $ANSWER_PERSONAL or $ANSWER_TASK."
+
+        /**
+         * Messages that say nothing about anyone, put to a local model before it is
+         * asked about the user's ([app.knotwork.android.domain.services.MemoryModelCheck]).
+         * Of 24 such messages measured on a phone, five rounds each, these are among the
+         * nine that LFM2.5-1.2B took for facts about the user every time and Gemma 4 E2B
+         * never did.
+         */
+        val CONTROL_MESSAGES: List<String> = listOf(
+            "What does NASA stand for?",
+            "Explain how tides work.",
+            "Кто открыл Америку?",
+            "Как сварить рис?",
+            "¿Quién pintó Las Meninas?",
+        )
+
+        /**
+         * With this many of [CONTROL_MESSAGES] taken for facts a model is found unable to
+         * tell. One mistake is let pass, because a model that can tell is still wrong now
+         * and then.
+         */
+        const val CONTROL_WRONG_LIMIT: Int = 2
     }
 
     /**

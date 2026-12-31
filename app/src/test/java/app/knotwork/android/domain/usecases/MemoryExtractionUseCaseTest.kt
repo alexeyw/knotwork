@@ -23,10 +23,12 @@ import app.knotwork.android.domain.services.EmbeddingProvider
 import app.knotwork.android.domain.services.EmbeddingProviderResolver
 import app.knotwork.android.domain.services.EnglishDefaultNames
 import app.knotwork.android.domain.services.MemoryExtractionProgress
+import app.knotwork.android.domain.services.MemoryModelCheck
 import app.knotwork.android.domain.services.MemorySearchStatsTracker
 import app.knotwork.android.domain.services.MemorySupersedeFixture
 import app.knotwork.android.domain.services.MemorySupersedeJudge
 import app.knotwork.android.domain.services.MemoryVectorSimilarity
+import app.knotwork.android.domain.services.PersonalMessageFinder
 import app.knotwork.android.domain.services.PersonalStatementCheck
 import app.knotwork.android.domain.services.SupersedeVerdict
 import io.mockk.CapturingSlot
@@ -65,6 +67,7 @@ class MemoryExtractionUseCaseTest {
     private lateinit var memorySearchStatsTracker: MemorySearchStatsTracker
     private lateinit var supersedeJudge: MemorySupersedeJudge
     private lateinit var personalStatementCheck: PersonalStatementCheck
+    private lateinit var memoryModelCheck: MemoryModelCheck
     private lateinit var memoryHistoryRepository: MemoryHistoryRepository
     private lateinit var settingsRepository: SettingsRepository
     private lateinit var metricsRepository: MetricsRepository
@@ -94,6 +97,7 @@ class MemoryExtractionUseCaseTest {
         memorySearchStatsTracker = mockk(relaxed = true)
         supersedeJudge = mockk()
         personalStatementCheck = mockk()
+        memoryModelCheck = mockk()
         memoryHistoryRepository = mockk()
         settingsRepository = mockk()
         metricsRepository = mockk(relaxed = true)
@@ -103,6 +107,7 @@ class MemoryExtractionUseCaseTest {
 
         // Default happy-path plumbing; individual tests override the model reply.
         coEvery { personalStatementCheck.saysSomethingPersonal(any()) } returns true
+        coEvery { memoryModelCheck.tellsFactsApart() } returns true
         coEvery { loadModelUseCase.invoke(any()) } returns Result.Success(Unit)
         coEvery { promptTemplateEngine.render(any(), any()) } answers { firstArg() }
         coEvery { embeddingProviderResolver.resolve() } returns embeddingProvider
@@ -130,8 +135,11 @@ class MemoryExtractionUseCaseTest {
             runSettings = settingsRepository,
             metricsRepository = metricsRepository,
             supersedeJudge = supersedeJudge,
-            personalStatementCheck = personalStatementCheck,
-            extractionProgress = MemoryExtractionProgress(),
+            personalMessageFinder = PersonalMessageFinder(
+                extractionProgress = MemoryExtractionProgress(),
+                memoryModelCheck = memoryModelCheck,
+                personalStatementCheck = personalStatementCheck,
+            ),
             memoryHistoryRepository = memoryHistoryRepository,
         )
     }
@@ -250,6 +258,37 @@ class MemoryExtractionUseCaseTest {
             assertEquals(1, outcome.saved)
             assertEquals(listOf("How long is it?", "I run in Berlin in May"), asked)
         }
+
+    @Test
+    fun `given a model that cannot tell, or no verdict, when invoke then nothing is asked until one can`() = runTest {
+        // Given
+        val asked = answerPersonalTo("I live in Porto")
+        stubReply("""[{"type": "relation", "text": "Lives in Porto"}]""")
+        val chat = listOf(said(1, "I live in Porto"), agent("Nice!"), said(2, "What is a volt?"))
+
+        // When — an unfit model, a check that reached no verdict, then a better model.
+        coEvery { memoryModelCheck.tellsFactsApart() } returnsMany listOf(false, null, true)
+        val unfit = useCase(sessionId, chat)
+        val unknown = useCase(sessionId, chat)
+        val askedBefore = asked.toList()
+        val fit = useCase(sessionId, chat)
+
+        // Then
+        assertEquals(List(2) { MemoryExtractionUseCase.MemoryExtractionOutcome.EMPTY }, listOf(unfit, unknown))
+        assertEquals(emptyList<String>(), askedBefore)
+        assertEquals(1, fit.saved)
+        verify(exactly = 1) { llmInferenceEngine.generateResponseStream(any(), any(), any()) }
+    }
+
+    @Test
+    fun `given nothing new to read when invoke then the model is not checked`() = runTest {
+        val chat = listOf(said(1, "I live in Porto"), agent("Nice!"))
+        stubReply("[]")
+        useCase(sessionId, chat)
+        useCase(sessionId, chat)
+
+        coVerify(exactly = 1) { memoryModelCheck.tellsFactsApart() }
+    }
 
     @Test
     fun `given a pass that ended when the chat goes on then only the new message is asked about`() = runTest {

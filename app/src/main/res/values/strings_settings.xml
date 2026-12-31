@@ -153,6 +153,8 @@
     <string name="settings_memory_stat_avg_score">Avg score</string>
     <string name="settings_memory_stat_dash">—</string>
     <string name="settings_memory_auto_extract_title">Auto-extract from conversations</string>
+    <string name="settings_memory_unfit_model_banner">%1$s can\'t tell facts about you from ordinary questions, so nothing is saved from your chats. Choose another model, or save facts by hand.</string>
+    <string name="settings_memory_choose_model">Choose a model</string>
 
     <!-- Memory tuning sliders. -->
     <string name="settings_memory_param_top_k_title">Search results (top-K)</string>

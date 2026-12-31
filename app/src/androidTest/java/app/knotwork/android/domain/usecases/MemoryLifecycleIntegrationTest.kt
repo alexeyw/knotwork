@@ -30,6 +30,7 @@ import app.knotwork.android.domain.services.KMeansClusterer
 import app.knotwork.android.domain.services.MemoryExtractionProgress
 import app.knotwork.android.domain.services.MemoryReranker
 import app.knotwork.android.domain.services.MemorySearchStatsTracker
+import app.knotwork.android.domain.services.PersonalMessageFinder
 import app.knotwork.android.domain.services.PersonalStatementCheck
 import io.mockk.Runs
 import io.mockk.coEvery
@@ -187,13 +188,16 @@ class MemoryLifecycleIntegrationTest {
             // Strict: these scenarios write a new fact or one identical to a stored
             // one, neither of which asks the judge.
             supersedeJudge = mockk(),
-            personalStatementCheck = PersonalStatementCheck(
-                llmInferenceEngine = llmInferenceEngine,
-                structuredOutputGate = StructuredOutputGate(),
-                runSettings = settingsRepository,
-                metricsRepository = metricsRepository,
+            personalMessageFinder = PersonalMessageFinder(
+                extractionProgress = MemoryExtractionProgress(),
+                memoryModelCheck = mockk { coEvery { tellsFactsApart() } returns true },
+                personalStatementCheck = PersonalStatementCheck(
+                    llmInferenceEngine = llmInferenceEngine,
+                    structuredOutputGate = StructuredOutputGate(),
+                    runSettings = settingsRepository,
+                    metricsRepository = metricsRepository,
+                ),
             ),
-            extractionProgress = MemoryExtractionProgress(),
             memoryHistoryRepository = MemoryHistoryRepositoryImpl(
                 database.memoryDao(),
                 database.memoryHistoryDao(),

@@ -15,6 +15,7 @@ import app.knotwork.android.domain.repositories.LocalModelRepository
 import app.knotwork.android.domain.repositories.MemoryRepository
 import app.knotwork.android.domain.repositories.SettingsRepository
 import app.knotwork.android.domain.services.EmbeddingProvider
+import app.knotwork.android.domain.services.MemoryModelCheck
 import app.knotwork.android.domain.services.MemorySearchStatsTracker
 import app.knotwork.android.domain.usecases.ClearAllMemoryUseCase
 import app.knotwork.android.domain.usecases.ExportMemoryBaseUseCase
@@ -74,6 +75,10 @@ class SettingsViewModelTest {
     private val testBackend = mockk<TestBackendUseCase>(relaxed = true)
     private val resetSampling = mockk<ResetSamplingDefaultsUseCase>(relaxed = true)
     private val resetToRecommended = mockk<ResetToRecommendedDefaultsUseCase>(relaxed = true)
+    private val unfitModelName = MutableStateFlow<String?>(null)
+    private val memoryModelCheck = mockk<MemoryModelCheck> {
+        every { unfitModelName } returns this@SettingsViewModelTest.unfitModelName
+    }
     private val clearMemory = mockk<ClearAllMemoryUseCase>(relaxed = true)
     private val exportMemory = mockk<ExportMemoryBaseUseCase>(relaxed = true)
     private val memoryImport = mockk<MemoryImportUseCase>(relaxed = true)
@@ -179,6 +184,20 @@ class SettingsViewModelTest {
     @After
     fun tearDown() {
         Dispatchers.resetMain()
+    }
+
+    @Test
+    fun `given a model found unfit for memory when it is replaced then its name comes and goes`() = runTest {
+        advanceUntilIdle()
+        assertEquals(null, viewModel.uiState.value.memoryUnfitModelName)
+
+        unfitModelName.value = "small"
+        advanceUntilIdle()
+        assertEquals("small", viewModel.uiState.value.memoryUnfitModelName)
+
+        unfitModelName.value = null
+        advanceUntilIdle()
+        assertEquals(null, viewModel.uiState.value.memoryUnfitModelName)
     }
 
     @Test
@@ -873,6 +892,7 @@ class SettingsViewModelTest {
         testBackendUseCase = testBackend,
         resetSamplingDefaultsUseCase = resetSampling,
         resetToRecommendedDefaultsUseCase = resetToRecommended,
+        memoryModelCheck = memoryModelCheck,
         clearAllMemoryUseCase = clearMemory,
         exportMemoryBaseUseCase = exportMemory,
         memoryImportUseCase = memoryImport,

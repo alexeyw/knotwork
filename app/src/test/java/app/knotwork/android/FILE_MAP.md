@@ -159,6 +159,7 @@ Only Kotlin files appear inside the generated blocks.
     - `PathContainmentTest.kt` - Verifies `PathContainment` on a real filesystem: `..`, a sibling sharing the root's name as a prefix, and a symlink out are all refused — the three ways a prefix test on the string as written lets a path escape.
     - `settings/` - Tests of the settings section stores' shared read helper.
       - `GenerationSettingsStoreProbeTest.kt` - The last backend probe as `GenerationSettingsStore` keeps it, on a real file-backed DataStore: the typed failure the settings row words survives a write and a read, and a record an earlier release stored — the engine's text only — reads as it did.
+      - `MemorySettingsStoreVerdictTest.kt` - The verdict on the last asked model as `MemorySettingsStore` keeps it, on a real file-backed DataStore: what is written is read back, a record that cannot be read is no verdict, and turning automatic extraction on forgets it.
       - `PreferencesOrEmptyTest.kt` - `preferencesOrEmpty`: readable preferences pass through, an `IOException` becomes empty preferences, any other failure propagates.
       - `ToolSettingsStoreTest.kt` - `ToolSettingsStore`'s MCP server list as an observer sees it while a server changes, on a real file-backed DataStore.
       - `ToolSettingsStoreToolSwitchesTest.kt` - The tool switches of `ToolSettingsStore` — `setMcpToolsEnabled` and `setAppFunctionsEnabled` — on a real file-backed DataStore.
@@ -453,12 +454,14 @@ Only Kotlin files appear inside the generated blocks.
     - `McpToolRoutingTest.kt` - Pins the one rule for which MCP server answers a tool name: a device tool wins, then the first server in the user's order with the name switched on.
     - `MemoryAutoExtractionCoordinatorTest.kt` - Unit tests for `MemoryAutoExtractionCoordinator`.
     - `MemoryExtractionProgressTest.kt` - Unit tests for `MemoryExtractionProgress`: which of a chat's messages are unread before the first pass, after one, and after a restart of the process.
+    - `MemoryModelCheckTest.kt` - Unit tests for `MemoryModelCheck`: which answers make a model unfit, when it is asked again, and when no verdict is reached at all.
     - `MemoryRerankerTest.kt` - Unit tests for `MemoryReranker`.
     - `MemorySearchStatsTrackerTest.kt` - Unit tests for `MemorySearchStatsTracker` — the session-scoped rolling window behind the Settings AVG SCORE stat cell.
     - `MemorySupersedeFixture.kt` - The supersede fixture (`src/test/resources/memory/supersede_pairs.json`): pairs of a stored memory fact and a newly extracted one, each labelled with what the new fact is and the verdict the supersede judge must give, plus the embedding of every fact as recorded from the app's bundled on-device embedder.
     - `MemorySupersedeFixtureTest.kt` - Holds the supersede fixture to what it claims: recorded from the embedder the app ships, reproducible with the app's own cosine, labelled consistently — and showing the reason the supersede rule asks a model rather than a threshold.
     - `MemorySupersedeJudgeTest.kt` - Unit tests for `MemorySupersedeJudge`: verdict parsing through the real `StructuredOutputGate`, the fail-to-keep-both contract, cancellation, and the prompt layout that keeps a fact from opening a line of its own.
     - `MemoryVectorSimilarityTest.kt` - Unit tests for `MemoryVectorSimilarity` — the metric every stage of the memory subsystem shares, plus the near-duplicate threshold expressed in it.
+    - `PersonalMessageFinderTest.kt` - Unit tests for `PersonalMessageFinder`: which answers make a message read, where the asking stops, and that a model not known to tell facts from questions is never asked.
     - `PersonalStatementCheckTest.kt` - Unit tests for `PersonalStatementCheck`: the answer read through the real `StructuredOutputGate`, the "no" of a model that does not answer, cancellation, and the prompt, whose exact text was measured on a phone.
     - `PipelineCompositionValidatorTest.kt` - Tests for PipelineCompositionValidator (cycles, depth limit, dangling targets).
     - `ScheduledTaskTagTest.kt` - Verifies `ScheduledTaskTag`: the label a scheduled task carries is the only thing the task monitor can say about it (a queued task's input data is not readable), so it has to survive a round trip through a plain tag string and degrade to `null` — never to a wrong label — on anything it does not recognise.

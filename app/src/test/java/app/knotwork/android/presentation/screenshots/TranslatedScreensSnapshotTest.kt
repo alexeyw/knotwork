@@ -32,6 +32,7 @@ import app.knotwork.android.presentation.ui.settings.SettingsUiState
 import app.knotwork.android.presentation.ui.settings.buildAboutViewState
 import app.knotwork.android.presentation.ui.settings.buildGenerationViewState
 import app.knotwork.android.presentation.ui.settings.buildHubViewState
+import app.knotwork.android.presentation.ui.settings.buildMemoryViewState
 import app.knotwork.android.presentation.ui.settings.buildToolsViewState
 import app.knotwork.android.presentation.ui.settings.runlimits.RunLimitsUiState
 import app.knotwork.android.presentation.ui.settings.runlimits.buildRunLimitsViewState
@@ -50,6 +51,7 @@ import app.knotwork.design.screens.monitoring.MonitoringCallbacks
 import app.knotwork.design.screens.settings.AboutSettingsContent
 import app.knotwork.design.screens.settings.GenerationSettingsContent
 import app.knotwork.design.screens.settings.LocalSettingsHints
+import app.knotwork.design.screens.settings.MemorySettingsContent
 import app.knotwork.design.screens.settings.RunLimitsCallbacks
 import app.knotwork.design.screens.settings.RunLimitsContent
 import app.knotwork.design.screens.settings.SettingsHubContent
@@ -83,7 +85,7 @@ import java.util.TimeZone
  *
  * One subclass per shipped translation names its language — the resource qualifier in
  * its `@Config` and [language], the prefix of its baselines — and the [samples] a user
- * would have written in it. The ten screens and their states are shared, so every
+ * would have written in it. The eleven screens and their states are shared, so every
  * language is checked on the same screens.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -158,6 +160,13 @@ abstract class TranslatedScreensSnapshotTest {
     @Test
     fun settings_generation() = snapshot("settings_generation") {
         GenerationSettingsContent(state = buildGenerationViewState(SETTINGS, LocalContext.current))
+    }
+
+    /** With the warning that the active model cannot tell facts from questions. */
+    @Test
+    fun settings_memory() = snapshot("settings_memory") {
+        val state = SETTINGS.copy(memoryUnfitModelName = "LFM2.5-1.2B-Instruct_int4.litertlm")
+        MemorySettingsContent(state = buildMemoryViewState(state, LocalContext.current))
     }
 
     @Test

@@ -10,6 +10,7 @@ import app.knotwork.android.domain.models.MemoryImportStrategy
 import app.knotwork.android.domain.repositories.MemoryRepository
 import app.knotwork.android.domain.repositories.MemorySettings
 import app.knotwork.android.domain.services.EmbeddingProvider
+import app.knotwork.android.domain.services.MemoryModelCheck
 import app.knotwork.android.domain.services.MemorySearchStatsTracker
 import app.knotwork.android.domain.usecases.ClearAllMemoryUseCase
 import app.knotwork.android.domain.usecases.ExportMemoryBaseUseCase
@@ -53,6 +54,7 @@ import java.io.OutputStream
  * @property memoryRepository Source of the live aggregate stats.
  * @property memorySearchStatsTracker Rolling average of recent similarity scores.
  * @property embeddingProviders Hilt-registered embedding providers (dropdown source + validation set).
+ * @property memoryModelCheck Names the active model when it cannot tell facts from questions.
  * @property clearAllMemoryUseCase Wipes the entire memory base.
  * @property exportMemoryBaseUseCase Serialises the memory base to a stream.
  * @property memoryImportUseCase Parses + imports a memory export file.
@@ -67,6 +69,7 @@ class MemorySettingsDelegate(
     private val memoryRepository: MemoryRepository,
     private val memorySearchStatsTracker: MemorySearchStatsTracker,
     private val embeddingProviders: Map<String, EmbeddingProvider>,
+    private val memoryModelCheck: MemoryModelCheck,
     private val clearAllMemoryUseCase: ClearAllMemoryUseCase,
     private val exportMemoryBaseUseCase: ExportMemoryBaseUseCase,
     private val memoryImportUseCase: MemoryImportUseCase,
@@ -105,6 +108,10 @@ class MemorySettingsDelegate(
 
         memorySettings.autoExtractEnabled.onEach { value ->
             state.update { it.copy(autoExtractEnabled = value) }
+        }.launchIn(scope)
+
+        memoryModelCheck.unfitModelName.onEach { name ->
+            state.update { it.copy(memoryUnfitModelName = name) }
         }.launchIn(scope)
 
         memorySettings.memorySearchTopK.onEach { value ->

@@ -67,6 +67,8 @@ import app.knotwork.design.screens.settings.HubSearchResultRow
  * @property averageSimilarityScore Rolling average of recent similarity-search
  *   scores (session-scoped, from `MemorySearchStatsTracker`); `null` until a
  *   search has been recorded — the AVG SCORE cell then renders a dash.
+ * @property memoryUnfitModelName Name of the active model when it cannot tell facts
+ *   about the user from ordinary questions; `null` when nothing is known against it.
  * @property memorySearchTopK How many ranked chunks a single retrieval
  *   returns into a node's context block.
  * @property memorySearchThreshold Minimum cosine-similarity score a chunk
@@ -178,6 +180,7 @@ data class SettingsUiState(
     val memoryStats: MemoryStats = MemoryStats.EMPTY,
     val averageSimilarityScore: Float? = null,
     val autoExtractEnabled: Boolean = SettingsDefaults.AUTO_EXTRACT_ENABLED_DEFAULT,
+    val memoryUnfitModelName: String? = null,
     val memorySearchTopK: Int = SettingsDefaults.MEMORY_SEARCH_TOP_K_DEFAULT,
     val memorySearchThreshold: Float = SettingsDefaults.MEMORY_SEARCH_THRESHOLD_DEFAULT,
     val memoryRecencyHalfLifeDays: Int = SettingsDefaults.MEMORY_RECENCY_HALF_LIFE_DAYS_DEFAULT,

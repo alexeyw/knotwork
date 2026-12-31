@@ -2337,8 +2337,15 @@ message of yours: does it say anything about you? If your new messages
 only ask or request something, nothing is extracted. The model can be
 wrong. It may miss a fact, and it does not come back to a message it has
 read, so save an important one by hand. It may also see a fact where
-there is none, a small model far more often, so look through the Memory
-screen now and then.
+there is none, so look through the Memory screen now and then.
+
+A small model may not be able to answer that question at all: it calls
+most ordinary questions facts about you. So before the app first reads
+your chats with a model, it puts a few questions of its own to it. If the
+model fails, nothing is saved from your chats while it is the active one,
+not even real facts, and a warning under the switch in **Settings →
+Memory** names it. Choose another model there, or save facts by hand. To
+have the same model checked again, turn the switch off and on.
 
 When a new fact lands close to one you already have, the on-device model
 reads the two and decides what the new one is:

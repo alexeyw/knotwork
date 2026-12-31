@@ -1160,6 +1160,9 @@ const val MEMORY_VALIDATION_ERROR_TAG: String = "settings_memory_validation_erro
 /** Test tag for the embedding-provider-mismatch "re-embed recommended" banner. */
 const val MEMORY_REEMBED_BANNER_TAG: String = "settings_memory_reembed_banner"
 
+/** Test tag of the warning that the active model cannot tell facts from questions. */
+const val MEMORY_UNFIT_MODEL_BANNER_TAG: String = "settings_memory_unfit_model_banner"
+
 /** Test-tag prefix for the eight hub category navigation rows. */
 const val HUB_CATEGORY_ROW_TAG_PREFIX: String = "settings_hub_category_"
 

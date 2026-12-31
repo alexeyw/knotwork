@@ -123,6 +123,8 @@
     <string name="settings_memory_stat_avg_score">Puntuación media</string>
     <string name="settings_memory_stat_dash">—</string>
     <string name="settings_memory_auto_extract_title">Extraer automáticamente de las conversaciones</string>
+    <string name="settings_memory_unfit_model_banner">%1$s no distingue los datos sobre ti de las preguntas corrientes, así que no se guarda nada de tus chats. Elige otro modelo o guarda los datos a mano.</string>
+    <string name="settings_memory_choose_model">Elegir un modelo</string>
     <string name="settings_memory_param_top_k_title">Resultados de búsqueda (top-K)</string>
     <string name="settings_memory_param_threshold_title">Umbral de similitud</string>
     <string name="settings_memory_param_half_life_title">Vida media por antigüedad</string>

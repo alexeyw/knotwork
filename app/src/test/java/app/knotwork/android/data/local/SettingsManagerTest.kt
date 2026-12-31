@@ -2082,6 +2082,8 @@ class SettingsManagerTest {
                 "mcp_server_urls", "mcp_servers_json",
                 "disabled_app_functions", "disabled_mcp_tools", "app_function_risk_overrides",
                 "current_chat_session_id", "memory_last_compacted_at",
+                // What one model file was found able to do; no choice of the user's.
+                "memory_model_verdict",
                 // Backend choice plus the two crash-recovery breadcrumbs that
                 // qualify it. The streak belongs with the attempt sentinel: both
                 // describe how the last inits went on *this* device, and a

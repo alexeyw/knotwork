@@ -1,5 +1,6 @@
 package app.knotwork.android.domain.repositories
 
+import app.knotwork.android.domain.models.MemoryModelVerdict
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -197,12 +198,28 @@ interface MemorySettings {
     val autoExtractEnabled: Flow<Boolean>
 
     /**
-     * Persists the auto-extract memory toggle.
+     * Persists the auto-extract memory toggle. Turning it on also drops
+     * [memoryModelVerdict], so a user who doubts the verdict can have the model
+     * asked again.
      *
      * @param enabled `true` to enable automatic memory extraction, `false` to
      *   disable it (the trigger then short-circuits to a no-op).
      */
     suspend fun setAutoExtractEnabled(enabled: Boolean)
+
+    /**
+     * What [app.knotwork.android.domain.services.MemoryModelCheck] found out about the
+     * last local model it asked, or `null` before the first one. It describes one file on
+     * this phone, so it is not part of a backup, and a reset of the settings leaves it.
+     */
+    val memoryModelVerdict: Flow<MemoryModelVerdict?>
+
+    /**
+     * Stores what the last asked model was found to be, in place of the previous verdict.
+     *
+     * @param verdict The verdict and the file it is about.
+     */
+    suspend fun setMemoryModelVerdict(verdict: MemoryModelVerdict)
 
     /**
      * `true` when the background memory-compaction worker is allowed to run.

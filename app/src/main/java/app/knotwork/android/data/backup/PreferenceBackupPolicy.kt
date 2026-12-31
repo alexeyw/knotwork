@@ -58,6 +58,7 @@ internal object PreferenceBackupPolicy {
         "last_init_backend_attempt" to "this phone's native-crash sentinel",
         "local_backend_failure_streak" to "this phone's crash count for the backend",
         "last_test_probe_result" to "a benchmark of this phone",
+        "memory_model_verdict" to "what a model file on this phone was found able to do",
         "crash_reporting_enabled" to "consent given to this build; the foss build has no collector",
         "share_admission_times" to "this phone's rate-limit ledger",
         "unfinished_backup_document" to "a document on this phone a backup was being written to",
