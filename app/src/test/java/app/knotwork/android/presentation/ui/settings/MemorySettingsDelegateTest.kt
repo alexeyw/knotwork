@@ -48,6 +48,7 @@ class MemorySettingsDelegateTest {
         memoryRepository = mockk(relaxed = true),
         memorySearchStatsTracker = mockk(relaxed = true),
         embeddingProviders = emptyMap(),
+        memoryModelCheck = mockk(relaxed = true),
         clearAllMemoryUseCase = mockk(relaxed = true),
         exportMemoryBaseUseCase = mockk(relaxed = true),
         memoryImportUseCase = memoryImport,

@@ -158,6 +158,12 @@ internal object SettingsPreview {
         clearLabel = "Clear",
     )
 
+    fun memoryUnfitModel(): MemorySettingsViewState = memory().copy(
+        unfitModelBanner = "small-model.litertlm can't tell facts about you from ordinary questions, " +
+            "so nothing is saved from your chats. Choose another model, or save facts by hand.",
+        chooseModelLabel = "Choose a model",
+    )
+
     fun memoryError(): MemorySettingsViewState = memory().copy(
         advancedSliders = memorySliders().map {
             if (it.id == SLIDER_MEMORY_MAX_CHUNKS) it.copy(valueLabel = "24 000", value = 24_000f) else it

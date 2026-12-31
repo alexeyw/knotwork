@@ -68,6 +68,16 @@ class SettingsCategorySnapshotTest {
     }
 
     @Test
+    fun memory_unfit_model_light() = snapshot("memory_unfit_model", dark = false) {
+        MemorySettingsContent(state = SettingsPreview.memoryUnfitModel())
+    }
+
+    @Test
+    fun memory_unfit_model_dark() = snapshot("memory_unfit_model", dark = true) {
+        MemorySettingsContent(state = SettingsPreview.memoryUnfitModel())
+    }
+
+    @Test
     fun memory_advanced_light() = snapshot("memory_advanced", dark = false) {
         MemorySettingsContent(state = SettingsPreview.memory(), advancedExpanded = true)
     }

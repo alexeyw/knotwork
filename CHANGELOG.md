@@ -24,6 +24,13 @@ details.
   verified any more, and the run screen names both versions. The app grows by
   about 0.6 MB.
 
+- **A model that can't tell facts about you from questions no longer fills your
+  memory.** Some small models called most ordinary questions facts about you, and
+  the answers ended up in long-term memory; others never noticed a fact at all.
+  The app now tries a model on a few messages of its own once, before it reads
+  your chats for facts. If the model fails, nothing is saved from chats, and
+  **Settings → Memory** says so. Facts you save by hand work as before.
+
 ### Fixed
 
 - **Long-term memory no longer fills up with things you never said about
@@ -32,8 +39,8 @@ details.
   asks the on-device model about each new message of yours first: does it say
   anything about you? Facts are picked out only if one does. In our test on a
   phone with Gemma 4 E2B, five longer chats without a fact left 59 such entries
-  before and about 6 now. A small model still saves too much. Entries saved by
-  earlier versions stay until you delete them.
+  before and about 6 now. Entries saved by earlier versions stay until you
+  delete them.
 - **Memory no longer picks up the examples from the app's own prompt.** A small
   model could save "Has a brother named Alex" for someone who never mentioned a
   brother.

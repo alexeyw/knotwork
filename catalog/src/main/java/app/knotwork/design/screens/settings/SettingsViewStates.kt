@@ -161,6 +161,9 @@ data class ModelsSettingsViewState(
  * @property stats Stat cells (chunks / size / threads / avg-score).
  * @property autoExtractEnabled "Auto-extract" toggle (Basic).
  * @property autoExtractLabel Localised toggle label.
+ * @property unfitModelBanner Warning that the active model cannot tell facts from questions, so
+ *   nothing is extracted; `null` hides it.
+ * @property chooseModelLabel Label of that warning's button, which opens the model list.
  * @property compactionEnabled "Background compaction" toggle (Basic).
  * @property compactionLabel Localised toggle label.
  * @property chatHistoryCompressionEnabled "Compress chat history" toggle (Basic).
@@ -183,6 +186,8 @@ data class MemorySettingsViewState(
     val stats: List<MemoryStatCell>,
     val autoExtractEnabled: Boolean,
     val autoExtractLabel: String,
+    val unfitModelBanner: String? = null,
+    val chooseModelLabel: String = "",
     val compactionEnabled: Boolean,
     val compactionLabel: String,
     val chatHistoryCompressionEnabled: Boolean,

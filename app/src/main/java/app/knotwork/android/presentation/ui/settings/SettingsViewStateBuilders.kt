@@ -187,6 +187,10 @@ internal fun buildMemoryViewState(uiState: SettingsUiState, context: Context): M
         ),
         autoExtractEnabled = uiState.autoExtractEnabled,
         autoExtractLabel = stringResource(R.string.settings_memory_auto_extract_title),
+        unfitModelBanner = uiState.memoryUnfitModelName
+            ?.takeIf { uiState.autoExtractEnabled }
+            ?.let { stringResource(R.string.settings_memory_unfit_model_banner, it) },
+        chooseModelLabel = stringResource(R.string.settings_memory_choose_model),
         compactionEnabled = uiState.memoryCompactionEnabled,
         compactionLabel = stringResource(R.string.settings_memory_compaction_title),
         chatHistoryCompressionEnabled = uiState.chatHistoryCompressionEnabled,

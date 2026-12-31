@@ -1,4 +1,4 @@
-<!-- translation of docs/troubleshooting.md, sha256 39453c97e965d870d4d87290bfccea2f8897a2a1b5e405b33b40b758f9a4cb4c -->
+<!-- translation of docs/troubleshooting.md, sha256 7e10ed289c700a07bb8a0a08f62c9115c798a0c26bb57deb7c6a930afb54619f -->
 <!-- en: troubleshooting -->
 # Solución de problemas
 
@@ -292,6 +292,12 @@ búsqueda de la pantalla Memoria), recorre esta lista:
   en vez de agregar otro, o, si el recuerdo está fijado, el cambio espera a su
   lado. Si un dato no pasó el filtro, agrégalo a mano con **Guardar en memoria**
   o con el botón **Nuevo recuerdo**.
+- **El modelo no distingue los datos de las preguntas.** Un modelo local pequeño
+  puede tomar preguntas corrientes por datos sobre ti, o no notar ningún dato.
+  Mientras ese modelo esté activo, la app no guarda nada de los chats. En
+  **Configuración → Memoria** aparece entonces una advertencia debajo de
+  **Extraer automáticamente de las conversaciones**. Elige allí otro modelo o
+  agrega los datos a mano.
 
 <!-- en: your-data-cant-be-unlocked-appears-at-startup -->
 ## Al iniciar aparece «No se pueden desbloquear tus datos»

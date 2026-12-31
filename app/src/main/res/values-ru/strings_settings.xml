@@ -143,6 +143,8 @@
     <string name="settings_memory_stat_avg_score">Средняя оценка</string>
     <string name="settings_memory_stat_dash">—</string>
     <string name="settings_memory_auto_extract_title">Автоизвлечение из разговоров</string>
+    <string name="settings_memory_unfit_model_banner">%1$s не отличает факты о вас от обычных вопросов, поэтому из чатов ничего не сохраняется. Выберите другую модель или сохраняйте факты вручную.</string>
+    <string name="settings_memory_choose_model">Выбрать модель</string>
     <string name="settings_memory_param_top_k_title">Результаты поиска (top-K)</string>
     <string name="settings_memory_param_threshold_title">Порог сходства</string>
     <string name="settings_memory_param_half_life_title">Полураспад свежести</string>

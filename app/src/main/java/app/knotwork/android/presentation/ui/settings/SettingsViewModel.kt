@@ -18,6 +18,7 @@ import app.knotwork.android.domain.repositories.MemoryRepository
 import app.knotwork.android.domain.repositories.PipelineRepository
 import app.knotwork.android.domain.repositories.SettingsRepository
 import app.knotwork.android.domain.services.EmbeddingProvider
+import app.knotwork.android.domain.services.MemoryModelCheck
 import app.knotwork.android.domain.services.MemorySearchStatsTracker
 import app.knotwork.android.domain.settings.SettingEntry
 import app.knotwork.android.domain.settings.SettingTier
@@ -76,6 +77,7 @@ class SettingsViewModel @Inject constructor(
     testBackendUseCase: TestBackendUseCase,
     resetSamplingDefaultsUseCase: ResetSamplingDefaultsUseCase,
     resetToRecommendedDefaultsUseCase: ResetToRecommendedDefaultsUseCase,
+    memoryModelCheck: MemoryModelCheck,
     clearAllMemoryUseCase: ClearAllMemoryUseCase,
     exportMemoryBaseUseCase: ExportMemoryBaseUseCase,
     memoryImportUseCase: MemoryImportUseCase,
@@ -119,6 +121,7 @@ class SettingsViewModel @Inject constructor(
         memoryRepository = memoryRepository,
         memorySearchStatsTracker = memorySearchStatsTracker,
         embeddingProviders = embeddingProviders,
+        memoryModelCheck = memoryModelCheck,
         clearAllMemoryUseCase = clearAllMemoryUseCase,
         exportMemoryBaseUseCase = exportMemoryBaseUseCase,
         memoryImportUseCase = memoryImportUseCase,

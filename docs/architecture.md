@@ -297,7 +297,12 @@ Step-by-step notes:
    app-scoped `MemoryAutoExtractionCoordinator` (domain service). After a
    30-second per-session debounce — and only when
    `MemorySettings.autoExtractEnabled` is set — it runs
-   `MemoryExtractionUseCase`. `PersonalStatementCheck` first asks the local
+   `MemoryExtractionUseCase`. `MemoryModelCheck` first makes sure the active
+   model is up to it: once per model file it asks the model about a few control
+   messages, ordinary questions and plain facts. Every answer is stored as it
+   comes, so a check cut short by the next reply goes on where it stopped. A model
+   that mistakes one for the other gets no extraction (Settings → Memory names it).
+   `PersonalStatementCheck` then asks the local
    model one question about each of the user's messages that no pass has read
    yet (`MemoryExtractionProgress` remembers them while the process lives):
    does it say anything about the user. If none does, the pass ends there,
@@ -385,7 +390,9 @@ backend are model-dependent; everything else is plain domain code.
 flowchart TB
     subgraph Extraction["Extraction (after a run completes)"]
         Done[Pipeline Completed] --> Coord[MemoryAutoExtractionCoordinator<br/>debounce 30s · gate on autoExtractEnabled<br/>defer while agent busy]
-        Coord --> Ask{PersonalStatementCheck<br/>does any unread message say<br/>anything about the user?}
+        Coord --> Fit{MemoryModelCheck<br/>can the model tell facts<br/>from questions?}
+        Fit -- no / no verdict --> Skip
+        Fit -- yes --> Ask{PersonalStatementCheck<br/>does any unread message say<br/>anything about the user?}
         Ask -- no / no answer --> Skip[nothing extracted]
         Ask -- yes --> Extract[MemoryExtractionUseCase<br/>LLM distils JSON facts]
         Extract --> Embed[EmbeddingProvider.embed<br/>resolved per call]

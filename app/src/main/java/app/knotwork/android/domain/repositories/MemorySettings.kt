@@ -1,5 +1,6 @@
 package app.knotwork.android.domain.repositories
 
+import app.knotwork.android.domain.models.MemoryModelAnswers
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -197,12 +198,32 @@ interface MemorySettings {
     val autoExtractEnabled: Flow<Boolean>
 
     /**
-     * Persists the auto-extract memory toggle.
+     * Persists the auto-extract memory toggle. Turning it on also drops
+     * [memoryModelAnswers], so a user who doubts the verdict on a model can have it
+     * asked again.
      *
      * @param enabled `true` to enable automatic memory extraction, `false` to
      *   disable it (the trigger then short-circuits to a no-op).
      */
     suspend fun setAutoExtractEnabled(enabled: Boolean)
+
+    /**
+     * How the last local model asked by
+     * [app.knotwork.android.domain.services.MemoryModelCheck] has answered so far, or `null`
+     * before the first one. The answers describe one file on this phone, so they are not
+     * part of a backup, and a reset of the settings leaves them.
+     */
+    val memoryModelAnswers: Flow<MemoryModelAnswers?>
+
+    /**
+     * Stores [answers] in place of [previous], and only of it: answers dropped by
+     * [setAutoExtractEnabled] while a model was being asked must not come back.
+     *
+     * @param previous The stored answers the new ones were built on, as last read.
+     * @param answers The answers to keep.
+     * @return `false`, with nothing written, when other answers than [previous] are stored.
+     */
+    suspend fun replaceMemoryModelAnswers(previous: MemoryModelAnswers?, answers: MemoryModelAnswers): Boolean
 
     /**
      * `true` when the background memory-compaction worker is allowed to run.

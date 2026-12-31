@@ -611,6 +611,7 @@ matters.
       - `BackupSnapshotTest.kt` - Roborazzi baseline for Settings → Privacy → *Backup & restore* and its *Back up* route: the screen, the password form (empty, flagged, ready, 200 %), the work (key derivation, files), the saved result (also at 200 %, where the counts fall into one column) and two failures — light, and dark for every state the user reads a result in.
       - `RestoreSnapshotTest.kt` - Roborazzi baseline for the *Restore* route of Settings → Privacy → *Backup & restore* and the sheet over the chat after a restore: the password (also refused, and at 200 %), the check (both steps), every problem the user is told, the summary (also with nothing on the phone, and at 200 %), *Restoring…*, and the sheet (also with a download running, and at 200 %) — light, and dark for the states read most.
     - `HeroSnapshotTest.kt` - Roborazzi baseline for the README "Settings" hero shot at the canonical 1080 × 2400 resolution.
+    - `MemoryUnfitModelBannerTest.kt` - The memory screen's warning that the active model cannot tell facts from questions: its button opens the model list, and without a warning there is neither.
     - `ModelPickerSheetTest.kt` - Behaviour of `ModelPickerSheetContent`: what a server's list becomes, and what a pick returns.
     - `ProviderDetailSnapshotTest.kt` - Roborazzi baselines for the provider detail screen.
     - `ProviderPreview.kt` - Preview fixtures of the external providers: the Models list with all eight rows, the *Add provider* picker, each provider form in its states, and the model list.

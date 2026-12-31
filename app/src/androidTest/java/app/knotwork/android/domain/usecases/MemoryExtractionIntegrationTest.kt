@@ -22,6 +22,7 @@ import app.knotwork.android.domain.services.EmbeddingProvider
 import app.knotwork.android.domain.services.EmbeddingProviderResolver
 import app.knotwork.android.domain.services.MemoryExtractionProgress
 import app.knotwork.android.domain.services.MemorySearchStatsTracker
+import app.knotwork.android.domain.services.PersonalMessageFinder
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
@@ -100,8 +101,11 @@ class MemoryExtractionIntegrationTest {
             // Strict: these scenarios write a new fact or one identical to a stored
             // one, neither of which asks the judge.
             supersedeJudge = mockk(),
-            personalStatementCheck = mockk { coEvery { saysSomethingPersonal(any()) } returns true },
-            extractionProgress = MemoryExtractionProgress(),
+            personalMessageFinder = PersonalMessageFinder(
+                extractionProgress = MemoryExtractionProgress(),
+                memoryModelCheck = mockk { coEvery { tellsFactsApart() } returns true },
+                personalStatementCheck = mockk { coEvery { saysSomethingPersonal(any()) } returns true },
+            ),
             memoryHistoryRepository = MemoryHistoryRepositoryImpl(
                 database.memoryDao(),
                 database.memoryHistoryDao(),

@@ -19,11 +19,10 @@ import app.knotwork.android.domain.repositories.MemoryRepository
 import app.knotwork.android.domain.repositories.MetricsRepository
 import app.knotwork.android.domain.repositories.RunSettings
 import app.knotwork.android.domain.services.EmbeddingProviderResolver
-import app.knotwork.android.domain.services.MemoryExtractionProgress
 import app.knotwork.android.domain.services.MemorySearchStatsTracker
 import app.knotwork.android.domain.services.MemorySupersedeJudge
 import app.knotwork.android.domain.services.MemoryVectorSimilarity
-import app.knotwork.android.domain.services.PersonalStatementCheck
+import app.knotwork.android.domain.services.PersonalMessageFinder
 import app.knotwork.android.domain.services.SupersedeVerdict
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -45,10 +44,11 @@ import javax.inject.Inject
  *     something this device's user said, whatever role the file gave it; a
  *     [relayed][ChatMessage.relayed] AGENT row is not something the assistant
  *     said — an OUTPUT node in echo mode saved a tool's result as the reply.
- *  2. Ask [PersonalStatementCheck] about each of the user's messages in that slice
- *     that no pass has read yet ([MemoryExtractionProgress]), and stop when none
- *     says anything about the user: asked for facts where there are none, a local
- *     model saves the answer to the question or the request itself.
+ *  2. Ask the model about each of the user's messages in that slice that no pass
+ *     has read yet ([PersonalMessageFinder]), and stop when none says anything
+ *     about the user: asked for facts where there are none, a local model saves
+ *     the answer to the question or the request itself. A model found unable to
+ *     answer that question is not asked it, and the pass stops here.
  *  3. Render the conservative extraction system prompt
  *     ([DefaultPrompts.MemoryExtraction.SYSTEM_FALLBACK]) — resolving `$DATE`
  *     for temporal grounding — and run it once through the local LiteRT model.
@@ -111,9 +111,8 @@ import javax.inject.Inject
  * @property metricsRepository Sink for the per-pass repair-attempt counter.
  * @property supersedeJudge Decides whether a fact close to a stored chunk
  *   restates it, updates it, or is a different fact.
- * @property personalStatementCheck Decides, before anything is extracted, whether
- *   a message says anything about the user.
- * @property extractionProgress Knows which of the user's messages no pass has read.
+ * @property personalMessageFinder Decides, before anything is extracted, whether an
+ *   unread message says anything about the user.
  * @property memoryHistoryRepository Finds a fact's nearest stored chunk and
  *   replaces a chunk in place or stores a waiting update of a pinned one.
  */
@@ -129,8 +128,7 @@ class MemoryExtractionUseCase @Inject constructor(
     private val runSettings: RunSettings,
     private val metricsRepository: MetricsRepository,
     private val supersedeJudge: MemorySupersedeJudge,
-    private val personalStatementCheck: PersonalStatementCheck,
-    private val extractionProgress: MemoryExtractionProgress,
+    private val personalMessageFinder: PersonalMessageFinder,
     private val memoryHistoryRepository: MemoryHistoryRepository,
 ) {
 
@@ -151,7 +149,7 @@ class MemoryExtractionUseCase @Inject constructor(
         withContext(Dispatchers.Default) {
             val recent = messages.filter { it.writtenOnThisDevice && !it.relayed && it.role in EXTRACTED_ROLES }
                 .takeLast(RECENT_MESSAGE_WINDOW)
-            val unread = extractionProgress.unread(sessionId, recent.filter { it.role == Role.USER })
+            val unread = personalMessageFinder.unread(sessionId, recent.filter { it.role == Role.USER })
             if (recent.size < MIN_MESSAGES_TO_EXTRACT || unread.isEmpty()) {
                 return@withContext MemoryExtractionOutcome.EMPTY
             }
@@ -164,30 +162,14 @@ class MemoryExtractionUseCase @Inject constructor(
                 return@withContext MemoryExtractionOutcome.EMPTY
             }
 
-            if (!anySaysSomethingPersonal(sessionId, unread)) {
+            if (!personalMessageFinder.anyIsPersonal(sessionId, unread)) {
                 Timber.tag(TAG).d("Nothing new about the user in the conversation; skipping memory extraction")
                 return@withContext MemoryExtractionOutcome.EMPTY
             }
 
             extractAndSave(sessionId, recent).also { outcome ->
-                if (!outcome.failed) extractionProgress.markRead(sessionId, unread)
+                if (!outcome.failed) personalMessageFinder.markRead(sessionId, unread)
             }
-        }
-
-    /**
-     * Asks about the [unread] messages one by one, up to the first that says something
-     * about the user. A message found to say nothing is marked read at once; one the
-     * model failed on stays unread.
-     *
-     * @param sessionId Chat the messages belong to.
-     * @param unread The user's messages no pass has read, oldest first.
-     * @return `true` when one of them says something about the user.
-     */
-    private suspend fun anySaysSomethingPersonal(sessionId: String, unread: List<ChatMessage>): Boolean =
-        unread.any { message ->
-            val answer = personalStatementCheck.saysSomethingPersonal(message.content)
-            if (answer == false) extractionProgress.markRead(sessionId, listOf(message))
-            answer == true
         }
 
     /**

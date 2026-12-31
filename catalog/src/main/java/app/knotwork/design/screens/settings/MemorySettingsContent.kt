@@ -15,6 +15,7 @@ import app.knotwork.design.R
 import app.knotwork.design.components.buttons.KnotworkButtonSize
 import app.knotwork.design.components.buttons.KnotworkSecondaryButton
 import app.knotwork.design.components.misc.KnotworkStatCell
+import app.knotwork.design.components.misc.KnotworkWarningBanner
 import app.knotwork.design.components.text.Text
 import app.knotwork.design.icons.AppIcons
 import app.knotwork.design.theme.KnotworkTheme
@@ -58,6 +59,14 @@ fun MemorySettingsContent(
                 state = "",
                 checked = state.autoExtractEnabled,
                 onCheckedChange = callbacks.onAutoExtractToggle,
+            )
+        }
+        if (state.unfitModelBanner != null) {
+            KnotworkWarningBanner(
+                text = state.unfitModelBanner,
+                actionLabel = state.chooseModelLabel,
+                onAction = callbacks.onManageModelsClick,
+                testTag = MEMORY_UNFIT_MODEL_BANNER_TAG,
             )
         }
         SettingsAnchor(anchorKey = SettingsRowAnchors.MEMORY_COMPACTION_ENABLED) {

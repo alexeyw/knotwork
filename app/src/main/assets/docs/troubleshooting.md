@@ -266,6 +266,11 @@ screen's search), work down this list:
   of adding one — or, for a pinned entry, waits beside it. If a fact didn't
   make the cut, add it by hand with **Save to memory** or the **Add memory**
   FAB.
+- **The model can't tell facts from questions.** A small on-device model may
+  take ordinary questions for facts about you, or notice no facts at all. The
+  app saves nothing from chats while such a model is active. A warning under
+  **Settings → Memory → Auto-extract from conversations** then names it. Choose
+  another model there, or add facts by hand.
 
 ## "Your data can't be unlocked" appears at startup
 

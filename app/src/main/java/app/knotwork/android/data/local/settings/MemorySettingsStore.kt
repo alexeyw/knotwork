@@ -10,9 +10,14 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import app.knotwork.android.domain.constants.SettingsDefaults
+import app.knotwork.android.domain.models.MemoryModelAnswers
 import app.knotwork.android.domain.repositories.MemorySettings
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import org.json.JSONArray
+import org.json.JSONException
+import org.json.JSONObject
+import timber.log.Timber
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -21,8 +26,9 @@ import javax.inject.Singleton
  * compaction, the embedding provider with its re-embed marker, verbose memory logging, and chat-history
  * compression.
  *
- * The embedding provider, its re-embed marker and the last compaction time are not tunables and are
- * never written by a reset; everything else here is, through [writeRecommendedDefaults].
+ * The embedding provider, its re-embed marker, the last compaction time and the answers of the last
+ * asked model are not tunables and are never written by a reset; everything else here is, through
+ * [writeRecommendedDefaults].
  *
  * A class-level `@Singleton`, like every settings section (`SettingsSingletonScopeTest`).
  *
@@ -40,6 +46,7 @@ class MemorySettingsStore @Inject constructor(private val dataStore: DataStore<P
         val ACTIVE_EMBEDDING_PROVIDER_ID = stringPreferencesKey("active_embedding_provider_id")
         val LAST_REEMBED_PROVIDER_ID = stringPreferencesKey("last_reembed_provider_id")
         val AUTO_EXTRACT_ENABLED = booleanPreferencesKey("auto_extract_enabled")
+        val MEMORY_MODEL_ANSWERS = stringPreferencesKey("memory_model_answers")
         val MEMORY_COMPACTION_ENABLED = booleanPreferencesKey("memory_compaction_enabled")
         val MEMORY_COMPACTION_AGE_DAYS = intPreferencesKey("memory_compaction_age_days")
         val MAX_MEMORY_CHUNKS = intPreferencesKey("max_memory_chunks")
@@ -148,7 +155,23 @@ class MemorySettingsStore @Inject constructor(private val dataStore: DataStore<P
     override suspend fun setAutoExtractEnabled(enabled: Boolean) {
         dataStore.edit { preferences ->
             preferences[Keys.AUTO_EXTRACT_ENABLED] = enabled
+            if (enabled) preferences.remove(Keys.MEMORY_MODEL_ANSWERS)
         }
+    }
+
+    override val memoryModelAnswers: Flow<MemoryModelAnswers?> = dataStore.preferencesOrEmpty()
+        .map { preferences -> decodeAnswers(preferences[Keys.MEMORY_MODEL_ANSWERS]) }
+
+    override suspend fun replaceMemoryModelAnswers(
+        previous: MemoryModelAnswers?,
+        answers: MemoryModelAnswers,
+    ): Boolean {
+        var replaced = false
+        dataStore.edit { preferences ->
+            replaced = decodeAnswers(preferences[Keys.MEMORY_MODEL_ANSWERS]) == previous
+            if (replaced) preferences[Keys.MEMORY_MODEL_ANSWERS] = encodeAnswers(answers)
+        }
+        return replaced
     }
 
     override val memoryCompactionEnabled: Flow<Boolean> = dataStore.preferencesOrEmpty()
@@ -256,5 +279,42 @@ class MemorySettingsStore @Inject constructor(private val dataStore: DataStore<P
         preferences[Keys.CHAT_HISTORY_COMPRESSION_THRESHOLD_TOKENS] =
             SettingsDefaults.CHAT_HISTORY_COMPRESSION_THRESHOLD_TOKENS_DEFAULT
         preferences[Keys.CHAT_HISTORY_LIVE_WINDOW_SIZE] = SettingsDefaults.CHAT_HISTORY_LIVE_WINDOW_DEFAULT
+    }
+
+    private fun encodeAnswers(answers: MemoryModelAnswers): String = JSONObject()
+        .put(ANSWERS_PATH, answers.subject.modelPath)
+        .put(ANSWERS_SIZE, answers.subject.fileSizeBytes)
+        .put(ANSWERS_MODIFIED_AT, answers.subject.fileModifiedAtMs)
+        .put(ANSWERS_QUESTIONS, answers.subject.questionsHash)
+        .put(ANSWERS_RIGHT, JSONArray(answers.right))
+        .toString()
+
+    /** A record that cannot be read holds no answers: the model is asked again. */
+    private fun decodeAnswers(raw: String?): MemoryModelAnswers? {
+        if (raw == null) return null
+        return try {
+            val json = JSONObject(raw)
+            val right = json.getJSONArray(ANSWERS_RIGHT)
+            MemoryModelAnswers(
+                subject = MemoryModelAnswers.Subject(
+                    modelPath = json.getString(ANSWERS_PATH),
+                    fileSizeBytes = json.getLong(ANSWERS_SIZE),
+                    fileModifiedAtMs = json.getLong(ANSWERS_MODIFIED_AT),
+                    questionsHash = json.getInt(ANSWERS_QUESTIONS),
+                ),
+                right = List(right.length(), right::getBoolean),
+            )
+        } catch (e: JSONException) {
+            Timber.w(e, "Stored memory model answers are unreadable; the model will be asked again")
+            null
+        }
+    }
+
+    private companion object {
+        const val ANSWERS_PATH = "path"
+        const val ANSWERS_SIZE = "size"
+        const val ANSWERS_MODIFIED_AT = "modifiedAt"
+        const val ANSWERS_QUESTIONS = "questions"
+        const val ANSWERS_RIGHT = "right"
     }
 }
