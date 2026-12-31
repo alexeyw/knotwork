@@ -25,11 +25,11 @@ details.
   about 0.6 MB.
 
 - **A model that can't tell facts about you from questions no longer fills your
-  memory.** Small models called most ordinary questions facts about you, and the
-  answers ended up in long-term memory. The app now puts a few questions of its
-  own to a model once, before it reads your chats for facts. A model that fails
-  saves nothing from chats, and **Settings → Memory** says so. Facts you save by
-  hand work as before.
+  memory.** Some small models called most ordinary questions facts about you, and
+  the answers ended up in long-term memory; others never noticed a fact at all.
+  The app now tries a model on a few messages of its own once, before it reads
+  your chats for facts. If the model fails, nothing is saved from chats, and
+  **Settings → Memory** says so. Facts you save by hand work as before.
 
 ### Fixed
 

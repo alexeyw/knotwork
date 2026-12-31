@@ -1,6 +1,9 @@
 package app.knotwork.android.domain.services
 
 import app.knotwork.android.domain.constants.DefaultPrompts.MemoryPersonalCheck
+import app.knotwork.android.domain.constants.DefaultPrompts.MemoryPersonalCheck.CONTROL_FACTS
+import app.knotwork.android.domain.constants.DefaultPrompts.MemoryPersonalCheck.CONTROL_QUESTIONS
+import app.knotwork.android.domain.constants.DefaultPrompts.MemoryPersonalCheck.CONTROL_WRONG_LIMIT
 import app.knotwork.android.domain.engine.LlmInferenceEngine
 import app.knotwork.android.domain.models.LocalModel
 import app.knotwork.android.domain.models.MemoryModelVerdict
@@ -50,7 +53,7 @@ class MemoryModelCheckTest {
         coEvery { settings.setMemoryModelVerdict(any()) } answers { stored.value = firstArg() }
         check = MemoryModelCheck(repository, engine, personalStatementCheck, settings)
         activate("small")
-        answer { false }
+        mistakenOn { false }
     }
 
     /** Puts a model file on disk, makes it the active model and loads it. */
@@ -64,46 +67,59 @@ class MemoryModelCheckTest {
         return file
     }
 
-    /** Answers by the number of the question, counted from one since the last call of this. */
-    private fun answer(personal: (Int) -> Boolean?) {
+    /** A model that gives the wrong answer where [mistaken] says so, and none where it is `null`. */
+    private fun mistakenOn(mistaken: (String) -> Boolean?) {
         asked.clear()
         coEvery { personalStatementCheck.saysSomethingPersonal(any()) } answers {
-            asked += firstArg<String>()
-            personal(asked.size)
+            val message = firstArg<String>()
+            asked += message
+            mistaken(message)?.let { wrong -> (message in CONTROL_FACTS) != wrong }
         }
     }
 
     @Test
-    fun `given a model one mistake below the limit when asked then it is fit and every question was put`() = runTest {
-        answer { it < MemoryPersonalCheck.CONTROL_WRONG_LIMIT }
+    fun `given one mistake below the limit in each kind when asked then the model is fit`() = runTest {
+        val allowed = CONTROL_QUESTIONS.take(CONTROL_WRONG_LIMIT - 1) + CONTROL_FACTS.take(CONTROL_WRONG_LIMIT - 1)
+        mistakenOn { it in allowed }
 
         assertEquals(true, check.tellsFactsApart())
-        assertEquals(MemoryPersonalCheck.CONTROL_MESSAGES, asked)
+        assertEquals(CONTROL_QUESTIONS + CONTROL_FACTS, asked)
         assertEquals(true, stored.value?.tellsFactsApart)
     }
 
     @Test
-    fun `given a model at the limit when asked then it is unfit and is asked nothing more`() = runTest {
-        answer { true }
+    fun `given a model that sees a fact in everything when asked then it is unfit and is asked no more`() = runTest {
+        mistakenOn { it in CONTROL_QUESTIONS }
 
         assertEquals(false, check.tellsFactsApart())
-        assertEquals(MemoryPersonalCheck.CONTROL_WRONG_LIMIT, asked.size)
+        assertEquals(CONTROL_QUESTIONS.take(CONTROL_WRONG_LIMIT), asked)
+        assertEquals(false, stored.value?.tellsFactsApart)
+    }
+
+    @Test
+    fun `given a model that sees a fact in nothing when asked then it is unfit`() = runTest {
+        mistakenOn { it in CONTROL_FACTS }
+
+        assertEquals(false, check.tellsFactsApart())
+        assertEquals(CONTROL_QUESTIONS + CONTROL_FACTS.take(CONTROL_WRONG_LIMIT), asked)
         assertEquals(false, stored.value?.tellsFactsApart)
     }
 
     @Test
     fun `given the mistakes come last when asked then they still make the model unfit`() = runTest {
-        val total = MemoryPersonalCheck.CONTROL_MESSAGES.size
-        answer { it > total - MemoryPersonalCheck.CONTROL_WRONG_LIMIT }
+        listOf(CONTROL_QUESTIONS, CONTROL_FACTS).forEach { kind ->
+            stored.value = null
+            mistakenOn { it in kind.takeLast(CONTROL_WRONG_LIMIT) }
 
-        assertEquals(false, check.tellsFactsApart())
+            assertEquals(false, check.tellsFactsApart())
+        }
     }
 
     @Test
     fun `given a model that was asked when the next pass comes then the stored verdict answers`() = runTest {
         listOf(true, false).forEach { fit ->
             stored.value = null
-            answer { !fit }
+            mistakenOn { !fit }
             check.tellsFactsApart()
             asked.clear()
 
@@ -114,10 +130,10 @@ class MemoryModelCheckTest {
 
     @Test
     fun `given another file or other questions when asked then the old verdict does not answer`() = runTest {
-        answer { true }
+        mistakenOn { true }
         check.tellsFactsApart()
         val verdict = checkNotNull(stored.value)
-        answer { false }
+        mistakenOn { false }
 
         // The file was replaced under the same name: only another length, then only another time.
         val file = activate("small").apply { appendText(" but newer") }
@@ -140,18 +156,20 @@ class MemoryModelCheckTest {
 
     @Test
     fun `given a call that failed when asked then there is no verdict and the next pass asks again`() = runTest {
-        answer { if (it == 2) null else false }
+        listOf(CONTROL_QUESTIONS.last(), CONTROL_FACTS.last()).forEach { failing ->
+            mistakenOn { if (it == failing) null else false }
 
-        assertNull(check.tellsFactsApart())
-        assertNull(stored.value)
+            assertNull(check.tellsFactsApart())
+            assertNull(stored.value)
+        }
 
-        answer { false }
+        mistakenOn { false }
         assertEquals(true, check.tellsFactsApart())
     }
 
     @Test
     fun `given a run loads another model between two questions when asked then there is no verdict`() = runTest {
-        answer {
+        mistakenOn {
             loadedPath = "/another"
             true
         }
@@ -188,12 +206,14 @@ class MemoryModelCheckTest {
 
     @Test
     fun `the control messages are distinct, in every shipped language, and not the instruction's examples`() {
-        val messages = MemoryPersonalCheck.CONTROL_MESSAGES
+        val messages = CONTROL_QUESTIONS + CONTROL_FACTS
 
         assertEquals(messages.size, messages.toSet().size)
-        assertTrue(MemoryPersonalCheck.CONTROL_WRONG_LIMIT in 1..messages.size)
-        assertTrue("no Russian message", messages.any { text -> text.any { it in 'а'..'я' } })
-        assertTrue("no Spanish message", messages.any { it.startsWith("¿") })
         assertEquals(emptyList<String>(), messages.filter { it in MemoryPersonalCheck.INSTRUCTION })
+        listOf(CONTROL_QUESTIONS, CONTROL_FACTS).forEach { kind ->
+            assertTrue(CONTROL_WRONG_LIMIT in 1..kind.size)
+            assertTrue("no Russian message in $kind", kind.any { text -> text.any { it in 'а'..'я' } })
+            assertTrue("no Spanish message in $kind", kind.any { text -> text.any { it in "¿éáí" } })
+        }
     }
 }

@@ -7,7 +7,7 @@ package app.knotwork.android.domain.models
  *
  * @property subject What was asked, and of which file. The verdict holds for exactly that.
  * @property tellsFactsApart `false` for a model that takes ordinary questions for facts
- *   about the user: memory extraction does not run on it.
+ *   about the user, or does not notice such facts: memory extraction does not run on it.
  */
 data class MemoryModelVerdict(val subject: Subject, val tellsFactsApart: Boolean) {
 

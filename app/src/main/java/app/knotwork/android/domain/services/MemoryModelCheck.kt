@@ -1,6 +1,6 @@
 package app.knotwork.android.domain.services
 
-import app.knotwork.android.domain.constants.DefaultPrompts
+import app.knotwork.android.domain.constants.DefaultPrompts.MemoryPersonalCheck
 import app.knotwork.android.domain.engine.LlmInferenceEngine
 import app.knotwork.android.domain.models.MemoryModelVerdict
 import app.knotwork.android.domain.repositories.LocalModelRepository
@@ -20,12 +20,13 @@ import javax.inject.Inject
  * memory extraction depends on.
  *
  * [PersonalStatementCheck] keeps ordinary questions out of long-term memory only on a model
- * able to tell them from facts about the user. A small one says "personal" to most of them,
- * and extraction then saves the questions and their answers. So before a model is asked about
- * the user's messages it is asked about
- * [DefaultPrompts.MemoryPersonalCheck.CONTROL_MESSAGES], which say nothing about anyone. A
- * model that takes [DefaultPrompts.MemoryPersonalCheck.CONTROL_WRONG_LIMIT] of them for facts
- * gets no extraction, and Settings → Memory says so.
+ * able to tell them from facts about the user. One small model says "personal" to most of
+ * them, and extraction then saves the questions and their answers; another never says it, and
+ * nothing is ever saved. So before a model is asked about the user's messages it is asked
+ * about [MemoryPersonalCheck.CONTROL_QUESTIONS], which say nothing about anyone, and
+ * [MemoryPersonalCheck.CONTROL_FACTS]. A model that is wrong
+ * [MemoryPersonalCheck.CONTROL_WRONG_LIMIT] times on either gets no extraction, and
+ * Settings → Memory says so.
  *
  * The verdict is stored for the last model asked, with the stamp of its file. A model chosen
  * again after another one is asked again.
@@ -44,8 +45,8 @@ class MemoryModelCheck @Inject constructor(
 ) {
 
     /**
-     * The name of the active model when it is known to take ordinary questions for facts
-     * about the user, or `null` when it is not known to.
+     * The name of the active model when it is known not to tell facts about the user from
+     * ordinary questions, or `null` when nothing is known against it.
      */
     val unfitModelName: Flow<String?> =
         combine(localModelRepository.getAllModels(), memorySettings.memoryModelVerdict) { models, verdict ->
@@ -68,26 +69,30 @@ class MemoryModelCheck @Inject constructor(
         val stored = memorySettings.memoryModelVerdict.first()
         if (stored?.subject == subject) return stored.tellsFactsApart
 
-        val answer = askControlMessages(model.path) ?: return null
+        var answer = answersRight(MemoryPersonalCheck.CONTROL_QUESTIONS, personal = false, model.path)
+        if (answer == true) answer = answersRight(MemoryPersonalCheck.CONTROL_FACTS, personal = true, model.path)
+        if (answer == null) return null
         memorySettings.setMemoryModelVerdict(MemoryModelVerdict(subject, answer))
         return answer
     }
 
     /**
-     * Asks about the control messages until the model has been wrong too often.
+     * Asks about control messages of one kind until the model has been wrong too often.
      *
+     * @param messages The messages to ask about.
+     * @param personal The right answer to each: whether they say something about the user.
      * @param modelPath The model the answers must come from. A run may load another one
      *   between two questions.
      * @return Whether the model stayed below the limit, or `null` when a call failed or the
      *   loaded model changed.
      */
-    private suspend fun askControlMessages(modelPath: String): Boolean? {
+    private suspend fun answersRight(messages: List<String>, personal: Boolean, modelPath: String): Boolean? {
         var wrong = 0
-        for (message in DefaultPrompts.MemoryPersonalCheck.CONTROL_MESSAGES) {
-            val personal = personalStatementCheck.saysSomethingPersonal(message)
-            if (personal == null || llmInferenceEngine.currentModelPath != modelPath) return null
-            if (personal) wrong++
-            if (wrong == DefaultPrompts.MemoryPersonalCheck.CONTROL_WRONG_LIMIT) return false
+        for (message in messages) {
+            val answer = personalStatementCheck.saysSomethingPersonal(message)
+            if (answer == null || llmInferenceEngine.currentModelPath != modelPath) return null
+            if (answer != personal) wrong++
+            if (wrong == MemoryPersonalCheck.CONTROL_WRONG_LIMIT) return false
         }
         return true
     }
@@ -99,8 +104,9 @@ class MemoryModelCheck @Inject constructor(
 
     private companion object {
         val QUESTIONS_HASH: Int = (
-            DefaultPrompts.MemoryPersonalCheck.CONTROL_MESSAGES.map(PersonalStatementCheck::prompt) +
-                DefaultPrompts.MemoryPersonalCheck.CONTROL_WRONG_LIMIT.toString()
+            listOf(MemoryPersonalCheck.CONTROL_QUESTIONS, MemoryPersonalCheck.CONTROL_FACTS)
+                .map { messages -> messages.map(PersonalStatementCheck::prompt) } +
+                MemoryPersonalCheck.CONTROL_WRONG_LIMIT
             ).hashCode()
     }
 }

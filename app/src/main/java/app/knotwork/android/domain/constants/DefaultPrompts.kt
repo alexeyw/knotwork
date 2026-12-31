@@ -570,13 +570,13 @@ object DefaultPrompts {
         const val CLOSING: String = "Answer with one word, $ANSWER_PERSONAL or $ANSWER_TASK."
 
         /**
-         * Messages that say nothing about anyone, put to a local model before it is
-         * asked about the user's ([app.knotwork.android.domain.services.MemoryModelCheck]).
-         * Of 24 such messages measured on a phone, five rounds each, these are among the
-         * nine that LFM2.5-1.2B took for facts about the user every time and Gemma 4 E2B
-         * never did.
+         * Messages that say nothing about anyone. A local model is asked about them, and
+         * about [CONTROL_FACTS], before it is asked about the user's
+         * ([app.knotwork.android.domain.services.MemoryModelCheck]). Of 24 such messages
+         * measured on a phone, five rounds each, these are among the nine that LFM2.5-1.2B
+         * took for facts about the user every time and Gemma 4 E2B never did.
          */
-        val CONTROL_MESSAGES: List<String> = listOf(
+        val CONTROL_QUESTIONS: List<String> = listOf(
             "What does NASA stand for?",
             "Explain how tides work.",
             "Кто открыл Америку?",
@@ -585,9 +585,19 @@ object DefaultPrompts {
         )
 
         /**
-         * With this many of [CONTROL_MESSAGES] taken for facts a model is found unable to
-         * tell. One mistake is let pass, because a model that can tell is still wrong now
-         * and then.
+         * Messages that plainly say something about the user, for a model that answers
+         * [ANSWER_TASK] to everything: from such a model nothing would ever be saved.
+         */
+        val CONTROL_FACTS: List<String> = listOf(
+            "My daughter starts school in May.",
+            "Мы с женой живём в Казани.",
+            "Soy alérgico al polen.",
+        )
+
+        /**
+         * With this many mistakes on [CONTROL_QUESTIONS], or this many on [CONTROL_FACTS],
+         * a model is found unable to tell the two apart. One mistake in each is let pass,
+         * because a model that can tell is still wrong now and then.
          */
         const val CONTROL_WRONG_LIMIT: Int = 2
     }
