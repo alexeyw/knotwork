@@ -7,7 +7,8 @@ plugins {
 android {
     namespace = "app.knotwork.android.toolsprobe"
     compileSdk {
-        version = release(37)
+        // The minor release is Compose's own floor: ui 1.13 requires 37.1 to compile against.
+        version = release(37) { minorApiLevel = 1 }
     }
 
     defaultConfig {

@@ -9,8 +9,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.ComposeUiTestConfig
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsFocused
@@ -42,8 +44,9 @@ import org.robolectric.annotation.Config
 @Config(sdk = [36], qualifiers = "w360dp-h760dp-xhdpi")
 class LongMessagePreviewTest {
 
+    // Keyboard mode: in touch mode, where the rule starts otherwise, a button does not take focus.
     @get:Rule
-    val rule = createComposeRule()
+    val rule = createComposeRule(ComposeUiTestConfig(inputMode = InputMode.Keyboard))
 
     /** Prose paragraphs well past the threshold; the preview ends on the 13th. */
     private val answer = (1..40).joinToString("\n\n") { "Paragraph $it. " + "Words to read slowly. ".repeat(13) }

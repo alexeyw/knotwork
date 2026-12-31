@@ -192,7 +192,8 @@ ksp {
 android {
     namespace = "app.knotwork.android"
     compileSdk {
-        version = release(37)
+        // The minor release is Compose's own floor: ui 1.13 requires 37.1 to compile against.
+        version = release(37) { minorApiLevel = 1 }
     }
     // The NDK whose `llvm-strip` strips the prebuilt native libraries. The app
     // compiles no native code, but left to its default AGP silently packages the

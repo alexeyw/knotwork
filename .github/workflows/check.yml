@@ -133,7 +133,7 @@ jobs:
 
       - name: Set up Android SDK
         # Installs a current cmdline-tools and accepts the SDK licenses. The
-        # API 37 platform (`compileSdk = release(37)`) and the matching
+        # API 37.1 platform (`compileSdk`) and the matching
         # build-tools are then fetched automatically by AGP during the build
         # (`android.builder.sdkDownload` is on by default), so the exact
         # package coordinates do not have to be hand-maintained here.
