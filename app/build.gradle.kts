@@ -2247,6 +2247,15 @@ dependencies {
         }
     }
 
+    // LiteRT-LM brings guava 33.5.0-android, inside the range of CVE-2026-102554
+    // (unbounded allocation while deserialising a hostile Java stream, fixed in
+    // 33.7.2). The app deserialises no Java stream; the floor costs one constraint.
+    constraints {
+        implementation(libs.guava) {
+            because("CVE-2026-102554: LiteRT-LM 0.21.0 resolves guava 33.5.0-android; the fix is 33.7.2")
+        }
+    }
+
     // Koog Framework
     implementation(libs.koog.agents)
     implementation(libs.koog.mcp)
