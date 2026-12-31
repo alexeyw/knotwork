@@ -27,6 +27,7 @@ import app.knotwork.android.domain.services.CompactionCoverageVerifier
 import app.knotwork.android.domain.services.EmbeddingProvider
 import app.knotwork.android.domain.services.EmbeddingProviderResolver
 import app.knotwork.android.domain.services.KMeansClusterer
+import app.knotwork.android.domain.services.MemoryExtractionProgress
 import app.knotwork.android.domain.services.MemoryReranker
 import app.knotwork.android.domain.services.MemorySearchStatsTracker
 import app.knotwork.android.domain.services.PersonalStatementCheck
@@ -192,6 +193,7 @@ class MemoryLifecycleIntegrationTest {
                 runSettings = settingsRepository,
                 metricsRepository = metricsRepository,
             ),
+            extractionProgress = MemoryExtractionProgress(),
             memoryHistoryRepository = MemoryHistoryRepositoryImpl(
                 database.memoryDao(),
                 database.memoryHistoryDao(),

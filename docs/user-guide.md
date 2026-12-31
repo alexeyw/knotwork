@@ -2332,12 +2332,13 @@ events, and relationships — into new memory chunks. Small talk, the
 assistant's own wording, and anything not explicitly stated are
 ignored.
 
-Before that, the on-device model answers one question: do your messages
-say anything about you? If they only ask or request something, nothing is
-extracted. The model can be wrong. It may miss a fact: the next reply in
-the same chat has it look again, or you can save the fact by hand. A small
-model may also see facts where there are none, so with one of those, look
-through the Memory screen now and then.
+Before that, the on-device model answers one question about each new
+message of yours: does it say anything about you? If your new messages
+only ask or request something, nothing is extracted. The model can be
+wrong. It may miss a fact, and it does not come back to a message it has
+read, so save an important one by hand. It may also see a fact where
+there is none, a small model far more often, so look through the Memory
+screen now and then.
 
 When a new fact lands close to one you already have, the on-device model
 reads the two and decides what the new one is:

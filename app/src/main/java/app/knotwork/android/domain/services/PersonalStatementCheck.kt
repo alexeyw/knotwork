@@ -16,8 +16,8 @@ import timber.log.Timber
 import javax.inject.Inject
 
 /**
- * Asks the local model one question before a memory-extraction pass: do the
- * user's messages say anything about the user.
+ * Asks the local model one question before a memory-extraction pass: does a
+ * message of the user's say anything about the user.
  *
  * Most conversations hold no such thing, and a local model told to extract facts
  * from one of them saves what it finds anyway — the answer to the question
@@ -26,15 +26,18 @@ import javax.inject.Inject
  * wording measured; asking a one-word question first does, on a model able to
  * answer it (the figures are on [DefaultPrompts.MemoryPersonalCheck.INSTRUCTION]).
  *
- * Only the user's own messages are shown: a fact about the user is something the
- * user said, and an assistant's answer is what the model mistakes for one.
+ * The model is shown one message at a time, and only the user's own: a fact about
+ * the user is something the user said, and an assistant's answer is what the model
+ * mistakes for one. Shown a whole chat, it often overlooks the one personal message
+ * among ordinary questions.
  *
  * The call is made outside a pipeline run, like the extraction it precedes, so it
  * goes through [NodeInference.Unrecorded]: the user's sampler, nothing recorded.
  *
- * Never throws for a model that fails to answer — it answers "no". What is lost
- * is one pass, and the next reply in the same chat reads those messages again,
- * while a wrong "yes" writes to long-term memory. Cancellation propagates.
+ * Never throws for a model that fails. A reply that is no answer after every repair
+ * counts as "no", because a wrong "yes" writes to long-term memory; a call that
+ * failed has no answer, and the message can be asked about again. Cancellation
+ * propagates.
  *
  * @property llmInferenceEngine Local model the question is asked of.
  * @property structuredOutputGate Validate-and-repair gate holding the reply to one
@@ -52,20 +55,20 @@ class PersonalStatementCheck @Inject constructor(
 ) {
 
     /**
-     * Whether [userMessages] say anything about the user.
+     * Whether [message] says anything about the user.
      *
-     * @param userMessages The user's messages of the conversation, oldest first.
-     * @return `true` when the model says they do; `false` when it says they do not,
-     *   gives no answer after every repair, or fails, and for an empty list, which
-     *   is not worth a model call.
+     * @param message One message the user wrote.
+     * @return `true` when the model says it does; `false` when it says it does not or
+     *   gives no answer after every repair, and for a blank message, which is not
+     *   worth a model call; `null` when the call failed.
      */
-    suspend fun saysSomethingPersonal(userMessages: List<String>): Boolean {
-        if (userMessages.isEmpty()) return false
+    suspend fun saysSomethingPersonal(message: String): Boolean? {
+        if (message.isBlank()) return false
         val maxRepairs = runSettings.structuredOutputMaxRepairs.first()
         val result = try {
             structuredOutputGate.runToken(
                 inference = EngineStructuredInferenceClient(llmInferenceEngine, NodeInference.Unrecorded),
-                prompt = prompt(userMessages),
+                prompt = prompt(message),
                 allowed = ANSWERS,
                 nodeName = METRICS_KEY,
                 maxRepairs = maxRepairs,
@@ -75,7 +78,7 @@ class PersonalStatementCheck @Inject constructor(
             throw e
         } catch (e: Exception) {
             Timber.tag(TAG).w(e, "Personal statement check inference failed")
-            return false
+            return null
         }
         return when (result) {
             is GateResult.Success -> result.value == DefaultPrompts.MemoryPersonalCheck.ANSWER_PERSONAL
@@ -103,17 +106,16 @@ class PersonalStatementCheck @Inject constructor(
         )
 
         /**
-         * Builds the full prompt: the instruction, the messages as a list, and the
-         * closing line. Each message is rendered through [ChatTranscript.entry], so
-         * none can open an entry of its own or answer in the model's place from the
-         * first column.
+         * Builds the full prompt: the instruction, the message as the only entry of a
+         * list, and the closing line. The message is rendered through
+         * [ChatTranscript.entry], so it can neither open an entry of its own nor answer
+         * in the model's place from the first column.
          *
-         * @param userMessages The user's messages, oldest first.
+         * @param message One message the user wrote.
          * @return The prompt sent to the model.
          */
-        fun prompt(userMessages: List<String>): String = DefaultPrompts.MemoryPersonalCheck.INSTRUCTION +
-            "\n\nMessages:\n" +
-            userMessages.joinToString(separator = "\n") { ChatTranscript.entry(prefix = "- ", content = it) } +
+        fun prompt(message: String): String = DefaultPrompts.MemoryPersonalCheck.INSTRUCTION +
+            "\n\nMessages:\n" + ChatTranscript.entry(prefix = "- ", content = message) +
             "\n\n" + DefaultPrompts.MemoryPersonalCheck.CLOSING
     }
 }

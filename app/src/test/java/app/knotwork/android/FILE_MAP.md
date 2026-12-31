@@ -452,6 +452,7 @@ Only Kotlin files appear inside the generated blocks.
     - `LocalOnlyPolicyTest.kt` - Unit tests for `LocalOnlyPolicy` — which model endpoints stay reachable while "Block network from local model" is on.
     - `McpToolRoutingTest.kt` - Pins the one rule for which MCP server answers a tool name: a device tool wins, then the first server in the user's order with the name switched on.
     - `MemoryAutoExtractionCoordinatorTest.kt` - Unit tests for `MemoryAutoExtractionCoordinator`.
+    - `MemoryExtractionProgressTest.kt` - Unit tests for `MemoryExtractionProgress`: which of a chat's messages are unread before the first pass, after one, and after a restart of the process.
     - `MemoryRerankerTest.kt` - Unit tests for `MemoryReranker`.
     - `MemorySearchStatsTrackerTest.kt` - Unit tests for `MemorySearchStatsTracker` — the session-scoped rolling window behind the Settings AVG SCORE stat cell.
     - `MemorySupersedeFixture.kt` - The supersede fixture (`src/test/resources/memory/supersede_pairs.json`): pairs of a stored memory fact and a newly extracted one, each labelled with what the new fact is and the verdict the supersede judge must give, plus the embedding of every fact as recorded from the app's bundled on-device embedder.

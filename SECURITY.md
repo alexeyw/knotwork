@@ -847,7 +847,8 @@ oversight — and it works as follows:
   count as not, pass-through nodes keep what they received), and marks such a
   reply relayed. The transcripts
   and lists the app assembles for a model — the extraction and history
-  compression transcripts, a node's chat history, memory and tool-result
+  compression transcripts, the user's message the model is asked about
+  before an extraction, a node's chat history, memory and tool-result
   lists, and the memory and tool lists a system prompt or a tool choice is
   given (`$MEMORY_SUMMARY`, `$TOOLS`, a TOOL or SKILL node's catalogue) —
   indent each continuation line of an entry, so an entry cannot open a line of

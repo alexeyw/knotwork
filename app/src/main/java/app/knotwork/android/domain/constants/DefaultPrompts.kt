@@ -526,8 +526,8 @@ object DefaultPrompts {
 
     /**
      * Prompt for the question asked before a memory-extraction pass
-     * ([app.knotwork.android.domain.services.PersonalStatementCheck]): do the user's
-     * messages say anything about the user at all. Asked to extract facts from a
+     * ([app.knotwork.android.domain.services.PersonalStatementCheck]): does a message
+     * of the user's say anything about the user at all. Asked to extract facts from a
      * conversation that holds none, a local model makes some up; asked this first,
      * the pass does not start.
      *
@@ -536,18 +536,19 @@ object DefaultPrompts {
      * (`pipeline-editor.html`) because no `NodeType` hosts it.
      */
     object MemoryPersonalCheck {
-        /** Answer token: the messages say something about the user. */
+        /** Answer token: the message says something about the user. */
         const val ANSWER_PERSONAL: String = "PERSONAL"
 
-        /** Answer token: the messages only ask or request. */
+        /** Answer token: the message only asks or requests. */
         const val ANSWER_TASK: String = "TASK"
 
         /**
-         * Instruction that precedes the user's messages. The wording was measured
-         * on a phone, five rounds over 27 short conversations: Gemma 4 E2B turned
-         * away 75 of 75 conversations without a fact and kept 56 of 60 with one;
-         * LFM2.5 1.2B kept 60 of 60 and turned away 15 of 75. An edit needs the
-         * measurement again.
+         * Instruction that precedes the user's message. The wording was measured on a
+         * phone, four rounds over 133 messages, one at a time: Gemma 4 E2B answered
+         * [ANSWER_TASK] to 419 of 444 that say nothing about the user and
+         * [ANSWER_PERSONAL] to 83 of 88 that do. Shown the whole chat instead, it
+         * found the fact in 45 of 64 chats where ordinary questions came first, and
+         * in 59 of 64 shown the one message. An edit needs the measurement again.
          *
          * Expected response: exactly one of [ANSWER_PERSONAL], [ANSWER_TASK].
          */
@@ -565,7 +566,7 @@ object DefaultPrompts {
             "Я работаю учителем. Посоветуй книгу." -> $ANSWER_PERSONAL
         """.trimIndent()
 
-        /** Closing line that follows the user's messages. */
+        /** Closing line that follows the user's message. */
         const val CLOSING: String = "Answer with one word, $ANSWER_PERSONAL or $ANSWER_TASK."
     }
 

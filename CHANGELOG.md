@@ -27,13 +27,13 @@ details.
 ### Fixed
 
 - **Long-term memory no longer fills up with things you never said about
-  yourself.** After a chat that held only a question, the app saved the answer
-  or the question as a fact about you: "The capital of France is Paris". It now
-  asks the on-device model first whether your messages say anything about you,
-  and picks out facts only if they do. In our test on a phone, Gemma 4 E2B
-  turned away all 75 chats without a fact and let 56 of 60 with one through. A
-  small model can still save too much: LFM2.5 1.2B turned away 15 of the 75.
-  Entries saved by earlier versions stay until you delete them.
+  yourself.** After a chat that held only questions, the app saved the answers
+  or the questions as facts about you: "The capital of France is Paris". It now
+  asks the on-device model about each new message of yours first: does it say
+  anything about you? Facts are picked out only if one does. In our test on a
+  phone with Gemma 4 E2B, five longer chats without a fact left 59 such entries
+  before and about 6 now. A small model still saves too much. Entries saved by
+  earlier versions stay until you delete them.
 - **Memory no longer picks up the examples from the app's own prompt.** A small
   model could save "Has a brother named Alex" for someone who never mentioned a
   brother.

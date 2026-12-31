@@ -81,6 +81,7 @@ import app.knotwork.android.domain.repositories.ToolRepository
 import app.knotwork.android.domain.services.ApprovalNotifier
 import app.knotwork.android.domain.services.CeilingNotifier
 import app.knotwork.android.domain.services.ClarificationNotifier
+import app.knotwork.android.domain.services.MemoryExtractionProgress
 import app.knotwork.android.domain.services.NativeMemorySampler
 import app.knotwork.android.domain.usecases.ApprovalRequestContextFixtures
 import app.knotwork.android.domain.usecases.EvaluateIfConditionUseCase
@@ -2608,6 +2609,7 @@ class GraphExecutionEngineTest {
                 metricsRepository = mockk(relaxed = true),
                 supersedeJudge = mockk(relaxed = true),
                 personalStatementCheck = mockk { coEvery { saysSomethingPersonal(any()) } returns true },
+                extractionProgress = MemoryExtractionProgress(),
                 memoryHistoryRepository = mockk(relaxed = true),
             )
             val ask = ChatMessage(sessionId = sessionId, role = Role.USER, content = "tallest peak?", timestamp = 1L)
