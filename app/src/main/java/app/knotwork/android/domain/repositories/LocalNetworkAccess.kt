@@ -23,7 +23,7 @@ interface LocalNetworkAccess {
      * @param url The address, with a scheme.
      * @return `true` when Android guards the address and the permission is missing; `false` when
      *   it is granted, before Android 17, for an address outside the local network, and for one
-     *   that cannot be read or resolved.
+     *   that cannot be read, or resolved within a few seconds.
      */
     suspend fun needsPermission(url: String): Boolean
 }

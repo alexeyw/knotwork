@@ -5,6 +5,15 @@ import android.content.pm.PackageManager
 import android.os.Build
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -13,8 +22,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.net.InetAddress
 import java.net.UnknownHostException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 /** [AndroidLocalNetworkAccess]: when an address needs the permission, and when it does not. */
+@OptIn(ExperimentalCoroutinesApi::class)
 class AndroidLocalNetworkAccessTest {
 
     private val lookedUp = mutableListOf<String>()
@@ -32,9 +45,10 @@ class AndroidLocalNetworkAccessTest {
     private fun access(
         sdk: Int = Build.VERSION_CODES.CINNAMON_BUN,
         permission: Int = PackageManager.PERMISSION_DENIED,
+        dispatcher: CoroutineDispatcher = UnconfinedTestDispatcher(),
     ): AndroidLocalNetworkAccess {
         val context = mockk<Context> { every { checkPermission(any(), any(), any()) } returns permission }
-        return AndroidLocalNetworkAccess(context, UnconfinedTestDispatcher()).apply {
+        return AndroidLocalNetworkAccess(context, CoroutineScope(SupervisorJob()), dispatcher).apply {
             sdkInt = sdk
             resolve = { host ->
                 lookedUp += host
@@ -87,4 +101,50 @@ class AndroidLocalNetworkAccessTest {
             assertFalse(access.needsPermission("http://homeassistant.local/api/mcp"))
             assertEquals(emptyList<String>(), lookedUp)
         }
+
+    /** Runs [block] with a lookup that ends by itself only after [STALL_MS], with a local address. */
+    private fun withStalledLookup(block: suspend CoroutineScope.(AndroidLocalNetworkAccess, () -> Boolean) -> Unit) {
+        val release = CountDownLatch(1)
+        val ended = AtomicBoolean(false)
+        val access = access(dispatcher = Dispatchers.IO).apply {
+            resolve = {
+                release.await(STALL_MS, TimeUnit.MILLISECONDS)
+                ended.set(true)
+                listOf(InetAddress.getByName("192.168.1.20"))
+            }
+        }
+        try {
+            runBlocking { block(access, ended::get) }
+        } finally {
+            release.countDown()
+        }
+    }
+
+    @Test
+    fun `given a name server that does not answer when asked then the answer does not wait for it`() =
+        withStalledLookup { access, lookupEnded ->
+            access.lookupDeadlineMs = 100
+
+            val needed = access.needsPermission("https://ha.example.com/mcp")
+
+            assertFalse(needed)
+            assertFalse("waited for the whole lookup", lookupEnded())
+        }
+
+    @Test
+    fun `given a lookup in progress when the caller is cancelled then it stops at once`() =
+        withStalledLookup { access, lookupEnded ->
+            val asking = launch(start = CoroutineStart.UNDISPATCHED) {
+                access.needsPermission("https://ha.example.com/mcp")
+            }
+
+            asking.cancelAndJoin()
+
+            assertFalse("the cancel waited for the whole lookup", lookupEnded())
+        }
+
+    private companion object {
+        /** Well above the deadline under test, below the shipped one. */
+        const val STALL_MS = 3_000L
+    }
 }
