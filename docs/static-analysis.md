@@ -1055,10 +1055,11 @@ With Gemini Helium's entry given the id of a constant Koog has, GPT-6 Luna's tak
 off the list and DeepSeek's pointed at another site, the test of the entries
 reports `Koog declares it now: offer Koog's constant and delete the entry`, `it is
 not offered: delete the entry` and `https://example.com/pricing is not a page of
-the provider`. A model built by hand in the list is reported as `openai: by-hand`,
-and one listed twice as `anthropic offers a model twice`. Without the app's entries
-in Koog's id table, `OfferedCloudModelsEndToEndTest` reports `claude-haiku-5-5 was
-not asked: Unsupported model`.
+the provider`. With Gemini Neon's copied from an OpenAI constant, it reports `it is
+sent to openai, not to google`. A model built by hand in the list is reported as
+`openai: by-hand`, and one listed twice as `anthropic offers a model twice`. Without
+the app's entries in Koog's id table, `OfferedCloudModelsEndToEndTest` reports
+`claude-haiku-5-5 was not asked: Unsupported model`.
 
 ---
 
