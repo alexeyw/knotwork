@@ -8,6 +8,7 @@ import app.knotwork.android.data.local.AppDatabase
 import app.knotwork.android.data.local.Converters
 import app.knotwork.android.data.repositories.MemoryHistoryRepositoryImpl
 import app.knotwork.android.data.repositories.MemoryRepositoryImpl
+import app.knotwork.android.domain.constants.DefaultPrompts
 import app.knotwork.android.domain.constants.TimeAndIdConstants
 import app.knotwork.android.domain.engine.LlmInferenceEngine
 import app.knotwork.android.domain.engine.NodeContextBuilder
@@ -26,8 +27,10 @@ import app.knotwork.android.domain.services.CompactionCoverageVerifier
 import app.knotwork.android.domain.services.EmbeddingProvider
 import app.knotwork.android.domain.services.EmbeddingProviderResolver
 import app.knotwork.android.domain.services.KMeansClusterer
+import app.knotwork.android.domain.services.MemoryExtractionProgress
 import app.knotwork.android.domain.services.MemoryReranker
 import app.knotwork.android.domain.services.MemorySearchStatsTracker
+import app.knotwork.android.domain.services.PersonalStatementCheck
 import io.mockk.Runs
 import io.mockk.coEvery
 import io.mockk.every
@@ -141,16 +144,17 @@ class MemoryLifecycleIntegrationTest {
         // Templating is exercised elsewhere; here the rendered prompt == template.
         coEvery { promptTemplateEngine.render(any(), any()) } answers { firstArg() }
 
-        // Single LLM fake that serves both passes: extraction returns the fact
-        // JSON, compaction returns a single consolidated fact. Two-arg matcher
+        // Single LLM fake that serves both passes: the question asked before an
+        // extraction is answered "personal", extraction returns the fact JSON,
+        // compaction returns a single consolidated fact. Two-arg matcher
         // covers both the one-arg compaction call (temperature defaulted) and the
         // gate's temperature-overridden extraction call.
         every { llmInferenceEngine.generateResponseStream(any(), any(), any()) } answers {
             val prompt = firstArg<String>()
-            if (prompt.contains("CONSOLIDATED FACT")) {
-                flowOf("Consolidated stale facts")
-            } else {
-                flowOf("""[{"type": "preference", "text": "Prefers dark mode"}]""")
+            when {
+                prompt.contains("CONSOLIDATED FACT") -> flowOf("Consolidated stale facts")
+                prompt.startsWith(DefaultPrompts.MemoryPersonalCheck.INSTRUCTION) -> flowOf("PERSONAL")
+                else -> flowOf("""[{"type": "preference", "text": "Prefers dark mode"}]""")
             }
         }
 
@@ -183,6 +187,13 @@ class MemoryLifecycleIntegrationTest {
             // Strict: these scenarios write a new fact or one identical to a stored
             // one, neither of which asks the judge.
             supersedeJudge = mockk(),
+            personalStatementCheck = PersonalStatementCheck(
+                llmInferenceEngine = llmInferenceEngine,
+                structuredOutputGate = StructuredOutputGate(),
+                runSettings = settingsRepository,
+                metricsRepository = metricsRepository,
+            ),
+            extractionProgress = MemoryExtractionProgress(),
             memoryHistoryRepository = MemoryHistoryRepositoryImpl(
                 database.memoryDao(),
                 database.memoryHistoryDao(),

@@ -26,6 +26,17 @@ details.
 
 ### Fixed
 
+- **Long-term memory no longer fills up with things you never said about
+  yourself.** After a chat that held only questions, the app saved the answers
+  or the questions as facts about you: "The capital of France is Paris". It now
+  asks the on-device model about each new message of yours first: does it say
+  anything about you? Facts are picked out only if one does. In our test on a
+  phone with Gemma 4 E2B, five longer chats without a fact left 59 such entries
+  before and about 6 now. A small model still saves too much. Entries saved by
+  earlier versions stay until you delete them.
+- **Memory no longer picks up the examples from the app's own prompt.** A small
+  model could save "Has a brother named Alex" for someone who never mentioned a
+  brother.
 - **Servers on your local network work on Android 17.** Android 17 lets an app
   reach devices on the local network only with a permission, and Knotwork did
   not ask for it: every connection to an MCP server, Ollama or an
