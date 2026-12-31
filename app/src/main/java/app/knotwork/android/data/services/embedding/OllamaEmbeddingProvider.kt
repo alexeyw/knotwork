@@ -7,6 +7,7 @@ import app.knotwork.android.domain.repositories.ApiKeyRepository
 import app.knotwork.android.domain.repositories.NetworkActivityTracker
 import app.knotwork.android.domain.services.EmbeddingException
 import app.knotwork.android.domain.services.EmbeddingProvider
+import app.knotwork.android.domain.services.EmbeddingSimilarityScale
 import kotlinx.coroutines.flow.firstOrNull
 import timber.log.Timber
 import javax.inject.Inject
@@ -53,6 +54,8 @@ class OllamaEmbeddingProvider @Inject constructor(
     override val displayName: String = "Ollama (nomic-embed-text)"
 
     override val dimension: Int = DIMENSION
+
+    override val similarityScale: EmbeddingSimilarityScale = EmbeddingSimilarityScale.UNIVERSAL_SENTENCE_ENCODER
 
     /** Available only when a non-blank Ollama base URL is configured and the network gate admits it. */
     override suspend fun isAvailable(): Boolean {

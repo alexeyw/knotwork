@@ -20,6 +20,7 @@ import app.knotwork.android.domain.repositories.MetricsRepository
 import app.knotwork.android.domain.repositories.SettingsRepository
 import app.knotwork.android.domain.services.EmbeddingProvider
 import app.knotwork.android.domain.services.EmbeddingProviderResolver
+import app.knotwork.android.domain.services.EmbeddingSimilarityScale
 import app.knotwork.android.domain.services.MemoryExtractionProgress
 import app.knotwork.android.domain.services.MemorySearchStatsTracker
 import app.knotwork.android.domain.services.PersonalMessageFinder
@@ -83,6 +84,7 @@ class MemoryExtractionIntegrationTest {
         coEvery { loadModelUseCase.invoke(any()) } returns Result.Success(Unit)
         coEvery { promptTemplateEngine.render(any(), any()) } answers { firstArg() }
         coEvery { embeddingProviderResolver.resolve() } returns embeddingProvider
+        every { embeddingProvider.similarityScale } returns EmbeddingSimilarityScale.UNIVERSAL_SENTENCE_ENCODER
         every { settingsRepository.structuredOutputMaxRepairs } returns flowOf(2)
         every { llmInferenceEngine.generateResponseStream(any(), any(), any()) } returns
             flowOf("""[{"type": "preference", "text": "Prefers dark mode"}]""")

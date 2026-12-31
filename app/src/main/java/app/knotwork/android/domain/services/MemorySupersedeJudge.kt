@@ -22,7 +22,7 @@ import javax.inject.Inject
  * Embedding similarity finds the candidate but cannot make this call. On the
  * bundled on-device embedder a rewording of a fact, a correction of it, and a
  * different fact of the same shape ("allergic to peanuts" / "allergic to cats") can
- * all score above [MemoryVectorSimilarity.NEAR_DUPLICATE_THRESHOLD], and Cyrillic
+ * all score above [EmbeddingSimilarityScale.supersedeCandidate], and Cyrillic
  * text collapses to nearly one direction. The judge therefore reads the two texts: it
  * runs [DefaultPrompts.MemorySupersede.INSTRUCTION] once through the local model,
  * constrained by [StructuredOutputGate.runToken] to one verdict word, with the same

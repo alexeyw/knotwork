@@ -94,6 +94,7 @@ class EmbeddingProviderResolverTest {
             override val id: String = id
             override val displayName: String = id
             override val dimension: Int = dimension
+            override val similarityScale: EmbeddingSimilarityScale = EmbeddingSimilarityScale.UNIVERSAL_SENTENCE_ENCODER
             override suspend fun isAvailable(): Boolean = available
             override suspend fun embed(text: String): FloatArray = error("not used")
             override suspend fun embed(texts: List<String>): List<FloatArray> = error("not used")

@@ -61,6 +61,12 @@ details.
 
 ### Fixed
 
+- **Memory compaction keeps a fact it cannot compare with its summary.** After
+  you switch the embedding model, older memories keep their old vectors until you
+  run **Re-embed**. If compaction ran before that, it could delete a memory that
+  had little in common with the others in its group, although nothing showed that
+  the summary replacing the group contains it. Such a memory now stays.
+
 - **Claude's answers no longer stop at 2,048 tokens.** The app did not say how
   long an answer may be, and the library it calls Claude with then asks for
   2,048 tokens at most, the model's thinking included. A longer answer broke off

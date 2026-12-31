@@ -447,6 +447,7 @@ Only Kotlin files appear inside the generated blocks.
     - `CleartextPolicyTest.kt` - Unit tests for `CleartextPolicy` — the rule that replaced the hand-written IP list in `network_security_config.xml`.
     - `CompactionCoverageVerifierTest.kt` - Unit tests for `CompactionCoverageVerifier`.
     - `EmbeddingProviderResolverTest.kt` - Unit tests for `EmbeddingProviderResolver`.
+    - `EmbeddingSimilarityScaleTest.kt` - Unit tests for `EmbeddingSimilarityScale`: the values it refuses, and what the shipped scale admits on the vectors recorded from the bundled embedder.
     - `EnglishChatSystemRows.kt` - `ChatSystemRows` with the English values of the resources, for tests that run without resources.
     - `EnglishDefaultNames.kt` - `DefaultNames` with the English values of the resources, for tests that run without resources.
     - `HttpRequestPolicyTest.kt` - Unit tests for `HttpRequestPolicy` — the pure security policy behind the `http_request` tool.

@@ -55,14 +55,15 @@ import javax.inject.Inject
  *  4. Parse the model's reply as a JSON array of `{type, text}` facts, and drop a
  *     fact that is one of the prompt's own examples
  *     ([DefaultPrompts.MemoryExtraction.EXAMPLE_FACTS]) unless the user said it.
- *  5. Embed every fact with the **active** provider. A fact within
- *     [MemoryVectorSimilarity.NEAR_DUPLICATE_THRESHOLD] of one accepted earlier
- *     in the same pass is skipped.
+ *  5. Embed every fact with the **active** provider, whose
+ *     [EmbeddingSimilarityScale] says what a similarity means. A fact within
+ *     [EmbeddingSimilarityScale.sameFact] of one accepted earlier in the same pass
+ *     is skipped.
  *  6. Find the stored chunk nearest to each remaining fact (over the **full**
  *     stored pool — an old fact must stay a candidate no matter its age). Below
- *     the threshold, the fact is new. At or above it the vector has only found
- *     a candidate: on the bundled embedder a rewording, a correction and a
- *     different fact of the same shape can all land there, so
+ *     [EmbeddingSimilarityScale.supersedeCandidate], the fact is new. At or above
+ *     it the vector has only found a candidate: on the bundled embedder a rewording,
+ *     a correction and a different fact of the same shape can all land there, so
  *     [MemorySupersedeJudge] reads the two texts (an identical text is the same
  *     fact without asking):
  *     - [SupersedeVerdict.SAME] — nothing is written;
@@ -287,6 +288,7 @@ class MemoryExtractionUseCase @Inject constructor(
             return MemoryExtractionOutcome(parsed = facts.size, saved = 0, skippedDuplicates = 0, failed = true)
         }
 
+        val scale = provider.similarityScale
         val source = MemorySource.ChatSession(sessionId)
         val acceptedEmbeddings = mutableListOf<FloatArray>()
         var counts = MemoryExtractionOutcome(parsed = facts.size, saved = 0, skippedDuplicates = 0)
@@ -294,7 +296,7 @@ class MemoryExtractionUseCase @Inject constructor(
         for (i in facts.indices) {
             val fact = facts[i]
             val embedding = embeddings[i]
-            if (acceptedEmbeddings.any { MemoryVectorSimilarity.cosine(embedding, it) >= NEAR_DUPLICATE }) {
+            if (acceptedEmbeddings.any { MemoryVectorSimilarity.cosine(embedding, it) >= scale.sameFact }) {
                 counts = counts.copy(skippedDuplicates = counts.skippedDuplicates + 1)
                 continue
             }
@@ -302,7 +304,7 @@ class MemoryExtractionUseCase @Inject constructor(
             val tags = listOf(fact.type)
             val candidate = memoryHistoryRepository.findSupersedeCandidate(embedding)
             memorySearchStatsTracker.record(listOfNotNull(candidate?.second))
-            val stored = candidate?.takeIf { it.second >= NEAR_DUPLICATE }?.first
+            val stored = candidate?.takeIf { it.second >= scale.supersedeCandidate }?.first
             when (if (stored == null) SupersedeVerdict.DIFFERENT else verdictFor(stored.text, fact.text)) {
                 SupersedeVerdict.SAME -> {
                     counts = counts.copy(skippedDuplicates = counts.skippedDuplicates + 1)
@@ -422,9 +424,6 @@ class MemoryExtractionUseCase @Inject constructor(
 
         /** Recognised fact categories emitted by the extraction prompt. */
         val VALID_FACT_TYPES = setOf("preference", "event", "relation")
-
-        /** The near-duplicate threshold, at which a stored chunk becomes a candidate. */
-        const val NEAR_DUPLICATE = MemoryVectorSimilarity.NEAR_DUPLICATE_THRESHOLD
 
         /** Separator of words when a fact's text is compared verbatim. */
         val WHITESPACE = Regex("\\s+")

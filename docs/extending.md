@@ -1485,6 +1485,14 @@ implementing
   change it once shipped).
 - `displayName` — the label shown in the Settings → Memory picker.
 - `dimension` — the exact vector length the backend produces.
+- `similarityScale` — what a cosine similarity means between two of your
+  vectors ([`EmbeddingSimilarityScale`](../app/src/main/java/app/knotwork/android/domain/services/EmbeddingSimilarityScale.kt)):
+  from which score a stored fact is worth comparing with a new one, from which
+  two facts are taken for one without reading them, and from which your model
+  cannot tell two facts apart. Embedders differ widely here, so the property has
+  no default. Measure it on labelled pairs of facts
+  (`app/src/test/resources/memory/supersede_pairs_source.json` has some). A
+  scale that is too loose loses facts: they are skipped as repeats of others.
 - `isAvailable()` — return `false` when required configuration is missing
   (no API key, no server URL). The resolver then falls back to the
   always-present on-device default instead of returning a provider that

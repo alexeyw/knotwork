@@ -313,15 +313,15 @@ Step-by-step notes:
    turns only; tool observations and other `SYSTEM` rows are never read —
    embeds them with the active
    `EmbeddingProvider`, and finds each fact's nearest stored chunk. Below the
-   near-duplicate threshold the fact is new. At or above it the vector has only
-   found a candidate, so `MemorySupersedeJudge` asks the local model whether the
-   fact restates the chunk (skipped), updates it (the chunk is replaced in place
-   and its old text goes to `memory_chunk_history`; a pinned chunk is never
-   replaced — the update is stored beside it and linked in
-   `memory_pending_updates`), or is a different fact (saved as new, as is any
-   fact the judge cannot decide on). New facts go to `memory_chunks` tagged with
-   `MemorySource.ChatSession`. This is fire-and-forget background work and never
-   blocks or fails the chat.
+   provider's candidate threshold (`EmbeddingSimilarityScale.supersedeCandidate`)
+   the fact is new. At or above it the vector has only found a candidate, so
+   `MemorySupersedeJudge` asks the local model whether the fact restates the
+   chunk (skipped), updates it (the chunk is replaced in place and its old text
+   goes to `memory_chunk_history`; a pinned chunk is never replaced — the update
+   is stored beside it and linked in `memory_pending_updates`), or is a different
+   fact (saved as new, as is any fact the judge cannot decide on). New facts go
+   to `memory_chunks` tagged with `MemorySource.ChatSession`. This is
+   fire-and-forget background work and never blocks or fails the chat.
 
 ### 2.1. Memory export / import and lazy re-embedding
 
@@ -396,7 +396,7 @@ flowchart TB
         Ask -- no / no answer --> Skip[nothing extracted]
         Ask -- yes --> Extract[MemoryExtractionUseCase<br/>LLM distils JSON facts]
         Extract --> Embed[EmbeddingProvider.embed<br/>resolved per call]
-        Embed --> Near{nearest stored chunk<br/>cosine ≥ 0.92?}
+        Embed --> Near{nearest stored chunk<br/>cosine ≥ the provider's<br/>candidate threshold?}
         Near -- no --> Store[(memory_chunks<br/>Room + SQLCipher)]
         Near -- yes --> Judge{MemorySupersedeJudge<br/>local model reads both}
         Judge -- SAME --> Drop[skip]
@@ -465,15 +465,19 @@ Key invariants:
    cluster's own centroid, within a small margin), and writes the summary plus
    those deletions in a single transaction. Members the summary failed to cover
    stay stored verbatim, and so does a member the embedder cannot tell apart
-   from another member (`INDISTINGUISHABLE_SIMILARITY`, 0.98 — the built-in
-   encoder folds Russian text into one direction); a summary covering fewer than
-   two members is discarded entirely. On the read side the same contract holds
-   in reverse — a summary is dropped from the results whenever the source it was
-   distilled from, or a verbatim restatement of it, is retrievable.
+   from another member (`EmbeddingSimilarityScale.indistinguishable`, 0.98 on the
+   built-in encoder, which folds Russian text into one direction), and one the
+   summary cannot be compared with, being embedded by another provider; a
+   summary covering fewer than two members is discarded entirely. On the read
+   side the same contract holds in reverse — a summary is dropped from the
+   results whenever the source it was distilled from, or a verbatim restatement
+   of it, is retrievable.
 6. **One similarity metric.** Search, extraction dedup, retrieval-side
    near-duplicate collapse and compaction clustering all go through
-   `MemoryVectorSimilarity`, which also owns the near-duplicate threshold —
-   so no stage can treat as novel what another stage treats as a duplicate.
+   `MemoryVectorSimilarity`. What a score means depends on the embedder, so the
+   thresholds belong to the provider (`EmbeddingProvider.similarityScale`) and
+   every stage reads them from the provider it resolved — no stage can treat as
+   novel what another stage treats as a duplicate.
 
 The on-device write path is covered end-to-end by the instrumented
 `MemoryLifecycleIntegrationTest` (extract → retrieve into the context block

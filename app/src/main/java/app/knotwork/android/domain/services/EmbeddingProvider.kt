@@ -46,6 +46,15 @@ interface EmbeddingProvider {
     val dimension: Int
 
     /**
+     * What a cosine similarity between two of this provider's vectors means: the
+     * thresholds every stage of the long-term memory compares them against.
+     *
+     * Has no default on purpose. A new backend that borrowed another one's scale
+     * unnoticed would merge different facts, or store every wording of the same one.
+     */
+    val similarityScale: EmbeddingSimilarityScale
+
+    /**
      * Whether this provider can currently serve embedding requests.
      *
      * Cloud-backed providers return `false` when their required configuration

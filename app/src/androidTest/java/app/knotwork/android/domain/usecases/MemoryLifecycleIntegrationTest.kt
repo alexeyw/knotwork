@@ -26,6 +26,7 @@ import app.knotwork.android.domain.repositories.SettingsRepository
 import app.knotwork.android.domain.services.CompactionCoverageVerifier
 import app.knotwork.android.domain.services.EmbeddingProvider
 import app.knotwork.android.domain.services.EmbeddingProviderResolver
+import app.knotwork.android.domain.services.EmbeddingSimilarityScale
 import app.knotwork.android.domain.services.KMeansClusterer
 import app.knotwork.android.domain.services.MemoryExtractionProgress
 import app.knotwork.android.domain.services.MemoryReranker
@@ -121,6 +122,7 @@ class MemoryLifecycleIntegrationTest {
         override val id: String = EmbeddingProvider.ID_USE
         override val displayName: String = "Fake on-device"
         override val dimension: Int = DARK_VEC.size
+        override val similarityScale: EmbeddingSimilarityScale = EmbeddingSimilarityScale.UNIVERSAL_SENTENCE_ENCODER
         override suspend fun isAvailable(): Boolean = true
         override suspend fun embed(text: String): FloatArray = vectorByText[text] ?: OTHER_VEC
         override suspend fun embed(texts: List<String>): List<FloatArray> = texts.map { embed(it) }

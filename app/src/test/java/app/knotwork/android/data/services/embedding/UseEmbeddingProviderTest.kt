@@ -2,6 +2,7 @@ package app.knotwork.android.data.services.embedding
 
 import app.knotwork.android.domain.engine.TextEmbeddingEngine
 import app.knotwork.android.domain.services.EmbeddingProvider
+import app.knotwork.android.domain.services.EmbeddingSimilarityScale
 import app.knotwork.android.domain.services.MemorySupersedeFixture
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -33,6 +34,7 @@ class UseEmbeddingProviderTest {
         // 512 this test once asserted was assumed, not read from the file.
         assertEquals(MemorySupersedeFixture.dimension, provider.dimension)
         assertTrue(provider.displayName.isNotBlank())
+        assertEquals(EmbeddingSimilarityScale.UNIVERSAL_SENTENCE_ENCODER, provider.similarityScale)
     }
 
     @Test
