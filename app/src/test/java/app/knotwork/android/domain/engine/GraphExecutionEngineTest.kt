@@ -2607,6 +2607,7 @@ class GraphExecutionEngineTest {
                 runSettings = extractorSettings,
                 metricsRepository = mockk(relaxed = true),
                 supersedeJudge = mockk(relaxed = true),
+                personalStatementCheck = mockk { coEvery { saysSomethingPersonal(any()) } returns true },
                 memoryHistoryRepository = mockk(relaxed = true),
             )
             val ask = ChatMessage(sessionId = sessionId, role = Role.USER, content = "tallest peak?", timestamp = 1L)

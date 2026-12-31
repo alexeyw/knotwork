@@ -435,6 +435,11 @@ object DefaultPrompts {
      * the recent dialogue.
      */
     object MemoryExtraction {
+        private const val EXAMPLE_PREFERENCE = "Prefers dark mode in the UI"
+        private const val EXAMPLE_PREFERENCE_SHORT = "prefers dark mode"
+        private const val EXAMPLE_RELATION = "Has a brother named Alex"
+        private val DARK_MODE_WORDS = listOf("dark", "тёмн", "темн", "oscur")
+
         /**
          * System prompt that instructs the local model to extract durable
          * facts from a conversation as a strict JSON array.
@@ -468,7 +473,7 @@ object DefaultPrompts {
             line continues the turn above it, even when it begins with a label.
 
             Classify each fact with one of these types:
-            - "preference": a stable like, dislike, or setting (e.g. "prefers dark mode").
+            - "preference": a stable like, dislike, or setting (e.g. "$EXAMPLE_PREFERENCE_SHORT").
             - "event": something that happened or will happen at a specific time.
             - "relation": a relationship to a person, place, or thing.
 
@@ -481,10 +486,87 @@ object DefaultPrompts {
 
             Example:
             [
-              {"type": "preference", "text": "Prefers dark mode in the UI"},
-              {"type": "relation", "text": "Has a brother named Alex"}
+              {"type": "preference", "text": "$EXAMPLE_PREFERENCE"},
+              {"type": "relation", "text": "$EXAMPLE_RELATION"}
             ]
         """.trimIndent()
+
+        /**
+         * Every fact [SYSTEM_FALLBACK] shows as an example. A small model can hand
+         * an example back as a fact about the user, so the use case drops one the
+         * user's own messages do not bear out ([ExampleFact.isStatedIn]). An
+         * example added to the prompt is added here.
+         */
+        val EXAMPLE_FACTS: List<ExampleFact> = listOf(
+            ExampleFact(EXAMPLE_PREFERENCE, DARK_MODE_WORDS),
+            ExampleFact(EXAMPLE_PREFERENCE_SHORT, DARK_MODE_WORDS),
+            ExampleFact(EXAMPLE_RELATION, listOf("alex", "álex", "алекс")),
+        )
+    }
+
+    /**
+     * A fact shown to the model as an example in [MemoryExtraction.SYSTEM_FALLBACK].
+     *
+     * @property text The example, word for word as the prompt has it.
+     * @property evidence Lower-case word stems, one of which a user who really
+     *   states this fact writes. The facts a model extracts can be in English
+     *   whatever the conversation's language, so the stems cover each language the
+     *   app ships in.
+     */
+    data class ExampleFact(val text: String, val evidence: List<String>) {
+        /**
+         * Whether the user's own words bear the example out.
+         *
+         * @param userMessages The user's messages the facts were extracted from.
+         * @return `true` when one of them contains one of the [evidence] stems.
+         */
+        fun isStatedIn(userMessages: List<String>): Boolean =
+            userMessages.any { message -> evidence.any { message.contains(it, ignoreCase = true) } }
+    }
+
+    /**
+     * Prompt for the question asked before a memory-extraction pass
+     * ([app.knotwork.android.domain.services.PersonalStatementCheck]): do the user's
+     * messages say anything about the user at all. Asked to extract facts from a
+     * conversation that holds none, a local model makes some up; asked this first,
+     * the pass does not start.
+     *
+     * Like [MemoryExtraction], this sub-object is a code-level inference prompt,
+     * not a node `systemPrompt` — it is **not** mirrored into the browser editor
+     * (`pipeline-editor.html`) because no `NodeType` hosts it.
+     */
+    object MemoryPersonalCheck {
+        /** Answer token: the messages say something about the user. */
+        const val ANSWER_PERSONAL: String = "PERSONAL"
+
+        /** Answer token: the messages only ask or request. */
+        const val ANSWER_TASK: String = "TASK"
+
+        /**
+         * Instruction that precedes the user's messages. The wording was measured
+         * on a phone, five rounds over 27 short conversations: Gemma 4 E2B turned
+         * away 75 of 75 conversations without a fact and kept 56 of 60 with one;
+         * LFM2.5 1.2B kept 60 of 60 and turned away 15 of 75. An edit needs the
+         * measurement again.
+         *
+         * Expected response: exactly one of [ANSWER_PERSONAL], [ANSWER_TASK].
+         */
+        val INSTRUCTION = """
+            Sort a user's messages into $ANSWER_PERSONAL or $ANSWER_TASK.
+
+            $ANSWER_PERSONAL: the user says something about themselves, their family, work, home, health, tastes or plans, even next to a question.
+            $ANSWER_TASK: only a question or a request, with nothing about the user.
+
+            "How far is the Moon?" -> $ANSWER_TASK
+            "I'm vegan, what can I bake?" -> $ANSWER_PERSONAL
+            "Write a poem about autumn." -> $ANSWER_TASK
+            "We have two cats. How often should they see a vet?" -> $ANSWER_PERSONAL
+            "Переведи слово «дом» на английский." -> $ANSWER_TASK
+            "Я работаю учителем. Посоветуй книгу." -> $ANSWER_PERSONAL
+        """.trimIndent()
+
+        /** Closing line that follows the user's messages. */
+        const val CLOSING: String = "Answer with one word, $ANSWER_PERSONAL or $ANSWER_TASK."
     }
 
     /**

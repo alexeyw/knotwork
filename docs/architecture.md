@@ -297,7 +297,11 @@ Step-by-step notes:
    app-scoped `MemoryAutoExtractionCoordinator` (domain service). After a
    30-second per-session debounce — and only when
    `MemorySettings.autoExtractEnabled` is set — it runs
-   `MemoryExtractionUseCase`, which makes one local-model pass to distil
+   `MemoryExtractionUseCase`. `PersonalStatementCheck` first asks the local
+   model one question about the user's own messages: do they say anything
+   about the user. If not, or if the model gives no answer, the pass ends
+   there, because a model told to extract facts where there are none makes
+   some up. Otherwise a second local-model pass distils
    durable facts from the recent dialogue — the user's and the assistant's
    turns only; tool observations and other `SYSTEM` rows are never read —
    embeds them with the active
@@ -379,7 +383,9 @@ backend are model-dependent; everything else is plain domain code.
 flowchart TB
     subgraph Extraction["Extraction (after a run completes)"]
         Done[Pipeline Completed] --> Coord[MemoryAutoExtractionCoordinator<br/>debounce 30s · gate on autoExtractEnabled<br/>defer while agent busy]
-        Coord --> Extract[MemoryExtractionUseCase<br/>LLM distils JSON facts]
+        Coord --> Ask{PersonalStatementCheck<br/>do the user's messages say<br/>anything about the user?}
+        Ask -- no / no answer --> Skip[nothing extracted]
+        Ask -- yes --> Extract[MemoryExtractionUseCase<br/>LLM distils JSON facts]
         Extract --> Embed[EmbeddingProvider.embed<br/>resolved per call]
         Embed --> Near{nearest stored chunk<br/>cosine ≥ 0.92?}
         Near -- no --> Store[(memory_chunks<br/>Room + SQLCipher)]
@@ -747,6 +753,7 @@ the consumer's, and each failure is now observable instead of silent:
 | `EVALUATION`            | `Pass` / `Retry` / `Fail`   | Default port; console error + repair count.                       |
 | `DECOMPOSITION`         | JSON array of subtasks      | **Fail the run** — a corrupted subtask list is worse than stopping.|
 | `TOOL`                  | `{tool, arguments}` / args  | Fall back to the previous error-observation path.                 |
+| Memory: question first  | `PERSONAL` / `TASK` token   | Extract nothing — a wrong "yes" writes to long-term memory.       |
 | Memory auto-extraction  | `{type, text}` array        | Honour the best-effort (zero-result) contract.                    |
 
 Repairs are an internal node mechanic: they consume the node's repair

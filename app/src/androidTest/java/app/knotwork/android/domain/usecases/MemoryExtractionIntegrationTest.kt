@@ -99,6 +99,7 @@ class MemoryExtractionIntegrationTest {
             // Strict: these scenarios write a new fact or one identical to a stored
             // one, neither of which asks the judge.
             supersedeJudge = mockk(),
+            personalStatementCheck = mockk { coEvery { saysSomethingPersonal(any()) } returns true },
             memoryHistoryRepository = MemoryHistoryRepositoryImpl(
                 database.memoryDao(),
                 database.memoryHistoryDao(),

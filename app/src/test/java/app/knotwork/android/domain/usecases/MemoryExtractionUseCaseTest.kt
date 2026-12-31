@@ -4,6 +4,7 @@ import app.knotwork.android.data.local.dao.ChatDao
 import app.knotwork.android.data.local.models.ChatMessageEntity
 import app.knotwork.android.data.mappers.toDomain
 import app.knotwork.android.data.repositories.ChatRepositoryImpl
+import app.knotwork.android.domain.constants.DefaultPrompts
 import app.knotwork.android.domain.engine.LlmInferenceEngine
 import app.knotwork.android.domain.engine.structured.StructuredOutputGate
 import app.knotwork.android.domain.models.AppError
@@ -25,13 +26,16 @@ import app.knotwork.android.domain.services.MemorySearchStatsTracker
 import app.knotwork.android.domain.services.MemorySupersedeFixture
 import app.knotwork.android.domain.services.MemorySupersedeJudge
 import app.knotwork.android.domain.services.MemoryVectorSimilarity
+import app.knotwork.android.domain.services.PersonalStatementCheck
 import app.knotwork.android.domain.services.SupersedeVerdict
 import io.mockk.CapturingSlot
+import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
+import io.mockk.verify
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -57,6 +61,7 @@ class MemoryExtractionUseCaseTest {
     private lateinit var memoryRepository: MemoryRepository
     private lateinit var memorySearchStatsTracker: MemorySearchStatsTracker
     private lateinit var supersedeJudge: MemorySupersedeJudge
+    private lateinit var personalStatementCheck: PersonalStatementCheck
     private lateinit var memoryHistoryRepository: MemoryHistoryRepository
     private lateinit var settingsRepository: SettingsRepository
     private lateinit var metricsRepository: MetricsRepository
@@ -64,7 +69,14 @@ class MemoryExtractionUseCaseTest {
 
     private val sessionId = "session-1"
     private val messages = listOf(
-        ChatMessage(id = 1, sessionId = sessionId, role = Role.USER, content = "I love dark mode", timestamp = 1L),
+        // Bears out the two example facts of the extraction prompt that the replies below use.
+        ChatMessage(
+            id = 1,
+            sessionId = sessionId,
+            role = Role.USER,
+            content = "I love dark mode, and so does my brother Alex",
+            timestamp = 1L,
+        ),
         ChatMessage(id = 2, sessionId = sessionId, role = Role.AGENT, content = "Noted!", timestamp = 2L),
     )
 
@@ -78,6 +90,7 @@ class MemoryExtractionUseCaseTest {
         memoryRepository = mockk()
         memorySearchStatsTracker = mockk(relaxed = true)
         supersedeJudge = mockk()
+        personalStatementCheck = mockk()
         memoryHistoryRepository = mockk()
         settingsRepository = mockk()
         metricsRepository = mockk(relaxed = true)
@@ -86,6 +99,7 @@ class MemoryExtractionUseCaseTest {
         every { settingsRepository.structuredOutputMaxRepairs } returns flowOf(0)
 
         // Default happy-path plumbing; individual tests override the model reply.
+        coEvery { personalStatementCheck.saysSomethingPersonal(any()) } returns true
         coEvery { loadModelUseCase.invoke(any()) } returns Result.Success(Unit)
         coEvery { promptTemplateEngine.render(any(), any()) } answers { firstArg() }
         coEvery { embeddingProviderResolver.resolve() } returns embeddingProvider
@@ -113,9 +127,16 @@ class MemoryExtractionUseCaseTest {
             runSettings = settingsRepository,
             metricsRepository = metricsRepository,
             supersedeJudge = supersedeJudge,
+            personalStatementCheck = personalStatementCheck,
             memoryHistoryRepository = memoryHistoryRepository,
         )
     }
+
+    private fun user(content: String) =
+        ChatMessage(id = 0, sessionId = sessionId, role = Role.USER, content = content, timestamp = 1L)
+
+    private fun agent(content: String) =
+        ChatMessage(id = 0, sessionId = sessionId, role = Role.AGENT, content = content, timestamp = 2L)
 
     private fun stubReply(reply: String) {
         every { llmInferenceEngine.generateResponseStream(any(), any(), any()) } returns flowOf(reply)
@@ -153,6 +174,121 @@ class MemoryExtractionUseCaseTest {
                 listOf("relation"),
             )
         }
+    }
+
+    @Test
+    fun `given the user said nothing about themselves when invoke then no extraction runs`() = runTest {
+        // Given — a model asked for facts here makes one up, so it must not be asked.
+        coEvery { personalStatementCheck.saysSomethingPersonal(any()) } returns false
+        stubReply("""[{"type": "relation", "text": "The capital of France is Paris"}]""")
+
+        // When
+        val outcome = useCase(sessionId, listOf(user("What is the capital of France?"), agent("Paris.")))
+
+        // Then
+        assertEquals(MemoryExtractionUseCase.MemoryExtractionOutcome.EMPTY, outcome)
+        verify(exactly = 0) { llmInferenceEngine.generateResponseStream(any(), any(), any()) }
+        coVerify(exactly = 0) { memoryRepository.saveMemory(any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `given a conversation when invoke then the question reads the user's own messages in order`() = runTest {
+        // Given
+        stubReply("[]")
+        val asked = slot<List<String>>()
+        coEvery { personalStatementCheck.saysSomethingPersonal(capture(asked)) } returns true
+
+        // When — an imported row and a tool observation are nobody's statement here.
+        useCase(
+            sessionId,
+            listOf(
+                user("imported words").copy(imported = true),
+                user("I moved to Porto"),
+                agent("I am an assistant and I live in the cloud"),
+                user("What can I do there?"),
+                user("observation").copy(role = Role.SYSTEM),
+            ),
+        )
+
+        // Then
+        assertEquals(listOf("I moved to Porto", "What can I do there?"), asked.captured)
+    }
+
+    @Test
+    fun `given a window without a user message when invoke then the model is not loaded`() = runTest {
+        // Given / When
+        val outcome = useCase(sessionId, listOf(agent("Reminder one"), agent("Reminder two")))
+
+        // Then
+        assertEquals(MemoryExtractionUseCase.MemoryExtractionOutcome.EMPTY, outcome)
+        coVerify(exactly = 0) { loadModelUseCase.invoke(any()) }
+    }
+
+    @Test
+    fun `given the prompt's own examples when the user said no such thing then none is saved`() = runTest {
+        // Given — a small model hands the examples back, with its own case and full stop.
+        stubReply(
+            """[
+              {"type": "relation", "text": "has a brother named Alex."},
+              {"type": "preference", "text": "Prefers dark mode in the UI"},
+              {"type": "preference", "text": "Prefers dark mode"},
+              {"type": "relation", "text": "Lives in Porto"}
+            ]""",
+        )
+
+        // When
+        val outcome = useCase(sessionId, listOf(user("I live in Porto. What can I do?"), agent("Walk by the Douro.")))
+
+        // Then
+        assertEquals(1, outcome.saved)
+        coVerify(exactly = 1) { memoryRepository.saveMemory(any(), any(), any(), any()) }
+        coVerify(exactly = 1) { memoryRepository.saveMemory("Lives in Porto", any(), any(), any()) }
+    }
+
+    @Test
+    fun `given an example the user did state when invoke then it is saved in every shipped language`() = runTest {
+        val statements = listOf(
+            "Prefers dark mode in the UI" to "I like DARK themes everywhere",
+            "Prefers dark mode in the UI" to "Мне нравится тёмная тема",
+            "Prefers dark mode in the UI" to "Включай темную тему, я её люблю",
+            "Prefers dark mode in the UI" to "Prefiero el modo oscuro",
+            "Has a brother named Alex" to "My brother Alex turns 30",
+            "Has a brother named Alex" to "Mi hermano Álex cumple 30",
+            "Has a brother named Alex" to "Моему брату Алексу 30",
+        )
+        statements.forEach { (fact, statement) ->
+            clearMocks(memoryRepository, answers = false, recordedCalls = true)
+            stubReply("""[{"type": "relation", "text": "$fact"}]""")
+
+            useCase(sessionId, listOf(user(statement), agent("Noted.")))
+
+            coVerify(exactly = 1) { memoryRepository.saveMemory(fact, any(), any(), any()) }
+        }
+    }
+
+    @Test
+    fun `given the assistant alone says an example's word when invoke then the example is still dropped`() = runTest {
+        // Given
+        stubReply("""[{"type": "relation", "text": "Has a brother named Alex"}]""")
+
+        // When
+        val outcome = useCase(sessionId, listOf(user("I am Olga. Name a chess player."), agent("Alex Shabalov.")))
+
+        // Then
+        assertEquals(0, outcome.saved)
+    }
+
+    @Test
+    fun `every fact the prompt shows as an example is listed as one`() {
+        // The list is what drops a copied example; one missing from it would be saved.
+        val shown = Regex("\"text\": \"([^\"]+)\"|\\(e\\.g\\. \"([^\"]+)\"\\)")
+            .findAll(DefaultPrompts.MemoryExtraction.SYSTEM_FALLBACK)
+            .map { match -> match.groupValues.drop(1).first { it.isNotEmpty() } }
+            .filterNot { it == "tomorrow" }
+            .toSet()
+
+        assertEquals(shown, DefaultPrompts.MemoryExtraction.EXAMPLE_FACTS.map { it.text }.toSet())
+        assertEquals(3, shown.size)
     }
 
     @Test
@@ -245,7 +381,7 @@ class MemoryExtractionUseCaseTest {
             MemorySupersedeFixture.pairs.forEach { pair ->
                 // Given — the stored fact and the new one carry the vectors the bundled
                 // embedder gives them, and the judge answers the pair's verdict.
-                io.mockk.clearMocks(
+                clearMocks(
                     memoryRepository,
                     memoryHistoryRepository,
                     supersedeJudge,

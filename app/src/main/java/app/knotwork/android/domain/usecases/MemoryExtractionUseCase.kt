@@ -22,6 +22,7 @@ import app.knotwork.android.domain.services.EmbeddingProviderResolver
 import app.knotwork.android.domain.services.MemorySearchStatsTracker
 import app.knotwork.android.domain.services.MemorySupersedeJudge
 import app.knotwork.android.domain.services.MemoryVectorSimilarity
+import app.knotwork.android.domain.services.PersonalStatementCheck
 import app.knotwork.android.domain.services.SupersedeVerdict
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -43,14 +44,20 @@ import javax.inject.Inject
  *     something this device's user said, whatever role the file gave it; a
  *     [relayed][ChatMessage.relayed] AGENT row is not something the assistant
  *     said — an OUTPUT node in echo mode saved a tool's result as the reply.
- *  2. Render the conservative extraction system prompt
+ *  2. Ask [PersonalStatementCheck] whether the user's messages in that slice say
+ *     anything about the user, and stop when they do not: asked for facts where
+ *     there are none, a local model saves the answer to the question or the
+ *     request itself.
+ *  3. Render the conservative extraction system prompt
  *     ([DefaultPrompts.MemoryExtraction.SYSTEM_FALLBACK]) — resolving `$DATE`
  *     for temporal grounding — and run it once through the local LiteRT model.
- *  3. Parse the model's reply as a JSON array of `{type, text}` facts.
- *  4. Embed every fact with the **active** provider. A fact within
+ *  4. Parse the model's reply as a JSON array of `{type, text}` facts, and drop a
+ *     fact that is one of the prompt's own examples
+ *     ([DefaultPrompts.MemoryExtraction.EXAMPLE_FACTS]) unless the user said it.
+ *  5. Embed every fact with the **active** provider. A fact within
  *     [MemoryVectorSimilarity.NEAR_DUPLICATE_THRESHOLD] of one accepted earlier
  *     in the same pass is skipped.
- *  5. Find the stored chunk nearest to each remaining fact (over the **full**
+ *  6. Find the stored chunk nearest to each remaining fact (over the **full**
  *     stored pool — an old fact must stay a candidate no matter its age). Below
  *     the threshold, the fact is new. At or above it the vector has only found
  *     a candidate: on the bundled embedder a rewording, a correction and a
@@ -63,7 +70,7 @@ import javax.inject.Inject
  *       replaced, so the update is stored beside it as its waiting update;
  *     - [SupersedeVerdict.DIFFERENT] or [SupersedeVerdict.UNDECIDED] — the fact
  *       is saved as a new chunk, so a judge that fails loses and hides nothing.
- *  6. New chunks are tagged with [MemorySource.ChatSession] and the fact type.
+ *  7. New chunks are tagged with [MemorySource.ChatSession] and the fact type.
  *
  * **Which rows are read.** Only [Role.USER] and [Role.AGENT] — an allowlist, so
  * a role added later is excluded until someone decides otherwise. [Role.SYSTEM]
@@ -99,6 +106,8 @@ import javax.inject.Inject
  * @property metricsRepository Sink for the per-pass repair-attempt counter.
  * @property supersedeJudge Decides whether a fact close to a stored chunk
  *   restates it, updates it, or is a different fact.
+ * @property personalStatementCheck Decides, before anything is extracted, whether
+ *   the user's messages say anything about the user.
  * @property memoryHistoryRepository Finds a fact's nearest stored chunk and
  *   replaces a chunk in place or stores a waiting update of a pinned one.
  */
@@ -114,6 +123,7 @@ class MemoryExtractionUseCase @Inject constructor(
     private val runSettings: RunSettings,
     private val metricsRepository: MetricsRepository,
     private val supersedeJudge: MemorySupersedeJudge,
+    private val personalStatementCheck: PersonalStatementCheck,
     private val memoryHistoryRepository: MemoryHistoryRepository,
 ) {
 
@@ -125,8 +135,8 @@ class MemoryExtractionUseCase @Inject constructor(
      * @param messages The conversation to mine. Only its [EXTRACTED_ROLES] rows
      *   written on this device are read (never an imported or a relayed row), and of those only
      *   the trailing [RECENT_MESSAGE_WINDOW]; passes
-     *   with fewer than [MIN_MESSAGES_TO_EXTRACT] such rows are skipped (too
-     *   little signal).
+     *   with fewer than [MIN_MESSAGES_TO_EXTRACT] such rows, or with none of the
+     *   user's, are skipped (too little signal).
      * @return A summary of how many facts were parsed, saved, and skipped as
      *   duplicates.
      */
@@ -134,7 +144,8 @@ class MemoryExtractionUseCase @Inject constructor(
         withContext(Dispatchers.Default) {
             val recent = messages.filter { it.writtenOnThisDevice && !it.relayed && it.role in EXTRACTED_ROLES }
                 .takeLast(RECENT_MESSAGE_WINDOW)
-            if (recent.size < MIN_MESSAGES_TO_EXTRACT) {
+            val userMessages = recent.filter { it.role == Role.USER }.map { it.content }
+            if (recent.size < MIN_MESSAGES_TO_EXTRACT || userMessages.isEmpty()) {
                 return@withContext MemoryExtractionOutcome.EMPTY
             }
 
@@ -146,7 +157,12 @@ class MemoryExtractionUseCase @Inject constructor(
                 return@withContext MemoryExtractionOutcome.EMPTY
             }
 
-            val facts = extractFacts(recent)
+            if (!personalStatementCheck.saysSomethingPersonal(userMessages)) {
+                Timber.tag(TAG).d("Nothing about the user in the conversation; skipping memory extraction")
+                return@withContext MemoryExtractionOutcome.EMPTY
+            }
+
+            val facts = extractFacts(recent).filterNot { it.isCopiedExample(userMessages) }
             if (facts.isEmpty()) {
                 return@withContext MemoryExtractionOutcome(parsed = 0, saved = 0, skippedDuplicates = 0)
             }
@@ -222,7 +238,7 @@ class MemoryExtractionUseCase @Inject constructor(
     /**
      * Embeds every fact and writes it according to what it is relative to the
      * nearest stored chunk: skipped, replacing that chunk, waiting on it when it is
-     * pinned, or new (see the class KDoc, steps 4–6).
+     * pinned, or new (see the class KDoc, steps 5–7).
      *
      * @param sessionId Session recorded as the provenance of each written fact.
      * @param facts Parsed candidate facts.
@@ -318,6 +334,20 @@ class MemoryExtractionUseCase @Inject constructor(
         } else {
             supersedeJudge.judge(stored = stored, incoming = incoming)
         }
+
+    /**
+     * Whether this fact is one of the extraction prompt's own examples, handed back
+     * by the model with nothing in [userMessages] to bear it out. An example the
+     * user did state is a fact like any other.
+     *
+     * @param userMessages The user's messages the fact was extracted from.
+     * @return `true` when the fact must not be saved.
+     */
+    private fun ExtractedFact.isCopiedExample(userMessages: List<String>): Boolean {
+        val example = DefaultPrompts.MemoryExtraction.EXAMPLE_FACTS
+            .firstOrNull { it.text.normalisedFact() == text.normalisedFact() }
+        return example != null && !example.isStatedIn(userMessages)
+    }
 
     /** Lower-cased, whitespace-collapsed text without a closing full stop. */
     private fun String.normalisedFact(): String = trim().trimEnd('.').trim().lowercase().split(WHITESPACE)
