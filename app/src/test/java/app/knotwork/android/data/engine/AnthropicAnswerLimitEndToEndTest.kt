@@ -1,7 +1,5 @@
 package app.knotwork.android.data.engine
 
-import ai.koog.http.client.KoogHttpClient
-import ai.koog.http.client.ktor.KtorKoogHttpClient
 import ai.koog.prompt.Prompt
 import ai.koog.prompt.dsl.prompt
 import ai.koog.prompt.executor.clients.LLMClient
@@ -9,18 +7,10 @@ import ai.koog.prompt.executor.clients.anthropic.AnthropicCacheControl
 import ai.koog.prompt.executor.clients.anthropic.AnthropicParams
 import ai.koog.prompt.llm.LLModel
 import ai.koog.prompt.streaming.StreamFrame
-import app.knotwork.android.data.engine.retry.CloudRetryWrapper
-import app.knotwork.android.data.network.FakeLocalNetworkAccess
 import app.knotwork.android.domain.models.CloudProvider
-import app.knotwork.android.domain.repositories.ApiKeyRepository
-import app.knotwork.android.domain.repositories.NetworkSettings
-import io.mockk.every
-import io.mockk.mockk
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
-import kotlinx.serialization.json.Json
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -114,45 +104,8 @@ class AnthropicAnswerLimitEndToEndTest {
     /** Runs [block] on a client built as a run's is, with every request sent to the local server. */
     private fun <T> withClient(block: suspend (LLMClient) -> T): T = runBlocking {
         withTimeout(DEADLINE) {
-            factory().checkClient(CloudProvider.ANTHROPIC, apiKey = "test-key", baseUrl = null, http = LocalHttp())
-                .use { block(it) }
+            LocalServerClients.client(CloudProvider.ANTHROPIC, server).use { block(it) }
         }
-    }
-
-    private fun factory(): KoogClientFactory {
-        val settings = mockk<NetworkSettings> {
-            every { blockNetworkFromLocalModel } returns flowOf(false)
-            every { approvedCleartextOrigins } returns flowOf(emptySet())
-        }
-        return KoogClientFactory(
-            apiKeyRepository = mockk<ApiKeyRepository>(),
-            modelNetworkGate = ModelNetworkGate(settings),
-            retryWrapper = CloudRetryWrapper(settings),
-            localNetwork = FakeLocalNetworkAccess(),
-        )
-    }
-
-    /** Koog's transport with Anthropic's fixed address replaced by the local server's. */
-    private inner class LocalHttp : KoogHttpClient.Factory {
-        override fun create(
-            clientName: String,
-            baseUrl: String,
-            headers: Map<String, String>,
-            queryParameters: Map<String, String>,
-            requestTimeoutMillis: Long,
-            connectTimeoutMillis: Long,
-            socketTimeoutMillis: Long,
-            json: Json,
-        ): KoogHttpClient = KtorKoogHttpClient.Factory().create(
-            clientName = clientName,
-            baseUrl = server.url("/").toString().trimEnd('/'),
-            headers = headers,
-            queryParameters = queryParameters,
-            requestTimeoutMillis = requestTimeoutMillis,
-            connectTimeoutMillis = connectTimeoutMillis,
-            socketTimeoutMillis = socketTimeoutMillis,
-            json = json,
-        )
     }
 
     private companion object {

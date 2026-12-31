@@ -1566,14 +1566,14 @@ class OrchestratorViewModelTest {
             }
             every { apiKeyRepository.getBaseUrl(any()) } returns flowOf(null)
             every { apiKeyRepository.getModel(any()) } answers {
-                flowOf(if (firstArg<CloudProvider>() == CloudProvider.OPENAI) "gpt-4o-mini" else null)
+                flowOf(if (firstArg<CloudProvider>() == CloudProvider.OPENAI) "gpt-5.4-mini" else null)
             }
             val vm = buildViewModel()
 
             val availability = vm.nodeSheet.loadProviderAvailability()
 
             // OpenRouter has a key but no model, and no default: not usable here, so not listed.
-            assertEquals(mapOf(CloudProvider.OPENAI to "gpt-4o-mini"), availability.models)
+            assertEquals(mapOf(CloudProvider.OPENAI to "gpt-5.4-mini"), availability.models)
             assertEquals(CloudProvider.OPENAI, availability.auto)
         }
 

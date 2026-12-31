@@ -520,6 +520,8 @@ class NetworkEgressInventoryKonsistTest {
                 Egress.None("a deadline value the client factories pass to Koog; builds no client, sends nothing"),
             "$MAIN/data/engine/KoogModelMapper.kt" to
                 Egress.None("maps provider model ids to Koog model descriptors; no client, no call"),
+            "$MAIN/data/engine/ProviderPageModel.kt" to
+                Egress.None("describes the models Koog has no constant for; no client, no call"),
             "$MAIN/data/engine/KoogCloudLlmModelResolver.kt" to
                 Egress.None("resolves a model descriptor per provider; the call is made by the factory"),
             "$MAIN/domain/engine/CloudStreamEnd.kt" to

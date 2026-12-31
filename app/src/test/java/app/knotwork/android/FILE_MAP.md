@@ -116,9 +116,11 @@ Only Kotlin files appear inside the generated blocks.
     - `LiteRTLlmEngineTest.kt` - Tests for LiteRTLlmEngine.
     - `LiteRtModelCacheTest.kt` - Covers which cached files belong to which model: a deletion that takes too little leaves hundreds of megabytes behind, one that takes too much makes another model rebuild its cache.
     - `LocalOnlyPolicyParserAgreementTest.kt` - Checks `LocalOnlyPolicy` against the parser that actually opens the connection.
+    - `LocalServerClients.kt` - The clients a run uses for the hosted providers, sending to a local server: built by the production `KoogClientFactory`, so the path, the headers and the body are the ones the provider would receive.
     - `MediaPipeTextEmbeddingEngineTest.kt` - Tests for MediaPipeTextEmbeddingEngine.
     - `ModelHopRuleTest.kt` - Unit tests for `ModelHopRule`: where one request of a model client may go.
     - `ModelNetworkGateTest.kt` - Unit tests for `ModelNetworkGate` — the single decision every model client asks before it is built.
+    - `OfferedCloudModelsEndToEndTest.kt` - Every model the app offers, asked one question through the client a run uses: the request has to leave under the id the user picked, and the answer has to arrive.
     - `OpenAiCompatibleClientsTest.kt` - Unit tests for `OpenAiCompatibleClients`: the addresses, paths, headers and deadlines the three OpenAI-compatible providers are built with.
     - `OpenAiCompatibleServerEndToEndTest.kt` - A server the user runs, reached on the wire through the production `KoogClientFactory` and `KoogCloudLlmModelResolver`: the address the way vLLM and LM Studio document it (ending in `/v1`), the paths, the key or its absence, and the model list.
     - `OpenAiResponsesStreamEndToEndTest.kt` - A CLOUD node answered by OpenAI, end to end: Koog's real OpenAI client against a local server, the real `CloudLlmNodeExecutor`, and the model `KoogCloudLlmModelResolver` resolves for a saved id.

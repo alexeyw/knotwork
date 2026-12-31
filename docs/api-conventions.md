@@ -276,6 +276,12 @@ interface Tool {
   in `OpenAiCompatibleClients` — OpenRouter and Groq at fixed addresses, a server
   the user runs at the address they enter (with `/v1`; paths relative to it) and
   with no `Authorization` header when it has no key. No further Koog module.
+- **An offered cloud model is Koog's constant or a `ProviderPageModel`**
+  (`data/engine/`): a copy of the closest constant for a model Koog does not name
+  yet, with the provider's page and the day it was read. `AnthropicClients` adds the
+  Claude ones to Koog's id table, without which its client refuses them.
+  `CloudModelListGuardTest` fails once Koog declares the model
+  ([static-analysis.md](static-analysis.md#cloud-model-list-guard-cloudmodellistguardtest)).
 - **Claude is asked for an answer as long as the model can write.** Anthropic's
   API has no default length — every request names `max_tokens` — and Koog's client
   names 2048 when its caller names nothing. A model's thinking counts towards that

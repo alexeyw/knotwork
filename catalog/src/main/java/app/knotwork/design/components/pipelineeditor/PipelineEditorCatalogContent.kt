@@ -143,7 +143,7 @@ private fun NodeCardStateMatrix() {
         NodeCard(
             type = NodeType.CLOUD,
             title = "Selected",
-            subtitle = "gpt-5",
+            subtitle = "gpt-5.4",
             selected = true,
             error = null,
             multiSelected = false,
@@ -189,7 +189,7 @@ private fun sampleSubtitle(type: NodeType): String? = when (type) {
     NodeType.INPUT -> "user.message"
     NodeType.OUTPUT -> "final answer"
     NodeType.LITE_RT -> "gemma-2b-it"
-    NodeType.CLOUD -> "openai/gpt-5"
+    NodeType.CLOUD -> "openai/gpt-5.4"
     NodeType.INTENT_ROUTER -> "3 classes"
     NodeType.IF_CONDITION -> "is it urgent?"
     NodeType.CLARIFICATION -> "Ask the user"

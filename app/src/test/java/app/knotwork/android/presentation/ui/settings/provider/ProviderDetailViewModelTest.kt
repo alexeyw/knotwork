@@ -141,7 +141,7 @@ class ProviderDetailViewModelTest {
     @Test
     fun `given a hosted provider when bind then no server address is read`() = runTest {
         every { apiKeyRepository.getApiKey(CloudProvider.OPENAI) } returns flowOf("sk-openai")
-        every { apiKeyRepository.getModel(CloudProvider.OPENAI) } returns flowOf("gpt-4o")
+        every { apiKeyRepository.getModel(CloudProvider.OPENAI) } returns flowOf("gpt-5.4-mini")
 
         viewModel.bind(ProviderId.OpenAi)
         advanceUntilIdle()
