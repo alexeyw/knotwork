@@ -30,8 +30,9 @@ details.
   (Firebase 35.3), the interface toolkit (Material 3 1.5) and the build tools
   (Gradle 9.9, Android Gradle Plugin 9.5, Kotlin 2.5). Memories saved before the
   update keep working: on a computer, 70 texts gave the same vectors as before to
-  within a hundred-thousandth. The Markdown renderer stays at 0.45: its newer versions are
-  signed with a key its author has not published, so nothing vouches for them.
+  within a hundred-thousandth. The app grows by about 2 MB, most of it MediaPipe.
+  The Markdown renderer stays at 0.45: its newer versions are signed with a key we
+  did not find published by its author, so nothing vouches for them.
 
 - **The current cloud models are in the lists.** OpenAI: GPT-6.3 Astra, GPT-6.2
   Sol, GPT-6.1 Terra and GPT-6 Luna. Anthropic: Claude Fable 5.2, Opus 5.6,
