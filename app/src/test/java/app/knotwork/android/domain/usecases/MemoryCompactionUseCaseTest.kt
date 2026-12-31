@@ -198,8 +198,8 @@ class MemoryCompactionUseCaseTest {
 
     @Test
     fun `given facts still embedded by the previous provider when invoke then nothing is deleted`() = runTest {
-        // The provider was switched and the background re-embed has not reached these
-        // chunks: the summary comes from the new one, in another space.
+        // The provider was switched and the user has not run Re-embed: the summary
+        // comes from the new provider, in another space.
         coEvery { memoryRepository.getCompactionCandidates(any()) } returns
             listOf(chunk(1, "a"), chunk(2, "b"), chunk(3, "c"))
         every { kMeansClusterer.cluster(any()) } returns listOf(listOf(0, 1, 2))
