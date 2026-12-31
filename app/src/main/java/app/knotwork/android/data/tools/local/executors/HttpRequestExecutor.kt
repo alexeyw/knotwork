@@ -1,9 +1,11 @@
 package app.knotwork.android.data.tools.local.executors
 
+import app.knotwork.android.data.network.explain
 import app.knotwork.android.domain.constants.SettingsDefaults
 import app.knotwork.android.domain.models.CloudProvider
 import app.knotwork.android.domain.models.ToolExecutionContext
 import app.knotwork.android.domain.repositories.ApiKeyRepository
+import app.knotwork.android.domain.repositories.LocalNetworkAccess
 import app.knotwork.android.domain.repositories.LocalToolExecutor
 import app.knotwork.android.domain.repositories.NetworkActivityTracker
 import app.knotwork.android.domain.repositories.ToolSettings
@@ -17,6 +19,8 @@ import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.Call
+import okhttp3.Connection
+import okhttp3.EventListener
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
@@ -27,6 +31,7 @@ import org.json.JSONException
 import org.json.JSONObject
 import timber.log.Timber
 import java.io.IOException
+import java.io.InterruptedIOException
 import java.net.URLDecoder
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
@@ -80,6 +85,8 @@ import kotlin.math.min
  * @property apiKeyRepository Source of the stored provider keys scanned for leaks.
  * @property networkActivityTracker Told about every hop sent, so the More tab's privacy
  *   indicator counts this tool's requests.
+ * @property localNetwork Whether Android lets the app reach the local network, asked when a
+ *   connection did not open so that the model is told the cause.
  * @property callDeadlineMs Longest one hop may take, from connecting to reading
  *   the last byte of the body; a test shortens it.
  */
@@ -88,6 +95,7 @@ class HttpRequestExecutor internal constructor(
     private val toolSettings: ToolSettings,
     private val apiKeyRepository: ApiKeyRepository,
     private val networkActivityTracker: NetworkActivityTracker,
+    private val localNetwork: LocalNetworkAccess,
     private val callDeadlineMs: Long,
 ) : LocalToolExecutor {
 
@@ -98,6 +106,7 @@ class HttpRequestExecutor internal constructor(
      * @param toolSettings Source of the allowlist and the response-size cap.
      * @param apiKeyRepository Source of the stored provider keys scanned for leaks.
      * @param networkActivityTracker Told about every hop sent.
+     * @param localNetwork Whether Android lets the app reach the local network.
      */
     @Inject
     constructor(
@@ -105,7 +114,8 @@ class HttpRequestExecutor internal constructor(
         toolSettings: ToolSettings,
         apiKeyRepository: ApiKeyRepository,
         networkActivityTracker: NetworkActivityTracker,
-    ) : this(okHttpClient, toolSettings, apiKeyRepository, networkActivityTracker, CALL_DEADLINE_MS)
+        localNetwork: LocalNetworkAccess,
+    ) : this(okHttpClient, toolSettings, apiKeyRepository, networkActivityTracker, localNetwork, CALL_DEADLINE_MS)
 
     override val toolName: String = TOOL_NAME
 
@@ -195,7 +205,9 @@ class HttpRequestExecutor internal constructor(
         allowed: List<String>,
         maxBytes: Long,
     ): String {
+        val connection = ConnectionWatch()
         val client = okHttpClient.newBuilder()
+            .eventListener(connection)
             .followRedirects(false)
             .followSslRedirects(false)
             .connectTimeout(SettingsDefaults.HTTP_TOOL_TIMEOUT_MS_DEFAULT, TimeUnit.MILLISECONDS)
@@ -212,15 +224,28 @@ class HttpRequestExecutor internal constructor(
             // Every hop is a request of its own, and a redirect can lead to another host.
             networkActivityTracker.recordOutbound()
             val call = client.newCall(buildRequest(url, method, body, currentHeaders))
-            val hop = call.cancellingWithCaller { response ->
-                val location = response.header("Location")
-                if (response.isRedirect && hopCount < SettingsDefaults.HTTP_TOOL_MAX_REDIRECTS && location != null) {
-                    // Only the status and the location are needed from a redirect.
-                    response.close()
-                    Hop.Redirect(response.code, location)
-                } else {
-                    Hop.Final(formatResponse(response, maxBytes))
+            connection.opened = false
+            val hop = try {
+                call.cancellingWithCaller { response ->
+                    val location = response.header("Location")
+                    if (response.isRedirect &&
+                        hopCount < SettingsDefaults.HTTP_TOOL_MAX_REDIRECTS &&
+                        location != null
+                    ) {
+                        // Only the status and the location are needed from a redirect.
+                        response.close()
+                        Hop.Redirect(response.code, location)
+                    } else {
+                        Hop.Final(formatResponse(response, maxBytes))
+                    }
                 }
+            } catch (e: IOException) {
+                throw localNetwork.explain(
+                    failure = e,
+                    url = url.toString(),
+                    host = url.host,
+                    connectDeadline = e is InterruptedIOException && !connection.opened,
+                )
             }
             val redirect = when (hop) {
                 is Hop.Final -> return hop.text
@@ -257,6 +282,22 @@ class HttpRequestExecutor internal constructor(
 
         /** A redirect with its status [code] and the [location] it points at. */
         data class Redirect(val code: Int, val location: String) : Hop
+    }
+
+    /** Notes whether the hop in flight reached its host; its deadlines look alike either way. */
+    private class ConnectionWatch : EventListener() {
+        /** Whether the host accepted a connection since this was last reset. */
+        @Volatile
+        var opened: Boolean = false
+
+        /** The host accepted, and the encryption is about to be agreed; a stall from here on is the host's. */
+        override fun secureConnectStart(call: Call) {
+            opened = true
+        }
+
+        override fun connectionAcquired(call: Call, connection: Connection) {
+            opened = true
+        }
     }
 
     /**

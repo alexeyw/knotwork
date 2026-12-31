@@ -5,6 +5,9 @@ import ai.koog.http.client.get
 import ai.koog.http.client.ktor.KtorKoogHttpClient
 import app.knotwork.android.data.engine.retry.RetryAfterSlot
 import app.knotwork.android.data.engine.retry.causeChain
+import app.knotwork.android.data.network.FakeLocalNetworkAccess
+import app.knotwork.android.data.network.LocalNetworkBlockedException
+import app.knotwork.android.data.network.UnansweredAddress
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -52,6 +55,7 @@ class KoogTransportFactoryTest {
             KtorKoogHttpClient.Factory(),
             slot,
             ModelHopRule(setOf(origin()), localOnly = false),
+            FakeLocalNetworkAccess(),
         ).create(
             clientName = "test",
             baseUrl = server.url("/").toString(),
@@ -158,6 +162,7 @@ class KoogTransportFactoryTest {
             KtorKoogHttpClient.Factory(),
             slot,
             ModelHopRule(emptySet(), localOnly = false),
+            FakeLocalNetworkAccess(),
         )
             // Short deadlines: if the request were sent, the test fails fast instead of waiting
             // on a server that has nothing queued.
@@ -174,4 +179,28 @@ class KoogTransportFactoryTest {
         assertTrue("$error", causeChain(error).any { it is HopRefusedException })
         assertEquals(0, server.requestCount)
     }
+
+    @Test
+    fun `given Android withholds the local network when a model server never answers then the call says so`() =
+        runBlocking {
+            UnansweredAddress().use { silent ->
+                val base = "http://${silent.authority}"
+                val http = KoogTransportFactory(
+                    KtorKoogHttpClient.Factory(),
+                    slot,
+                    ModelHopRule(setOf(base), localOnly = false),
+                    FakeLocalNetworkAccess(missing = true),
+                ).create(
+                    clientName = "test",
+                    baseUrl = "$base/",
+                    requestTimeoutMillis = 10_000,
+                    connectTimeoutMillis = 400,
+                    socketTimeoutMillis = 10_000,
+                )
+
+                val causes = generateSequence(failingGet(http)) { it.cause }.toList()
+
+                assertTrue("$causes", causes.any { it is LocalNetworkBlockedException })
+            }
+        }
 }

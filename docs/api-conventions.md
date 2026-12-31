@@ -205,12 +205,24 @@ interface Tool {
 - Every network round-trip carries an **explicit deadline applied in our own
   code**: `withTimeoutOrNull` around the call inside `KoogMcpClient` — 60 s for
   a tool call (matching the cloud-LLM budget below), 30 s for the connect
-  handshake. Ktor's `HttpTimeout` plugin is deliberately **not** used: it does
+  handshake. Ktor's `HttpTimeout` plugin is deliberately **not** used for them (it
+  only keeps the socket's read timeout above ours and gives up an unopened
+  connection after 10 s, well before the handshake deadline): it does
   not apply to MCP's SSE-framed response path, so installing it removes the
   engine's own socket timeout without supplying a replacement and leaves the
   call unbounded. `withTimeoutOrNull` rather than `withTimeout`, because a
   timeout surfacing as a `CancellationException` would propagate past the
   tool-error mapping and cancel the entire run.
+- **A connection that did not open is explained, never prevented.** From Android 17
+  on, the system silently drops an app's connections to the local network until the
+  user grants `ACCESS_LOCAL_NETWORK`. Every client the app builds for a server the
+  user names installs `localNetworkDiagnosis` (Ktor) or calls `explain` (OkHttp),
+  which turns such a failure into `LocalNetworkBlockedException`; a new client does
+  the same. The permission is requested only through `LocalNetworkPrompt`, from an
+  action the user started, and the action goes on whatever the answer: traffic
+  through a VPN is not guarded, and an address cannot tell. Ask
+  `LocalNetworkAccess`, never the permission itself — before Android 17 it does not
+  exist and reads as denied.
 - **One server per tool name.** Which server answers a name is decided by one
   rule, `McpToolRouting` in the domain layer, and read everywhere — the agent
   catalogue, `ToolRepository.getRisk`, `executeTool` and the Tools screen. A

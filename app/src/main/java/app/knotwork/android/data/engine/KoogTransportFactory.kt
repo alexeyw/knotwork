@@ -3,6 +3,8 @@ package app.knotwork.android.data.engine
 import ai.koog.http.client.KoogHttpClient
 import ai.koog.http.client.ktor.KtorKoogHttpClient
 import app.knotwork.android.data.engine.retry.RetryAfterSlot
+import app.knotwork.android.data.network.localNetworkDiagnosis
+import app.knotwork.android.domain.repositories.LocalNetworkAccess
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.client.plugins.api.Send
 import io.ktor.client.plugins.api.createClientPlugin
@@ -11,7 +13,7 @@ import kotlinx.serialization.json.Json
 
 /**
  * The transport every Koog model client the app builds runs on: exactly the client Koog's own
- * factory ([delegate]) configures, extended with two things Koog does not do.
+ * factory ([delegate]) configures, extended with three things Koog does not do.
  *
  * - **Every hop is checked before it is sent** against [hopRule] — the first request and each
  *   redirect a server answers with. The address the user entered is judged once, before the
@@ -22,9 +24,11 @@ import kotlinx.serialization.json.Json
  *   an error answer into an exception carrying the status and the body, but not the headers, so
  *   its retry loop never saw it — measured: a provider asking for one second got its retry after
  *   ~120 ms. [app.knotwork.android.data.engine.retry.RetryingCloudLlmClient] reads it.
+ * - **A connection Android blocked is named as such** ([localNetworkDiagnosis]). A server on the
+ *   local network is out of reach until the user allows it, and the block looks like a timeout.
  *
- * Both run in one Ktor send hook. Ktor installs its redirect handling before any plugin of
- * ours, so the hook sits inside it and sees each hop as its own send.
+ * All run in Ktor send hooks. Ktor installs its redirect handling before any plugin of
+ * ours, so a hook sits inside it and sees each hop as its own send.
  *
  * Koog's configuration (base URL, default headers that carry the API key, timeouts, SSE, JSON)
  * is taken as it is and only extended — Ktor's `config` copies a client's installed plugins and
@@ -34,11 +38,14 @@ import kotlinx.serialization.json.Json
  * @property delegate Koog's own factory, shared by every client of the owning factory.
  * @property retryAfter Where this client's error answers leave their `Retry-After`.
  * @property hopRule Where this client's requests may go, taken when the client is built.
+ * @property localNetwork Whether Android lets the app reach the local network, asked when a
+ *   connection did not open.
  */
 class KoogTransportFactory(
     private val delegate: KtorKoogHttpClient.Factory,
     private val retryAfter: RetryAfterSlot,
     private val hopRule: ModelHopRule,
+    private val localNetwork: LocalNetworkAccess,
 ) : KoogHttpClient.Factory {
 
     override fun create(
@@ -63,6 +70,7 @@ class KoogTransportFactory(
         )
         return KtorKoogHttpClient(clientName, logger, configured.ktorClient) {
             install(transportChecks(hopRule, retryAfter))
+            install(localNetworkDiagnosis(localNetwork))
         }
     }
 

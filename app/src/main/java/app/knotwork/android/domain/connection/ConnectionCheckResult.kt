@@ -101,6 +101,13 @@ sealed interface ConnectionFailure {
     data class ConnectTimeout(val after: Duration) : ConnectionFailure
 
     /**
+     * No connection, to an address on the local network, while Android had not allowed the app to
+     * reach any device there — see
+     * [LocalNetworkAccess][app.knotwork.android.domain.repositories.LocalNetworkAccess].
+     */
+    data object LocalNetworkBlocked : ConnectionFailure
+
+    /**
      * Connected, then nothing arrived for the read deadline.
      *
      * @property after The deadline that ran out.

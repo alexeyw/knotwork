@@ -66,6 +66,7 @@
     <string name="settings_test_label">Probar la conexión</string>
     <string name="settings_test_run">Probar</string>
     <string name="settings_test_cancel">Cancelar</string>
+    <string name="settings_test_open_settings">Abrir configuración</string>
     <string name="settings_test_again">Volver a probar</string>
     <string name="settings_test_idle_provider">Pide la lista de modelos. No envía ningún prompt ni gasta tokens.</string>
     <string name="settings_test_idle_mcp">Se conecta con los valores de arriba y obtiene la lista de herramientas. No guarda nada.</string>
@@ -105,6 +106,7 @@
     <string name="settings_test_failed_dns">No se encuentra %1$s. Revisa cómo está escrita la dirección.</string>
     <string name="settings_test_failed_offline">No se puede conectar con %1$s. Comprueba que este teléfono tiene conexión y vuelve a probar.</string>
     <string name="settings_test_failed_conn_refused">%1$s rechazó la conexión. Comprueba que el servidor está en marcha y escucha en ese puerto.</string>
+    <string name="settings_test_failed_local_network">Sin conexión con %1$s: está en tu red local y Android no ha permitido que Knotwork acceda a ella. Permite «Dispositivos cercanos» en la configuración de la app y vuelve a intentarlo.</string>
     <string name="settings_test_failed_timeout">%1$s no respondió en %2$d s. Comprueba que está en marcha y que se puede acceder a él desde este teléfono.</string>
     <string name="settings_test_failed_silence">%1$s se conectó y luego no envió nada durante %2$d s. Reinicia el servidor y vuelve a probar.</string>
     <string name="settings_test_failed_other">Respuesta inesperada (%1$d): «%2$s». Comprueba que la dirección es la de la API y no una página web, o escribe abajo el ID del modelo.</string>

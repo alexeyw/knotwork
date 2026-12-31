@@ -457,6 +457,13 @@ class NetworkEgressInventoryKonsistTest {
                 Egress.None("reads the status and the requested wait of a failed call; sends nothing"),
             "$MAIN/data/engine/KoogProviderConnectionChecker.kt" to
                 Egress.Opens("3.1", Indicator.RecordsItself),
+            "$MAIN/data/network/AndroidLocalNetworkAccess.kt" to
+                Egress.None(
+                    "asks the system resolver for the address of a host the user entered, as connecting to it " +
+                        "does; opens no connection",
+                ),
+            "$MAIN/data/network/LocalNetworkBlockedException.kt" to
+                Egress.None("a client plugin that names the cause of a request that failed; starts none"),
             "$MAIN/data/network/ConnectionFailureClassifier.kt" to
                 Egress.None("names the cause of a connection check that already failed; sends nothing"),
             "$MAIN/domain/engine/executors/CloudLlmNodeExecutor.kt" to

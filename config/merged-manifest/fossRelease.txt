@@ -19,6 +19,7 @@
 # ── Permissions the app requests ─────────────────────────────────────────────
 uses-permission android.permission.ACCESS_COARSE_LOCATION
 uses-permission android.permission.ACCESS_FINE_LOCATION
+uses-permission android.permission.ACCESS_LOCAL_NETWORK
 uses-permission android.permission.ACCESS_NETWORK_STATE
 uses-permission android.permission.EXECUTE_APP_FUNCTIONS
 uses-permission android.permission.FOREGROUND_SERVICE

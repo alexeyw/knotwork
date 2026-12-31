@@ -26,6 +26,18 @@ details.
 
 ### Fixed
 
+- **Servers on your local network work on Android 17.** Android 17 lets an app
+  reach devices on the local network only with a permission, and Knotwork did
+  not ask for it: every connection to an MCP server, Ollama or an
+  OpenAI-compatible server at home ended in a timeout, by address or by a name
+  that points to one. The app now asks when you test, save or refresh such a
+  server. If the access is refused, the test, the server's row, a model step and
+  `http_request` say so, and the test row opens the app's settings.
+  ([#649](https://github.com/alexeyw/knotwork/issues/649))
+- **An MCP address nothing answers at is reported as that, after 10 seconds.**
+  It took 30, and the message said that the server had accepted the connection
+  but did not finish the MCP handshake.
+  ([#649](https://github.com/alexeyw/knotwork/issues/649))
 - **Deleting a model now frees all of its space.** The files the engine caches
   for a model stayed on the phone after the model was deleted: 721 MB for
   LFM2.5 1.2B and 788 MB for Gemma 4 E2B when they ran on the CPU. They now go

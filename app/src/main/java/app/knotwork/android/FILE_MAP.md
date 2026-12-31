@@ -245,6 +245,7 @@ Only Kotlin files appear inside the generated blocks.
     - `McpHandshakeTimeoutException.kt` - An MCP server accepted the connection and did not complete the handshake within `after`.
     - `McpSessionExpiredException.kt` - The MCP server answered a request with `404 Not Found` for the session the request was sent in: the server has closed that session, and the request was refused without being run.
   - `network/` - Network handling.
+    - `AndroidLocalNetworkAccess.kt` - `LocalNetworkAccess` from the platform: the Android version, the permission, and the addresses the host resolves to, judged by `LocalNetworkAddress`.
     - `AndroidModelDownloadManager.kt` - `ModelDownloadManager` impl over WorkManager: enqueues a unique-per-file `ModelDownloadWorker` (KEEP, so re-entering a screen attaches instead of starting a second copy) and projects `WorkInfo` onto `DownloadState`; `cancelDownload` cancels that unique work. `observeDownload` / `observeActiveDownload` are the observe-only entry points a returning screen uses to re-attach (the file name travels as a work **tag**, since `WorkInfo` exposes tags but not input data) — they never enqueue. A cancelled download ends the stream with no terminal state.
     - `CleartextGuardInterceptor.kt` - OkHttp interceptor refusing unencrypted requests to public hosts on the shared client (`http_request`, model downloads, Hugging Face discovery). The manifest permits cleartext app-wide because Android cannot express "any private-LAN address"; this restores the public-host half of that protection in app code, per request, so a redirect cannot downgrade an https call mid-flight.
     - `ConnectionFailureClassifier.kt` - Names what went wrong when a connection check that sent a request failed.
@@ -253,6 +254,7 @@ Only Kotlin files appear inside the generated blocks.
       - `HuggingFaceBaseUrl.kt` - `@Qualifier` for the injected Hub base URL (production = public Hub; tests = mock server).
       - `HuggingFaceDto.kt` - `@Serializable` wire DTOs (`HfModelDto`/`HfSiblingDto`/`HfCardDataDto`) shared by the list and detail endpoints; `gated` decoded as an opaque `JsonElement`.
       - `HuggingFaceModelApi.kt` - Raw-OkHttp + `kotlinx.serialization` client: `GET /api/models?author=litert-community&full=true` (list/search) and `GET /api/models/{repoId}?blobs=true` (detail with file sizes). Host injected via `@HuggingFaceBaseUrl`; no token sent (browsing is public); non-2xx → `HuggingFaceApiException`.
+    - `LocalNetworkBlockedException.kt` - A connection to a device on the local network failed while Android had not allowed the app to reach any (`LocalNetworkAccess`).
     - `ResumableFileDownloader.kt` - The transfer itself: OkHttp streaming with HTTP `Range` resume, writing to a URL-keyed `.part` file that is renamed only on completion (so an interrupted download never passes for an installed model), handling a server that ignores the range (200) or rejects it (416), and reporting whole-percent progress. Owns the path-traversal-safe target resolution (containment through `PathContainment`).
     - `SharedHttpClient.kt` - Builds the app's shared OkHttp client — the one the `http_request` tool, model downloads and Hugging Face discovery go through.
   - `prompt/` - Built-in `PromptVariableProvider` implementations.
@@ -648,6 +650,7 @@ Only Kotlin files appear inside the generated blocks.
     - `GenerationSettings.kt` - How the model generates, and which local model does it: the sampling parameters, the system-prompt prefix, the context window and the voice-input length; the local backend, the breadcrumbs that recover from a backend that crashed during initialisation, the last backend probe; and the Hugging Face token that model downloads use.
     - `IdentityRepository.kt` - Read-only gateway exposing the device-local identity snapshot. Data-layer impl: `IdentityRepositoryImpl`.
     - `LocalModelRepository.kt` - Local model repository interface.
+    - `LocalNetworkAccess.kt` - Whether Android lets the app reach devices on the local network.
     - `LocalToolExecutor.kt` - Strategy interface for executing a single locally-registered agent tool (multibound by name in `LocalToolsModule`).
     - `McpServerRepository.kt` - Per-server gateway interface (`fetchToolList` with 5-min cache + `forceRefresh`, `observeConnectionStatus`, `disconnect`). Data-layer impl: `McpServerRepositoryImpl`.
     - `MemoryHistoryRepository.kt` - The history side of long-term memory: finding the stored chunk a new fact may restate or update, replacing a chunk in place while keeping what it said before, and holding an update of a pinned chunk beside it until the user resolves the pair (*Use the update* / *Keep pinned*, or unpinning, which applies it).
@@ -701,6 +704,7 @@ Only Kotlin files appear inside the generated blocks.
     - `ImageCaptureStore.kt` - Owns the files a camera app writes when the composer takes a photo.
     - `Ipv6Literal.kt` - Reads an IPv6 address literal strictly, and says whether it names this device or a private network.
     - `KMeansClusterer.kt` - Deterministic k-means clusterer over embedding vectors (farthest-first seeding, cosine distance, no randomness). Groups stale memory chunks for `MemoryCompactionUseCase`; `k = max(1, floor(sqrt(N) / 2))`.
+    - `LocalNetworkAddress.kt` - Says whether an IP address belongs to what Android calls the local network — the addresses an app that targets Android 17 may reach only with the `ACCESS_LOCAL_NETWORK` permission.
     - `LocalOnlyPolicy.kt` - Pure policy behind the "Block network from local model" restriction: which model endpoints a request may still reach while the restriction is on.
     - `McpToolRouting.kt` - The one rule for which MCP server answers a tool name.
     - `MemoryAutoExtractionCoordinator.kt` - App-scoped, debounced (30s/session) trigger that runs `MemoryExtractionUseCase` after a pipeline completes; short-circuits when `MemorySettings.autoExtractEnabled` is off, and defers (re-waits a debounce window) while `TaskQueueManager.globalState` shows an active pipeline so it never races a foreground generation on the single-conversation engine. Notified by `ChatHomeViewModel` on the terminal `Completed` state.
@@ -968,6 +972,8 @@ Only Kotlin files appear inside the generated blocks.
       - `JournalExport.kt` - Platform half of the journal export, shared by the trigger journal and the external-request journal: the MIME type and filename stems, the `generatedAt` / filename stamps (the **same** ones `TriggerJournalDumpReceiver` writes, so an adb dump and an in-app export are one document). The share and the SAF write go through `ExportDocumentHandOff.kt`, staging into `TransientCacheDirectory.JOURNAL_EXPORT`.
       - `JournalExportActionHandlers.kt` - `rememberJournalExportHandlers` — the Compose wiring both journal screens use: a `CreateDocument` picker opened with a concrete MIME type, the share sheet, and a snackbar for **every** outcome including the empty-journal save (reported with its count, since the file exists either way). Written once so the two screens cannot word the same operation differently, or drop it silently.
       - `JournalExportDelegate.kt` - The export half of a journal screen's ViewModel: renders the journal on demand and reports what happened.
+      - `LocalNetworkPermissionEffect.kt` - Shows the system's question about the local network whenever `prompt` has one, and hands the answer back.
+      - `LocalNetworkPrompt.kt` - Has the system ask for access to the local network before an action the user started — testing a server, saving one, refreshing one — when that action needs it.
       - `NodeTypeName.kt` - The name of a node type in the interface language — a run reports the type's code (`LITE_RT`), and the task monitor and the metrics screen show its name.
       - `OpenDocumentation.kt` - Opens a registry document in the browser; the single place `BuildConfig.DOCS_REF` is read, so the domain layer holds the path and never the URL.
       - `PickedDocument.kt` - A document the user picked in the system's create-document picker to save something into.

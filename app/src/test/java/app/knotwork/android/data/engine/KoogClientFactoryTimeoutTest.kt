@@ -4,6 +4,7 @@ import ai.koog.http.client.KoogHttpClientException
 import ai.koog.prompt.executor.clients.LLMClientException
 import app.knotwork.android.data.engine.retry.CloudRetryPolicy
 import app.knotwork.android.data.engine.retry.CloudRetryWrapper
+import app.knotwork.android.data.network.FakeLocalNetworkAccess
 import app.knotwork.android.domain.models.CloudProvider
 import app.knotwork.android.domain.repositories.ApiKeyRepository
 import app.knotwork.android.domain.repositories.SettingsRepository
@@ -51,6 +52,7 @@ class KoogClientFactoryTimeoutTest {
             apiKeyRepository = apiKeyRepository,
             modelNetworkGate = ModelNetworkGate(settingsRepository),
             retryWrapper = CloudRetryWrapper(settingsRepository),
+            localNetwork = FakeLocalNetworkAccess(),
         )
     }
 

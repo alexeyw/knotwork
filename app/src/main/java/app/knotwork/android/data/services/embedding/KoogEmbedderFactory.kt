@@ -11,6 +11,7 @@ import app.knotwork.android.data.engine.ModelNetworkGate
 import app.knotwork.android.data.engine.retry.CloudRetryWrapper
 import app.knotwork.android.data.engine.retry.RetryAfterSlot
 import app.knotwork.android.domain.models.CloudProvider
+import app.knotwork.android.domain.repositories.LocalNetworkAccess
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -85,9 +86,14 @@ interface KoogEmbedderFactory {
 class DefaultKoogEmbedderFactory @Inject constructor(
     private val retryWrapper: CloudRetryWrapper,
     private val modelNetworkGate: ModelNetworkGate,
+    private val localNetwork: LocalNetworkAccess,
 ) : KoogEmbedderFactory {
 
     private val httpClientFactory = KtorKoogHttpClient.Factory()
+
+    /** The transport of one client, leaving the `Retry-After` of its error answers in [retryAfter]. */
+    private suspend fun transport(retryAfter: RetryAfterSlot) =
+        KoogTransportFactory(httpClientFactory, retryAfter, modelNetworkGate.hopRule(), localNetwork)
 
     override suspend fun openAiClient(apiKey: String): LLMEmbeddingProviderAPI {
         val retryAfter = RetryAfterSlot()
@@ -95,7 +101,7 @@ class DefaultKoogEmbedderFactory @Inject constructor(
             client = OpenAILLMClient(
                 apiKey = apiKey,
                 settings = OpenAIClientSettings(timeoutConfig = CloudClientTimeouts.CONFIG),
-                httpClientFactory = KoogTransportFactory(httpClientFactory, retryAfter, modelNetworkGate.hopRule()),
+                httpClientFactory = transport(retryAfter),
             ),
             provider = CloudProvider.OPENAI.id,
             retryAfter = retryAfter,
@@ -106,7 +112,7 @@ class DefaultKoogEmbedderFactory @Inject constructor(
         val retryAfter = RetryAfterSlot()
         return retryWrapper.wrap(
             client = OllamaClient(
-                httpClientFactory = KoogTransportFactory(httpClientFactory, retryAfter, modelNetworkGate.hopRule()),
+                httpClientFactory = transport(retryAfter),
                 baseUrl = baseUrl,
                 timeoutConfig = CloudClientTimeouts.CONFIG,
             ),

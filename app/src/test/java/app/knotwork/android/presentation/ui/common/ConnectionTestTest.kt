@@ -12,6 +12,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.time.Duration.Companion.seconds
@@ -181,5 +182,22 @@ class ConnectionTestTest {
             ConnectionTestState.Finished(ConnectionCheckResult.Failed("h", ConnectionFailure.Other("unexpected"))),
             row.state.value,
         )
+    }
+
+    @Test
+    fun `given a result when it is dismissed then the row is idle, and a running check is left alone`() = runTest {
+        val row = test()
+        row.onInputs("ok", refusal = null)
+        row.start("h") { ConnectionCheckResult.Failed("h", ConnectionFailure.LocalNetworkBlocked) }
+        val running = row.state.value
+        row.dismissResult()
+        assertEquals(running, row.state.value)
+        advanceUntilIdle()
+        assertTrue(row.state.value.isLocalNetworkBlocked)
+
+        row.dismissResult()
+
+        assertEquals(ConnectionTestState.Idle, row.state.value)
+        assertFalse(row.state.value.isLocalNetworkBlocked)
     }
 }

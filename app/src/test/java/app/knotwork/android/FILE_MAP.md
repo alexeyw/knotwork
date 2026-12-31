@@ -183,12 +183,16 @@ Only Kotlin files appear inside the generated blocks.
     - `McpConnectionPoolTest.kt` - Unit tests for `McpConnectionPool` — the single owner of live MCP connections.
     - `McpServerClosedSessionTest.kt` - An MCP server may close a Streamable-HTTP session at any time, and MCP Kotlin SDK 0.16.0 servers do after 30 minutes without requests.
   - `network/` - Tests for the OkHttp guards, the download path and the Hugging Face client.
+    - `AndroidLocalNetworkAccessTest.kt` - `AndroidLocalNetworkAccess`: when an address needs the permission, and when it does not.
     - `AndroidModelDownloadManagerTest.kt` - Tests for AndroidModelDownloadManager.
     - `ConnectionFailureClassifierTest.kt` - Unit tests for `ConnectionFailureClassifier`.
+    - `FakeLocalNetworkAccess.kt` - `LocalNetworkAccess` with a fixed answer that remembers what it was asked about.
     - `huggingface/` - Tests for the Hugging Face Hub client.
       - `HuggingFaceModelApiTest.kt` - Unit tests for `HuggingFaceModelApi`'s part in the More tab's privacy indicator.
+    - `LocalNetworkBlockedExceptionTest.kt` - The cause behind a connection that did not open: `explain`, and the Ktor plugin that applies it.
     - `ResumableFileDownloaderTest.kt` - Covers the streaming downloader, with the weight on the paths that only matter once a transfer can be interrupted: resuming a partial file, refusing to resume when that would corrupt the result, and never letting an unfinished transfer sit at the final file name where it would pass for an installed model.
     - `SharedHttpClientTest.kt` - The shared client's cleartext guard sees **every hop**, redirects included.
+    - `UnansweredAddress.kt` - A loopback port that never answers a connect request: a listener that accepts nothing, with its queue filled, so the system drops what comes next.
   - `prompt/` - Tests for the built-in `PromptVariableProvider` implementations.
     - `DateVariableProviderTest.kt` - Unit tests for `DateVariableProvider`.
     - `DeviceVariableProviderTest.kt` - `DeviceVariableProvider`: the `$DEVICE` descriptor, whose format a run header shares through `DeviceVariableProvider.describe`.
@@ -444,6 +448,7 @@ Only Kotlin files appear inside the generated blocks.
     - `HttpRequestPolicyTest.kt` - Unit tests for `HttpRequestPolicy` — the pure security policy behind the `http_request` tool.
     - `Ipv6LiteralTest.kt` - Unit tests for `Ipv6Literal` — the strict reading of an IPv6 address and the three ranges the app treats as this device or a private network.
     - `KMeansClustererTest.kt` - Unit tests for `KMeansClusterer`.
+    - `LocalNetworkAddressTest.kt` - `LocalNetworkAddress` at both edges of every range Android documents as the local network.
     - `LocalOnlyPolicyTest.kt` - Unit tests for `LocalOnlyPolicy` — which model endpoints stay reachable while "Block network from local model" is on.
     - `McpToolRoutingTest.kt` - Pins the one rule for which MCP server answers a tool name: a device tool wins, then the first server in the user's order with the name switched on.
     - `MemoryAutoExtractionCoordinatorTest.kt` - Unit tests for `MemoryAutoExtractionCoordinator`.
@@ -675,6 +680,8 @@ Only Kotlin files appear inside the generated blocks.
       - `FakePickedDocument.kt` - A `PickedDocument` for tests of the save-to-file points: it records what was written into it, whether its stream was closed, and whether it was asked to delete itself.
       - `JournalExportDelegateTest.kt` - Behaviour of the shared journal-export half of the two journal ViewModels.
       - `JournalExportShareTest.kt` - The share half of the journal export — the part that touches the platform and therefore cannot be reached from the delegate's own tests.
+      - `LocalNetworkPermissionScreensTest.kt` - Every screen whose ViewModel asks for the local network shows the system's question and hands the answer back.
+      - `LocalNetworkPromptTest.kt` - `LocalNetworkPrompt`: an action waits for the user's answer, and only when it has to.
       - `NodeTypeNameTest.kt` - A node type is named in the interface language: a run reports the type's code, and the task monitor and the metrics screen used to show the code itself.
       - `PickedDocumentTest.kt` - `ContentResolverPickedDocument` and `discardUnwritten`: a provider's refusal to open or to delete is an answer, never a crash; a document already gone counts as removed; and a document the provider will not delete is named, so the user can find the empty file.
       - `RunTerminationCopyMapperTest.kt` - Guards the single vocabulary of a stopped run.

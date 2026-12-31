@@ -29,12 +29,17 @@ import app.knotwork.android.domain.engine.CloudModelInUse
 import app.knotwork.android.domain.models.CloudProvider
 import app.knotwork.android.domain.models.ProviderId
 import app.knotwork.android.domain.repositories.ApiKeyRepository
+import app.knotwork.android.domain.repositories.LocalNetworkAccess
 import app.knotwork.android.domain.repositories.NetworkSettings
 import app.knotwork.android.domain.services.CleartextPolicy
 import app.knotwork.android.presentation.ui.common.ConnectionTest
 import app.knotwork.android.presentation.ui.common.ConnectionTestState
+import app.knotwork.android.presentation.ui.common.LocalNetworkPermissionEffect
+import app.knotwork.android.presentation.ui.common.LocalNetworkPrompt
 import app.knotwork.android.presentation.ui.common.TestSubject
 import app.knotwork.android.presentation.ui.common.elapsedSecondsOf
+import app.knotwork.android.presentation.ui.common.isLocalNetworkBlocked
+import app.knotwork.android.presentation.ui.common.openAppSettings
 import app.knotwork.android.presentation.ui.common.toTestProbeUi
 import app.knotwork.design.screens.settings.CleartextConsentUi
 import app.knotwork.design.screens.settings.CloudRetryViewState
@@ -93,6 +98,8 @@ fun ProviderDetailScreen(
     // first frame, which would otherwise draw a typed field where the list belongs.
     val offeredModels = remember(providerId) { viewModel.offeredModels(providerId) }
 
+    LocalNetworkPermissionEffect(viewModel.localNetworkPrompt)
+
     CompositionLocalProvider(LocalSettingsHints provides hints) {
         ProviderDetailContent(
             state = uiState.toViewState(providerId, context, offeredModels, test, elapsedSeconds),
@@ -105,7 +112,14 @@ fun ProviderDetailScreen(
                 onApproveCleartextOrigin = viewModel::approveCleartextOrigin,
                 onRetryAttemptsChange = viewModel::updateCloudRetryMaxAttempts,
                 onRetryDelayChange = viewModel::updateCloudRetryBaseDelayMs,
-                onTestRun = viewModel::startConnectionTest,
+                onTestRun = {
+                    if (test.isLocalNetworkBlocked) {
+                        viewModel.onLeaveForAppSettings()
+                        context.openAppSettings()
+                    } else {
+                        viewModel.startConnectionTest()
+                    }
+                },
                 onTestCancel = viewModel::cancelConnectionTest,
                 onChooseModel = viewModel::openModelSheet,
                 onModelSheetDismiss = viewModel::closeModelSheet,
@@ -441,6 +455,7 @@ class ProviderDetailViewModel @Inject constructor(
     private val networkSettings: NetworkSettings,
     private val connectionChecker: ProviderConnectionChecker,
     private val modelCatalog: CloudModelCatalog,
+    localNetworkAccess: LocalNetworkAccess,
     timeSource: TimeSource.WithComparableMarks,
 ) : ViewModel() {
 
@@ -448,6 +463,9 @@ class ProviderDetailViewModel @Inject constructor(
     val uiState: StateFlow<ProviderDetailUiState> = _uiState.asStateFlow()
 
     private val connectionTest = ConnectionTest(viewModelScope, timeSource)
+
+    /** Asks for the local network before a test of a server there. */
+    val localNetworkPrompt = LocalNetworkPrompt(localNetworkAccess)
 
     /**
      * The Test connection row: disabled with a reason, idle, running since a moment, or finished
@@ -590,7 +608,15 @@ class ProviderDetailViewModel @Inject constructor(
         val provider = boundProvider ?: return
         val draft = _uiState.value.connectionDraft()
         val host = connectionChecker.destination(provider, draft.baseUrl) ?: return
-        connectionTest.start(host) { connectionChecker.check(provider, draft) }
+        connectionTest.start(host) {
+            if (provider.usesBaseUrl) localNetworkPrompt.askIfNeeded(draft.baseUrl.orEmpty().trim())
+            connectionChecker.check(provider, draft)
+        }
+    }
+
+    /** The user goes to Android settings over the test's result; the row is idle when they return. */
+    fun onLeaveForAppSettings() {
+        connectionTest.dismissResult()
     }
 
     /** Cancels a running Test connection; the row goes back to idle. */

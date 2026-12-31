@@ -1,5 +1,6 @@
 package app.knotwork.android.data.mcp
 
+import app.knotwork.android.data.network.FakeLocalNetworkAccess
 import app.knotwork.android.data.repositories.McpServerRepositoryImpl
 import app.knotwork.android.data.repositories.ToolRepositoryImpl
 import app.knotwork.android.data.tools.local.LocalAppFunctionManager
@@ -194,7 +195,11 @@ class McpServerClosedSessionTest {
     private fun paths(config: McpServerConfig): Paths {
         val toolSettings = toolSettings(config)
         val networkSettings = networkSettings(config)
-        val pool = McpConnectionPool(KoogMcpClientFactory(mockk(relaxed = true), toolSettings), networkSettings)
+        val pool =
+            McpConnectionPool(
+                KoogMcpClientFactory(mockk(relaxed = true), toolSettings, FakeLocalNetworkAccess()),
+                networkSettings,
+            )
         val appFunctions: LocalAppFunctionManager = mockk()
         coEvery { appFunctions.getAvailableFunctions() } returns emptyList()
         coEvery { appFunctions.isDiscovered(any()) } returns false

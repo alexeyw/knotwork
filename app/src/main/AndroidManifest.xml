@@ -4,6 +4,10 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Android 17+: without it the system silently drops every connection an app that targets
+         that version makes to the local network. Asked for only when the user tests, saves or
+         refreshes a server whose address is there; unknown to earlier versions, which ignore it. -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
     <!-- Optional: only requested when the user scopes a Wi-Fi trigger to specific
          network names (SSIDs). Reading the connected Wi-Fi SSID requires fine
          location on modern Android; without the grant, SSID-scoped triggers simply

@@ -214,4 +214,19 @@ class TestSubjectTest {
             failed(ConnectionFailure.Other("Trust anchor not found"), own),
         )
     }
+
+    @Test
+    fun `given Android withholds the local network then the row says what to allow and offers the settings`() {
+        val row = ConnectionTestState.Finished(
+            ConnectionCheckResult.Failed("192.168.1.20", ConnectionFailure.LocalNetworkBlocked),
+        ).ui(TestSubject.Mcp)
+
+        assertEquals(
+            "No connection to 192.168.1.20: it is on your local network, and Android has not allowed Knotwork to " +
+                "reach it. Allow “Nearby devices” in the app’s settings, then try again.",
+            row.status,
+        )
+        assertEquals("Open settings", row.actionLabel)
+        assertEquals(TestProbeTone.Failed, row.tone)
+    }
 }

@@ -1288,7 +1288,22 @@ above the call deadline rather than left to the engine. And it must be
 whole run down instead of failing one call. Ktor's `HttpTimeout` plugin is not
 an alternative here — it does not apply to MCP's SSE-framed response path, so
 installing it removes the engine's own socket timeout without supplying a
-replacement.
+replacement. It is installed for two other limits: that socket floor, and the
+**10 s** for opening the connection. The latter has to end well before the
+handshake deadline, which starts first: with the two equal, an address nothing
+answered at was reported as a server that accepted the connection and went quiet.
+
+**Local network access.** From Android 17 on, the system silently drops an app's
+connections to the local network until the user grants `ACCESS_LOCAL_NETWORK`.
+`LocalNetworkAccess` (domain; `AndroidLocalNetworkAccess` in `data/network`) says
+whether an address needs that permission and lacks it — by the addresses its host
+resolves to, so a public name pointing at a machine at home counts. It is asked
+in two places. A settings screen asks it before an action the user started
+(`LocalNetworkPrompt`) and shows the system's question. A client asks it after a
+connection did not open, to name the cause: `localNetworkDiagnosis`, a Ktor
+plugin in the MCP client and in every model client, and `explain` in
+`http_request`. No request is held back beforehand: traffic through a VPN is not
+guarded, and an address cannot tell whether it goes through one.
 
 The call deadline is backed by a second, independent limit one level up:
 `TaskQueueManagerImpl` is a single serial worker, so an unbounded call does not

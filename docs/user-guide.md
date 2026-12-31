@@ -2065,13 +2065,48 @@ connects with the values on the form, lists the server's tools and disconnects
 number of tools, or with what went wrong: credentials rejected, an address that
 answers but not as an MCP server (the path is often `/mcp` or `/sse`), a server
 that accepted the connection but did not finish the MCP handshake in 30 seconds,
-or a host or port that cannot be reached.
+an address where nothing answered in 10 seconds, a host or port that cannot be
+reached, or a local network Android has closed to the app (see *Servers on your
+local network*).
 
 MCP connections open lazily — the app only contacts the server when
 a tool from it is needed — and they are wrapped in error-handling
 so an unreachable server does not crash the chat. If a tool that
 relied on an MCP server stops responding, you will see an error
 event in the console rather than a silent failure.
+
+#### Servers on your local network
+
+From Android 17 on, an app needs your permission to reach devices on the network
+your phone is connected to. Android names it **Nearby devices**. Without it,
+Android drops the connection and tells the app nothing, so the server looks as if
+it never answered.
+
+Knotwork asks when you need it: when you press **Test connection**, save an MCP
+server or refresh its row, and the server's address is on your network. An
+address such as `192.168.1.42`, a name ending in `.local`, and an ordinary name
+that points to a machine at home all count. The question comes from Android, and
+the app connects only to the servers you entered; it does not search the network.
+
+If you refuse, the server is still saved, and the connection is still tried: a
+server you reach through a VPN does not need the permission. When it cannot get
+through, the test says that Android has not allowed the access, and its button
+becomes **Open settings**. There, allow **Nearby devices** under the app's
+permissions. Android stops showing the question after you refuse it twice, so
+from then on this is the only way.
+
+The same holds for every connection to your own network: Ollama, an
+OpenAI-compatible server and the addresses you allowed for `http_request`. A run
+never asks, because it may have no screen to ask on. A model or `http_request`
+step that is stopped this way names the reason in the console. An MCP server that
+cannot be reached is left out of the run, and its row on the **Tools** screen
+names the reason. If you use a local address only for `http_request`, or paste a
+**Custom Model URL** that points to a machine at home, allow **Nearby devices** in
+Android's settings yourself: the app does not ask there.
+
+One case the app does not recognise: a device you address by a public IPv6
+address of your own network. Android guards it too, but the app cannot tell it
+from a server on the internet and reports that nothing answered.
 
 #### When a server ends the session
 
@@ -2130,14 +2165,16 @@ on-device model gets less: at most the **Single read budget** of it.
 
 #### How long a server is given to answer
 
-Two deadlines apply, and neither is adjustable:
+Three deadlines apply, and none is adjustable:
 
+- **Opening the connection** — 10 seconds. An address nothing answers at fails
+  then.
 - **Connecting** — 30 seconds for the handshake. A server that accepts
   the connection and then goes quiet fails outright, instead of leaving
   its row stuck on *connecting…* forever.
 - **A tool call** — 60 seconds. Past that the call is abandoned.
 
-Either breach is reported as a **failed tool call**, not as a failed
+Any breach is reported as a **failed tool call**, not as a failed
 run: the console shows the error, the agent is told the tool did not
 answer, and the pipeline continues and can try something else. One
 unresponsive server also cannot hold up work in your other chats — a
@@ -2149,6 +2186,7 @@ queue behind it.
 | What you see | What it means |
 |---|---|
 | *…did not complete the handshake within 30s* | The address answered but never finished the MCP handshake. Usually a wrong URL path, or a server expecting the other transport. |
+| *Could not reach …: Android has not allowed Knotwork to connect to devices on the local network* | The server is on your own network and the **Nearby devices** permission is missing. See *Servers on your local network*. |
 | *MCP tool … did not respond within 60s* | The call hit the deadline above. The server may still be working on it; nothing was cancelled on its side. |
 | *Tool … not found across active providers* | No connected server publishes a tool by that name. Read the tool-count note above before concluding the server is broken. |
 | *MCP client is not connected; cannot execute …* | The connection dropped between planning the call and making it. This is deliberately worded differently from *not found*, because the tool does exist — trying again normally reconnects. |
@@ -2842,7 +2880,9 @@ screen.
   to do: a rejected key, nothing at the address (most often a missing `/v1`),
   a rate limit and how long the provider asked to wait, a server error, a host
   that does not resolve, a port nothing listens on, a server that did not
-  connect within 30 seconds or went silent for 60.
+  connect within 30 seconds or went silent for 60, or a local network Android has
+  closed to the app (see [Servers on your local
+  network](#servers-on-your-local-network)).
 
 The button is disabled, with the reason, until the test can run: no address,
 an address that is not one, no key for a hosted provider, an unencrypted

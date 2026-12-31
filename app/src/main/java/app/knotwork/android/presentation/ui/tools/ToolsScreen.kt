@@ -18,6 +18,7 @@ import app.knotwork.android.domain.models.McpConnectionStatus
 import app.knotwork.android.domain.models.McpTool
 import app.knotwork.android.domain.models.ToolRisk
 import app.knotwork.android.domain.services.McpToolRouting
+import app.knotwork.android.presentation.ui.common.LocalNetworkPermissionEffect
 import app.knotwork.android.presentation.ui.common.TestSubject
 import app.knotwork.android.presentation.ui.common.failureText
 import app.knotwork.android.presentation.ui.common.openDocumentation
@@ -52,6 +53,8 @@ fun ToolsScreen(
     val context = LocalContext.current
 
     val resources = LocalResources.current
+
+    LocalNetworkPermissionEffect(viewModel.localNetworkPrompt)
 
     val builtInTools by remember(uiState, resources) {
         derivedStateOf {

@@ -1,8 +1,10 @@
 package app.knotwork.android.presentation.ui.tools
 
 import androidx.lifecycle.SavedStateHandle
+import app.knotwork.android.data.network.FakeLocalNetworkAccess
 import app.knotwork.android.domain.connection.AddressRefusal
 import app.knotwork.android.domain.connection.ConnectionCheckResult
+import app.knotwork.android.domain.connection.ConnectionFailure
 import app.knotwork.android.domain.connection.ConnectionRefusal
 import app.knotwork.android.domain.connection.McpConnectionChecker
 import app.knotwork.android.domain.models.McpAuth
@@ -11,6 +13,7 @@ import app.knotwork.android.domain.models.McpTransport
 import app.knotwork.android.domain.models.UpdateMcpServerResult
 import app.knotwork.android.domain.repositories.SettingsRepository
 import app.knotwork.android.presentation.ui.common.ConnectionTestState
+import app.knotwork.android.presentation.ui.common.isLocalNetworkBlocked
 import app.knotwork.design.screens.tools.McpAuthSelector
 import app.knotwork.design.screens.tools.McpHeaderRow
 import app.knotwork.design.screens.tools.McpTransportOption
@@ -43,6 +46,8 @@ class McpServerConfigViewModelTest {
     private val mcpServersFlow = MutableStateFlow<List<McpServerConfig>>(emptyList())
     private val approvedOriginsFlow = MutableStateFlow<Set<String>>(emptySet())
 
+    private val localNetwork = FakeLocalNetworkAccess()
+
     private val testDispatcher = StandardTestDispatcher()
 
     @Before
@@ -67,6 +72,7 @@ class McpServerConfigViewModelTest {
         toolSettings = settings,
         networkSettings = settings,
         connectionChecker = checker,
+        localNetworkAccess = localNetwork,
         timeSource = TestTimeSource(),
     )
 
@@ -453,5 +459,47 @@ class McpServerConfigViewModelTest {
 
             assertTrue("$afterRename", afterRename is ConnectionTestState.Finished)
             assertEquals(ConnectionTestState.Idle, viewModel.connectionTestState.value)
+        }
+
+    @Test
+    fun `given a server on the local network when Test is pressed then it waits for the system's question`() = runTest {
+        localNetwork.missing = true
+        val checker = mockk<McpConnectionChecker>()
+        coEvery { checker.check(any()) } returns
+            ConnectionCheckResult.Failed("192.168.1.20", ConnectionFailure.LocalNetworkBlocked)
+        val viewModel = vm(checker = checker)
+        viewModel.onUrlChange("https://192.168.1.20/mcp")
+        advanceUntilIdle()
+
+        viewModel.onTestConnection()
+        advanceUntilIdle()
+        assertNotNull(viewModel.localNetworkPrompt.question.value)
+        coVerify(exactly = 0) { checker.check(any()) }
+        viewModel.localNetworkPrompt.onAnswered()
+        advanceUntilIdle()
+
+        // Checked whatever the answer was: the block does not cover a VPN.
+        coVerify(exactly = 1) { checker.check(any()) }
+        assertTrue(viewModel.connectionTestState.value.isLocalNetworkBlocked)
+        viewModel.onLeaveForAppSettings()
+        assertEquals(ConnectionTestState.Idle, viewModel.connectionTestState.value)
+    }
+
+    @Test
+    fun `given a server on the local network when saved then the question comes first and the server is kept`() =
+        runTest {
+            localNetwork.missing = true
+            val viewModel = vm()
+            viewModel.onUrlChange("https://192.168.1.20/mcp")
+            advanceUntilIdle()
+
+            viewModel.onSubmit()
+            advanceUntilIdle()
+            assertNotNull(viewModel.localNetworkPrompt.question.value)
+            coVerify(exactly = 0) { settings.addMcpServer(any()) }
+            viewModel.localNetworkPrompt.onAnswered()
+            advanceUntilIdle()
+
+            coVerify(exactly = 1) { settings.addMcpServer(match { it.url == "https://192.168.1.20/mcp" }) }
         }
 }

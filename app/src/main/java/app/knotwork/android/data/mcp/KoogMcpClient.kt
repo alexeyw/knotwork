@@ -9,11 +9,13 @@ import ai.koog.agents.mcp.metadata.McpServerInfo
 import ai.koog.serialization.kotlinx.KotlinxSerializer
 import ai.koog.serialization.kotlinx.toKoogJSONObject
 import androidx.annotation.VisibleForTesting
+import app.knotwork.android.data.network.localNetworkDiagnosis
 import app.knotwork.android.domain.constants.SettingsDefaults
 import app.knotwork.android.domain.models.AgentTool
 import app.knotwork.android.domain.models.McpAuth
 import app.knotwork.android.domain.models.McpServerConfig
 import app.knotwork.android.domain.models.McpTransport
+import app.knotwork.android.domain.repositories.LocalNetworkAccess
 import app.knotwork.android.domain.repositories.NetworkActivityTracker
 import app.knotwork.android.domain.repositories.ToolSettings
 import io.ktor.client.HttpClient
@@ -78,12 +80,15 @@ import kotlin.time.Duration.Companion.milliseconds
  * not this client's: the pool is what every caller shares.
  *
  * @param networkActivityTracker feeds the privacy indicator; `null` in tests.
+ * @param localNetwork whether Android lets the app reach the local network, asked when a
+ *   connection did not open so that the failure names the cause; `null` in tests.
  * @param resultByteBudget reads the current result budget, in UTF-8 bytes, on
  *   every call, so a change to the setting applies to the next call.
  */
 @OptIn(ai.koog.agents.core.tools.annotations.InternalAgentToolsApi::class)
 class KoogMcpClient(
     private val networkActivityTracker: NetworkActivityTracker? = null,
+    private val localNetwork: LocalNetworkAccess? = null,
     private val resultByteBudget: suspend () -> Long = { SettingsDefaults.HTTP_TOOL_MAX_RESPONSE_BYTES_DEFAULT },
 ) : McpClient {
 
@@ -165,6 +170,10 @@ class KoogMcpClient(
     @VisibleForTesting
     internal var connectTimeoutMs: Long = CONNECT_TIMEOUT_MS
 
+    /** Deadline for opening the connection itself, in milliseconds. See [SOCKET_CONNECT_TIMEOUT_MS]. */
+    @VisibleForTesting
+    internal var socketConnectTimeoutMs: Long = SOCKET_CONNECT_TIMEOUT_MS
+
     /**
      * Connects to the MCP server described by [config]. Branches on
      * [McpServerConfig.transport]:
@@ -229,8 +238,12 @@ class KoogMcpClient(
                     // [executeTool]; this only stops the socket undercutting it.
                     install(HttpTimeout) {
                         socketTimeoutMillis = toolCallTimeoutMs + SOCKET_TIMEOUT_SLACK_MS
-                        connectTimeoutMillis = connectTimeoutMs
+                        // Shorter than the handshake's deadline below, which starts first: with
+                        // the two equal, a server that never answered was reported as one that
+                        // accepted the connection and then went quiet.
+                        connectTimeoutMillis = socketConnectTimeoutMs
                     }
+                    localNetwork?.let { install(localNetworkDiagnosis(it)) }
                     if (composedHeaders.isNotEmpty()) {
                         defaultRequest {
                             composedHeaders.forEach { (key, value) -> headers.append(key, value) }
@@ -624,6 +637,15 @@ class KoogMcpClient(
         internal const val CONNECT_TIMEOUT_MS = 30_000L
 
         /**
+         * Default deadline for opening the connection, before a byte of MCP is exchanged. A
+         * third of [CONNECT_TIMEOUT_MS], so an address nothing answers at is told apart from a
+         * server that accepts and never finishes the handshake — and a person waits a third of
+         * the time for it. Long enough for the system's first three repeats of a lost connect
+         * request (after 1, 3 and 7 seconds).
+         */
+        internal const val SOCKET_CONNECT_TIMEOUT_MS = 10_000L
+
+        /**
          * How far the socket read timeout sits above [TOOL_CALL_TIMEOUT_MS], so
          * a slow-but-alive server is ended by our deadline with its own error
          * text rather than by a lower-level socket error five seconds earlier.
@@ -801,6 +823,7 @@ class KoogMcpClient(
 class KoogMcpClientFactory @Inject constructor(
     private val networkActivityTracker: NetworkActivityTracker,
     private val toolSettings: ToolSettings,
+    private val localNetwork: LocalNetworkAccess,
 ) : McpClientFactory {
     /**
      * Creates a new instance of [KoogMcpClient]. Each instance carries the
@@ -812,6 +835,7 @@ class KoogMcpClientFactory @Inject constructor(
      */
     override fun create(): McpClient = KoogMcpClient(
         networkActivityTracker = networkActivityTracker,
+        localNetwork = localNetwork,
         resultByteBudget = {
             toolSettings.httpToolMaxResponseBytes.firstOrNull()
                 ?: SettingsDefaults.HTTP_TOOL_MAX_RESPONSE_BYTES_DEFAULT

@@ -96,6 +96,7 @@
     <string name="settings_test_label">Test connection</string>
     <string name="settings_test_run">Test</string>
     <string name="settings_test_cancel">Cancel</string>
+    <string name="settings_test_open_settings">Open settings</string>
     <string name="settings_test_again">Test again</string>
     <string name="settings_test_idle_provider">Asks for the model list. Sends no prompt and spends no tokens.</string>
     <string name="settings_test_idle_mcp">Connects with the values above and lists the tools. Saves nothing.</string>
@@ -133,6 +134,7 @@
     <string name="settings_test_failed_dns">Can’t find %1$s. Check the spelling of the address.</string>
     <string name="settings_test_failed_offline">Can’t reach %1$s. Check that this phone is online, then test again.</string>
     <string name="settings_test_failed_conn_refused">%1$s refused the connection. Check that the server is running and listening on that port.</string>
+    <string name="settings_test_failed_local_network">No connection to %1$s: it is on your local network, and Android has not allowed Knotwork to reach it. Allow “Nearby devices” in the app’s settings, then try again.</string>
     <string name="settings_test_failed_timeout">No answer from %1$s in %2$d s. Check that it is running and reachable from this phone.</string>
     <string name="settings_test_failed_silence">%1$s connected, then sent nothing for %2$d s. Restart the server, then test again.</string>
     <string name="settings_test_failed_other">Unexpected answer (%1$d): “%2$s”. Check that the address is the API, not a web page — or type the model id below.</string>
