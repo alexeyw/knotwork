@@ -66,6 +66,8 @@ class CloudStreamEndCallersGuardTest {
         val FORWARDERS = setOf(
             // The retry wrapper around every cloud client.
             "RetryingCloudLlmClient.kt",
+            // Koog's Anthropic client with the model's answer limit added to the request.
+            "AnthropicClients.kt",
         )
 
         /** Every file that turns a cloud stream into an answer. */

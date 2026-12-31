@@ -276,6 +276,16 @@ interface Tool {
   in `OpenAiCompatibleClients` — OpenRouter and Groq at fixed addresses, a server
   the user runs at the address they enter (with `/v1`; paths relative to it) and
   with no `Authorization` header when it has no key. No further Koog module.
+- **Claude is asked for an answer as long as the model can write.** Anthropic's
+  API has no default length — every request names `max_tokens` — and Koog's client
+  names 2048 when its caller names nothing. A model's thinking counts towards that
+  number, and an answer that reaches it ends normally, so the first part was taken
+  for the whole. `AnthropicClients` builds the client that sends the model's own
+  limit (`LLModel.maxOutputTokens`) unless the caller names one; build a Claude
+  client only there. `AnthropicAnswerLimitEndToEndTest` reads the number off the
+  request for every Claude model the app offers. The other providers accept a
+  request without the number and apply a default of theirs; neither Koog nor the
+  app names one for them.
 - **A connection check is a run's request without the run.**
   `KoogProviderConnectionChecker` asks for the model list once, on the transport
   and deadlines a run uses — no retry policy, no prompt. OpenAI, Anthropic, Google

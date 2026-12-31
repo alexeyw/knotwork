@@ -33,6 +33,14 @@ details.
 
 ### Fixed
 
+- **Claude's answers no longer stop at 2,048 tokens.** The app did not say how
+  long an answer may be, and the library it calls Claude with then asks for
+  2,048 tokens at most, the model's thinking included. A longer answer broke off
+  there and went on through the pipeline as if it were complete. Claude may now
+  write as much as the model can, 64,000 or 128,000 tokens; you pay for the
+  tokens it writes. A task handed over with `delegate_task` still has 60 seconds:
+  an answer that needs longer now ends with the timeout message instead of
+  arriving cut.
 - **Long-term memory no longer fills up with things you never said about
   yourself.** After a chat that held only questions, the app saved the answers
   or the questions as facts about you: "The capital of France is Paris". It now

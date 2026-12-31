@@ -44,6 +44,7 @@ Only Kotlin files appear inside the generated blocks.
     - `StagedDatabasePreparer.kt` - Makes a staged database ready to replace the app's own.
   - `engine/` - Core LLM and inference engines.
     - `AndroidRunEnvironment.kt` - `RunEnvironment` read from the build and the device.
+    - `AnthropicClients.kt` - Builds the Koog client of Anthropic: Koog's own, except that an answer may be as long as the model can write.
     - `CloudClientTimeouts.kt` - Network deadlines applied to every Koog model client the app builds — the chat clients in `KoogClientFactory` and the embedding clients in `app.knotwork.android.data.services.embedding.DefaultKoogEmbedderFactory`.
     - `KoogClientFactory.kt` - Factory for Koog clients; data-layer impl of `domain/engine/CloudLlmClientFactory`. Every constructed client is retry-wrapped via `CloudRetryWrapper` and carries an explicit `ConnectionTimeoutConfig` (60 s socket / 30 s connect / 900 s request) — the per-read socket value bounds provider silence rather than answer length. `createClient` threads a `CloudRetryListener` for console observability; it is the one entry point for every caller, `delegate_task` included.
     - `KoogCloudLlmModelResolver.kt` - Data-layer impl of `domain/engine/CloudLlmModelResolver`: turns the model `CloudModelCatalog` names for the saved id into the Koog `LLModel` a run sends, with Ollama's context window.
