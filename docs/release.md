@@ -371,7 +371,7 @@ so `verify<Variant>KeepRuleTargets` (§7) fails the build on one.
 > counts move with every dependency bump; the published release assets are the
 > numbers to trust for a given version.
 
-`app-full-release.apk` measures **63.3 MiB on disk** (66,402,801 bytes). The
+`app-full-release.apk` measures **65.3 MiB on disk** (68,435,998 bytes). The
 published full APKs, for comparison:
 
 | Release | Full APK (bytes) | What changed |
@@ -381,21 +381,21 @@ published full APKs, for comparison:
 | 0.9.0   | 77,930,200 | — |
 | 0.10.0  | 63,613,649 (local build, before release) | That library is excluded from packaging (below). |
 | 0.15.0  | 65,762,858 | — |
-| next    | 66,402,801 (local build, before release) | LiteRT-LM 0.21.0 ships as four native libraries instead of one, together 0.4 MB larger; the rest is mostly DEX. |
+| next    | 68,435,998 (local build, before release) | LiteRT-LM 0.21.0 ships as four native libraries instead of one, together 0.4 MB larger. MediaPipe `tasks-text` 1.5.0 is 1.7 MB larger than 1.0.0. The rest is mostly DEX. |
 
 The 30 MB target from the original plan is **not achievable** with the current
 dependency set: the native libraries and the bundled embedding model account for
-~40 MB before a single line of agent code.
+~42 MB before a single line of agent code.
 
 Top contributors (uncompressed bytes inside the APK, arm64-v8a only):
 
 | Entry                                          | Size    | Notes                                     |
 |------------------------------------------------|---------|-------------------------------------------|
-| `classes.dex`                                  | 11.8 MB | App + Koog agents (post-R8).              |
-| `lib/arm64-v8a/libmediapipe_tasks_jni.so`      | 10.5 MB | MediaPipe Tasks (text embedding host).    |
+| `classes.dex`                                  | 11.9 MB | App + Koog agents (post-R8).              |
+| `lib/arm64-v8a/libmediapipe_tasks_jni.so`      | 12.2 MB | MediaPipe Tasks (text embedding host).    |
 | `lib/arm64-v8a/liblitertlm_jni.so`             |  9.5 MB | LiteRT-LM engine and tokenizer JNI.       |
 | `lib/arm64-v8a/libLiteRt.so`                   |  8.3 MB | LiteRT runtime and CPU backend. `liblitertlm_jni.so` links against it: without it no model loads. |
-| `classes2.dex`                                 |  6.3 MB | App + Koog agents (overflow DEX).         |
+| `classes2.dex`                                 |  6.5 MB | App + Koog agents (overflow DEX).         |
 | `assets/universal_sentence_encoder.tflite`     |  5.8 MB | Bundled embedding model (long-term memory). |
 | `lib/arm64-v8a/libLiteRtClGlAccelerator.so`    |  4.0 MB | LiteRT's GPU backend, loaded by name at run time. |
 | `classes3.dex`                                 |  3.5 MB | Overflow DEX.                             |

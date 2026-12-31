@@ -24,6 +24,15 @@ details.
   verified any more, and the run screen names both versions. The app grows by
   about 0.6 MB.
 
+- **Dependencies updated in one pass**, among them the library behind memory
+  search (MediaPipe 1.5), the encrypted-database driver (SQLCipher 4.22), the
+  cloud-model client library (Koog 1.5), the crash reporter of the `full` build
+  (Firebase 35.3), the interface toolkit (Material 3 1.5) and the build tools
+  (Gradle 9.9, Android Gradle Plugin 9.5, Kotlin 2.5). Memories saved before the
+  update keep working: on a computer, 70 texts gave the same vectors as before to
+  within a hundred-thousandth. The Markdown renderer stays at 0.45: its newer versions are
+  signed with a key its author has not published, so nothing vouches for them.
+
 - **The current cloud models are in the lists.** OpenAI: GPT-6.3 Astra, GPT-6.2
   Sol, GPT-6.1 Terra and GPT-6 Luna. Anthropic: Claude Fable 5.2, Opus 5.6,
   Opus 5.5, Sonnet 5.6 and Haiku 5.5. Google: Gemini Carbon, Gemini Neon and
