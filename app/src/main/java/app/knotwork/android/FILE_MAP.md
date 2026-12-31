@@ -60,6 +60,7 @@ Only Kotlin files appear inside the generated blocks.
     - `ModelNetworkGate.kt` - The one place that decides whether a model request may leave the device right now.
     - `OpenAiCompatibleClients.kt` - Builds the Koog client of the providers reached through the OpenAI API: OpenRouter, Groq and a server the user runs (`CloudProvider.OPENAI_COMPATIBLE`).
     - `OpenClAccelerationProbe.kt` - `HardwareAccelerationProbe` impl: decides whether GPU inference is plausible by linking `libOpenCL.so` (falling back to the conventional vendor paths) — never touches the native inference stack, so it cannot abort the process the way a real GPU init can. Memoised; both seams (linker, filesystem) injectable for JVM tests.
+    - `ProviderPageModel.kt` - The models the app offers that Koog has no constant for, each taken from its provider's own page.
     - `retry/` - Cloud retry wrapping (data layer).
       - `CloudRetryPolicy.kt` - Decides whether a failed cloud call is tried again, and after how long.
       - `CloudRetryWrapper.kt` - `@Singleton` that decorates a raw Koog `LLMClient` with Koog's `RetryingLLMClient` using the settings-driven policy (attempts + base delay); returns the raw client unchanged when retries are disabled (`maxAttempts == 1`).

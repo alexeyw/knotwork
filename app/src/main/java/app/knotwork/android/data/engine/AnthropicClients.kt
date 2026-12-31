@@ -9,13 +9,18 @@ import ai.koog.prompt.executor.clients.anthropic.AnthropicLLMClient
 import ai.koog.prompt.llm.LLModel
 import ai.koog.prompt.message.Message
 import ai.koog.prompt.streaming.StreamFrame
+import app.knotwork.android.domain.models.CloudProvider
 import kotlinx.coroutines.flow.Flow
 
 /**
  * Builds the Koog client of Anthropic: Koog's own, except that an answer may be as long as the
- * model can write.
+ * model can write, and that it also serves the Claude models Koog has no constant for.
  *
- * Anthropic's API has no default for that — every request has to name `max_tokens` — and Koog's
+ * Koog's client sends a model under the id its own table holds and refuses a model outside the
+ * table before any request is made. The table given here is Koog's with the [ProviderPageModel]s
+ * of Anthropic added, each under its own id.
+ *
+ * Anthropic's API has no default answer length — every request has to name `max_tokens` — and Koog's
  * client names 2048 when its caller names nothing. A model's thinking counts towards the same
  * number, and an answer that reaches it ends normally, with the stop reason `max_tokens`, so a
  * caller takes the first part for the whole. The client built here names the model's own limit
@@ -27,6 +32,12 @@ import kotlinx.coroutines.flow.Flow
  * request without the number and apply a default of theirs, and Koog names none for them.
  */
 internal object AnthropicClients {
+
+    /** The id each Claude model is sent under: Koog's table and the models it does not name yet. */
+    private val modelIds: Map<LLModel, String> = AnthropicClientSettings().modelVersionsMap +
+        ProviderPageModel.entries
+            .filter { it.provider == CloudProvider.ANTHROPIC }
+            .associate { it.model to it.model.id }
 
     /**
      * Builds the client.
@@ -46,7 +57,10 @@ internal object AnthropicClients {
     private class FullLengthAnswers(apiKey: String, http: KoogHttpClient.Factory) :
         AnthropicLLMClient(
             apiKey = apiKey,
-            settings = AnthropicClientSettings(timeoutConfig = CloudClientTimeouts.CONFIG),
+            settings = AnthropicClientSettings(
+                modelVersionsMap = modelIds,
+                timeoutConfig = CloudClientTimeouts.CONFIG,
+            ),
             httpClientFactory = http,
         ) {
 

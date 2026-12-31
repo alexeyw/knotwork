@@ -24,6 +24,24 @@ details.
   verified any more, and the run screen names both versions. The app grows by
   about 0.6 MB.
 
+- **The current cloud models are in the lists.** OpenAI: GPT-6.3 Astra, GPT-6.2
+  Sol, GPT-6.1 Terra and GPT-6 Luna. Anthropic: Claude Fable 5.2, Opus 5.6,
+  Opus 5.5, Sonnet 5.6 and Haiku 5.5. Google: Gemini Carbon, Gemini Neon and
+  Gemini Helium. DeepSeek: DeepSeek Flash, now the default there. Two terms are
+  the providers' own: Google serves Carbon and Neon only to paid accounts, and
+  Anthropic keeps what is sent to Opus 5.6 and to the Fable models for 30 days,
+  which Opus 5.5 does not require.
+
+- **Five cloud models their providers switch off in January 2027 are gone from
+  the lists.** OpenAI shuts down GPT-4o, GPT-4o mini, GPT-4.1 and GPT-4.1 mini on
+  14 January; Anthropic retires Claude Opus 4.5 on 22 January. A saved choice of
+  one of them runs on the provider's default, GPT-5.4 or Claude Sonnet 4.6, and
+  the provider's screen says so. If you had picked a mini model, choose a new one
+  yourself: per token GPT-5.4 costs 6 to 25 times as much, while GPT-6 Luna costs
+  less than either mini did. DeepSeek V4 Flash and its vision version left the
+  list too: DeepSeek serves both names with DeepSeek Flash, so a saved one runs
+  on it.
+
 - **A model that can't tell facts about you from questions no longer fills your
   memory.** Some small models called most ordinary questions facts about you, and
   the answers ended up in long-term memory; others never noticed a fact at all.

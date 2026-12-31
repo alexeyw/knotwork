@@ -46,7 +46,7 @@ enum class ProviderId(
  * @property keyFingerprint Masked fingerprint of the configured API key
  *   (e.g. `sk-…3a9f`). `null` when no key is configured — the UI then
  *   renders "Not configured · tap to add API key".
- * @property model The model a run of this provider uses (e.g. `gpt-4o-mini`): the selected
+ * @property model The model a run of this provider uses (e.g. `gpt-5.4-mini`): the selected
  *   one, or the default that stands in for a missing or no longer offered choice. `null` when
  *   the provider has no default and no model has been picked.
  * @property isLanLocal `true` for a provider reached at an address the user

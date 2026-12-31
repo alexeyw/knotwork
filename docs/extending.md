@@ -690,12 +690,20 @@ ask the same catalog, so none of them can name a model a run would not use.
 A provider Koog lists gets an entry in
 [`KoogModelMapper`](../app/src/main/java/app/knotwork/android/data/engine/KoogModelMapper.kt):
 its default and the models it offers, as Koog's own constants — never an
-`LLModel` built by hand, since Koog's client routes by a constant's
+`LLModel` built there by hand, since Koog's client routes by a constant's
 capabilities. A provider whose model is typed needs no entry; give it a default
 in `KoogCloudModelCatalog` only if it has one. `CloudModelListGuardTest` then
 holds the list against Koog's catalogue: every chat constant Koog declares for
 the provider is offered or left out in the test with a reason, so a Koog upgrade
 fails the build until its new models are sorted.
+
+A model the provider serves and Koog does not name yet is an entry of
+[`ProviderPageModel`](../app/src/main/java/app/knotwork/android/data/engine/ProviderPageModel.kt):
+a copy of the closest Koog constant under the new id, with the limits the
+provider's page gives, the page's address and the day it was read. Read the
+page for the endpoints and the inputs as well, because the copy keeps the
+constant's. The same guard fails the build once Koog declares the model: offer
+Koog's constant then and delete the entry.
 
 ### 3.4. Store the API key securely
 

@@ -46,10 +46,10 @@ class ProviderDetailProjectionTest {
 
     @Test
     fun `given a hosted provider with a built-in list then it has a key and a dropdown, and no address`() {
-        val state = view(ProviderId.OpenAi, ProviderDetailUiState(apiKey = "sk-1", model = "gpt-4o"))
+        val state = view(ProviderId.OpenAi, ProviderDetailUiState(apiKey = "sk-1", model = "gpt-5.4-mini"))
 
         assertEquals("sk-1", state.apiKey?.value)
-        assertEquals("gpt-4o", state.model.value)
+        assertEquals("gpt-5.4-mini", state.model.value)
         assertTrue("A provider Koog lists offers a model list.", state.model.options.isNotEmpty())
         assertNull(state.address)
         assertNull(state.fixedAddress)
