@@ -862,7 +862,7 @@ for the few `:app` photographs in a translation below.
 The catalog's screens show the design system's own words; most of what a screen
 says comes from `:app`. A translation therefore only shows whole where the app
 draws the screen, and a translation is where a label outgrows its English and
-erases the text beside it. `app/src/test/…/presentation/screenshots/` captures ten
+erases the text beside it. `app/src/test/…/presentation/screenshots/` captures eleven
 app screens in each translation — Russian and Spanish — at font scale 200 % in
 the light theme, each drawn by the screen's own state builder or `…ScreenContent`
 from a hand-made state, without its ViewModel (whose repositories open a
@@ -876,7 +876,7 @@ not shared between modules.
 
 The screens and their states live in `TranslatedScreensSnapshotTest`; one subclass
 per language names its resource qualifier and the sample texts a user would have
-written in it, so every language is checked on the same ten screens. Re-record
+written in it, so every language is checked on the same eleven screens. Re-record
 with `./gradlew :app:recordRoborazziFullDebug --tests '*ScreensSnapshotTest*'`,
 look at the PNGs, and commit them with the change that caused them. A change to a
 catalog component or to a translated string can need both modules re-recorded.
