@@ -8,6 +8,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderColors
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.SliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -52,12 +53,14 @@ fun KnotworkCompactSlider(
     onValueChangeFinished: (() -> Unit)? = null,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
+    // The caller owns the value: the state only carries it to Material, which reports a
+    // drag through `onValueChange` and never moves the thumb on its own.
+    val state = remember(steps, valueRange) { SliderState(value = value, steps = steps, trackRange = valueRange) }
+    state.value = value
     Slider(
-        value = value,
+        state = state,
         onValueChange = onValueChange,
         onValueChangeFinished = onValueChangeFinished,
-        valueRange = valueRange,
-        steps = steps,
         enabled = enabled,
         modifier = modifier,
         interactionSource = interactionSource,

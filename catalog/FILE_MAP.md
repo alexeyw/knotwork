@@ -502,6 +502,7 @@ matters.
     - `FullHashLayoutTest.kt` - `FullHash` keeps every group of eight whole: when four groups do not fit on a line, fewer go on it, and no group breaks across lines character by character.
     - `RunHeaderAffordanceTest.kt` - What the run strip, the hash chips and the check's sheet do when used: the line toggles, each copy button hands over the whole value, a disabled action does nothing yet stays readable, and a mismatch's button names where it is fixed.
   - `controls/` - Behaviour tests for the input controls.
+    - `KnotworkCompactSliderTest.kt` - Behaviour of `KnotworkCompactSlider`: the caller owns the value, the slider only reports what the finger asks for.
     - `KnotworkPasswordFieldTest.kt` - `KnotworkPasswordField`: TalkBack hears what the eye does, and a password manager hears a password — a new one where the caller says one is being chosen.
     - `KnotworkSegmentedControlLayoutTest.kt` - The segmented control keeps its options in one row while each fits its share of the width, and stacks them when they do not — so a larger font never cuts an option's label.
   - `dialogs/` - the shared dialog shapes, currently the outcome family.
