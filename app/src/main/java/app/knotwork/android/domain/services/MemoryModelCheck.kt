@@ -74,9 +74,9 @@ class MemoryModelCheck @Inject constructor(
      * short model call per control message.
      *
      * @return The verdict, or `null` when there is none yet: no model is active, a call
-     *   failed, another model was loaded meanwhile, or the answers were dropped because the
-     *   user wants the model asked afresh. The answers stored by then are kept, and the next
-     *   pass goes on from them.
+     *   failed, another model was loaded meanwhile, or the stored answers were dropped
+     *   because the user wants the model asked afresh. The next pass goes on from the
+     *   answers still stored.
      */
     suspend fun tellsFactsApart(): Boolean? = asking.withLock {
         val model = localModelRepository.getActiveModel() ?: return null

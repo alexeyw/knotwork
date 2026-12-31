@@ -2342,13 +2342,12 @@ there is none, so look through the Memory screen now and then.
 A small model may not be able to answer that question at all: it calls
 most ordinary questions facts about you, or never notices a fact. So
 before the app first reads your chats with a model, it tries the model on
-a few messages of its own. That takes seconds on most models and minutes on
-one that reasons before it answers; nothing is saved from your chats until
-it is done. If the model fails, nothing is saved from your
-chats while it is the active one, not even real facts, and a warning under
-the switch in **Settings → Memory** names it. Choose another model there,
-or save facts by hand. To have the same model checked again, turn the
-switch off and on.
+a few messages of its own. Until that is done, nothing is saved from your
+chats: a model that reasons before it answers can need several minutes. If
+the model fails, nothing is saved from your chats while it is the active
+one, not even real facts, and a warning under the switch in **Settings →
+Memory** names it. Choose another model there, or save facts by hand. To
+have the same model checked again, turn the switch off and on.
 
 When a new fact lands close to one you already have, the on-device model
 reads the two and decides what the new one is:
