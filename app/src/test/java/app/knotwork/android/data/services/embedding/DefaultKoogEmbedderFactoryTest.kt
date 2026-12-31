@@ -3,6 +3,7 @@ package app.knotwork.android.data.services.embedding
 import app.knotwork.android.data.engine.ModelNetworkGate
 import app.knotwork.android.data.engine.koogTimeoutsOf
 import app.knotwork.android.data.engine.retry.CloudRetryWrapper
+import app.knotwork.android.data.network.FakeLocalNetworkAccess
 import app.knotwork.android.domain.repositories.SettingsRepository
 import io.mockk.every
 import io.mockk.mockk
@@ -34,6 +35,7 @@ class DefaultKoogEmbedderFactoryTest {
     private val factory = DefaultKoogEmbedderFactory(
         retryWrapper = CloudRetryWrapper(settingsRepository),
         modelNetworkGate = ModelNetworkGate(settingsRepository),
+        localNetwork = FakeLocalNetworkAccess(),
     )
 
     @Test

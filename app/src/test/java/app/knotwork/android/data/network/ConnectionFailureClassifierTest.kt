@@ -263,4 +263,13 @@ class ConnectionFailureClassifierTest {
 
             assertEquals(ConnectionFailure.Other("stream dropped"), failure)
         }
+
+    @Test
+    fun `given the local network block when classified then it is named, though a connect timeout lies under it`() {
+        val timeout = ConnectTimeoutException("Connect timeout has expired [url=http://10.0.0.9]", null)
+        val wrapped = LLMClientException("x", "y", LocalNetworkBlockedException("10.0.0.9", timeout))
+
+        assertEquals(ConnectionFailure.LocalNetworkBlocked, classify(wrapped))
+        assertEquals(ConnectionFailure.LocalNetworkBlocked, classify(wrapped, context(mcp = true)))
+    }
 }

@@ -217,6 +217,9 @@ browser's `prefers-color-scheme`.
 - Optional: **location permission**, requested only if you scope a Wi-Fi
   trigger to specific network names (Android ties the Wi-Fi name to location).
   Nothing else uses it, and the name never leaves the device.
+- Optional: **"Nearby devices" permission** on Android 17 and later, requested
+  only when you connect to a server on your own network — an MCP server, Ollama
+  or an OpenAI-compatible server. The app never searches the network.
 - To build from source: **JDK 21** (Gradle downloads one if the machine has
   none) and the Android SDK. See [CONTRIBUTING.md](CONTRIBUTING.md) for the full
   dev setup.

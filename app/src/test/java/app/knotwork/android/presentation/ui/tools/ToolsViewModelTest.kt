@@ -1,5 +1,6 @@
 package app.knotwork.android.presentation.ui.tools
 
+import app.knotwork.android.data.network.FakeLocalNetworkAccess
 import app.knotwork.android.domain.connection.ConnectionFailure
 import app.knotwork.android.domain.models.AgentTool
 import app.knotwork.android.domain.models.McpConnectionStatus
@@ -26,6 +27,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -37,6 +39,8 @@ class ToolsViewModelTest {
     private val settingsRepository: SettingsRepository = mockk(relaxed = true)
     private val toolRepository: ToolRepository = mockk(relaxed = true)
     private val mcpServerRepository: McpServerRepository = mockk(relaxed = true)
+
+    private val localNetwork = FakeLocalNetworkAccess()
 
     private lateinit var viewModel: ToolsViewModel
     private val testDispatcher = StandardTestDispatcher()
@@ -68,6 +72,7 @@ class ToolsViewModelTest {
             toolSettings = settingsRepository,
             toolRepository = toolRepository,
             mcpServerRepository = mcpServerRepository,
+            localNetworkAccess = localNetwork,
         )
     }
 
@@ -106,6 +111,7 @@ class ToolsViewModelTest {
             toolSettings = settingsRepository,
             toolRepository = toolRepository,
             mcpServerRepository = mcpServerRepository,
+            localNetworkAccess = localNetwork,
         )
         advanceUntilIdle()
 
@@ -222,6 +228,25 @@ class ToolsViewModelTest {
 
         coVerify { mcpServerRepository.fetchToolList(config = config, forceRefresh = true) }
     }
+
+    @Test
+    fun `given a server on the local network when refreshed then the question comes first, and never on a load`() =
+        runTest {
+            localNetwork.missing = true
+            val config = McpServerConfig(url = "http://192.168.1.20/mcp")
+            mcpServersFlow.value = listOf(config)
+            advanceUntilIdle()
+            assertNull(viewModel.localNetworkPrompt.question.value)
+
+            viewModel.refreshServer(serverUrl = config.url)
+            advanceUntilIdle()
+            assertNotNull(viewModel.localNetworkPrompt.question.value)
+            coVerify(exactly = 0) { mcpServerRepository.fetchToolList(config = config, forceRefresh = true) }
+            viewModel.localNetworkPrompt.onAnswered()
+            advanceUntilIdle()
+
+            coVerify(exactly = 1) { mcpServerRepository.fetchToolList(config = config, forceRefresh = true) }
+        }
 
     @Test
     fun `toggleServerExpanded flips the membership in expandedServerUrls`() = runTest {

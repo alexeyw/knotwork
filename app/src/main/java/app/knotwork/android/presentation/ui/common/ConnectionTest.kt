@@ -91,7 +91,23 @@ class ConnectionTest(private val scope: CoroutineScope, private val timeSource: 
         job = null
         _state.value = ConnectionTestState.Idle
     }
+
+    /**
+     * Drops a result: the row goes back to idle. For a result the user went to act on outside the
+     * app, so that coming back they find *Test*, not an answer that may no longer hold.
+     */
+    fun dismissResult() {
+        if (_state.value is ConnectionTestState.Finished) _state.value = ConnectionTestState.Idle
+    }
 }
+
+/**
+ * Whether the row ended on Android withholding the local network. Testing again cannot help there
+ * until the user allows it, so the row's button opens the app's settings instead.
+ */
+val ConnectionTestState.isLocalNetworkBlocked: Boolean
+    get() = ((this as? ConnectionTestState.Finished)?.result as? ConnectionCheckResult.Failed)?.failure ==
+        ConnectionFailure.LocalNetworkBlocked
 
 /** The states of a Test connection row. */
 sealed interface ConnectionTestState {

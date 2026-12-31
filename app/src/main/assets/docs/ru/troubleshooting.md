@@ -1,4 +1,4 @@
-<!-- translation of docs/troubleshooting.md, sha256 b0f6df384e9e9b7d4967d3b674103bb633bf0b5264d966b3a14241405002f161 -->
+<!-- translation of docs/troubleshooting.md, sha256 39453c97e965d870d4d87290bfccea2f8897a2a1b5e405b33b40b758f9a4cb4c -->
 <!-- en: troubleshooting -->
 # Решение проблем
 
@@ -27,6 +27,7 @@
 - [Приложение зависает, пока модель отвечает](#the-app-freezes-while-the-model-is-answering)
 - [Инструмент сообщает, что недоступен](#a-tool-says-it-is-unavailable)
 - [MCP-сервер подключён, но нужного инструмента нет](#an-mcp-server-is-connected-but-a-tool-i-expect-isnt-there)
+- [Сервер в моей сети не отвечает](#a-server-on-my-own-network-does-not-answer)
 - [Один и тот же вопрос то уходит в облако, то остаётся на устройстве](#the-same-question-goes-to-the-cloud-one-time-and-stays-local-the-next)
 - [Фоновый прогон обрывается, едва я выхожу из приложения](#a-background-run-dies-the-moment-i-leave-the-app)
 - [Пропал пайплайн](#a-pipeline-went-missing)
@@ -117,6 +118,27 @@ row means](user-guide.md#what-the-tool-count-on-a-server-row-means): это
 значит, у другого инструмента то же имя — у инструмента на устройстве или у того
 же инструмента на сервере выше в списке. См. [When two tools share a
 name](user-guide.md#when-two-tools-share-a-name).
+
+<!-- en: a-server-on-my-own-network-does-not-answer -->
+## Сервер в моей сети не отвечает
+
+Если сервер работает с других устройств или из другого приложения на том же
+телефоне, а на телефоне **Android 17 или новее**, у приложения, скорее всего, нет
+разрешения на доступ к вашей сети. Android тогда молча отбрасывает соединение, и
+приложение видит лишь сервер, который никогда не отвечает. Это касается
+MCP-серверов, Ollama, OpenAI-совместимых серверов и локальных адресов, которые вы
+разрешили для `http_request`.
+
+Откройте сервер в приложении и в строке **Проверка подключения** нажмите
+**Проверить**: Android спросит о доступе, разрешите его. Если вопрос не появился,
+значит, раньше вы ответили отказом. Нажмите **Открыть настройки** в результате проверки или откройте страницу
+приложения в настройках Android и разрешите в его разрешениях **Устройства
+поблизости**.
+
+Если проверка всё равно не проходит, она называет причину. *Сервер не ответил*
+означает, что по этому адресу ничего не работает или соединение отбрасывает
+брандмауэр. См. [Servers on your local
+network](user-guide.md#servers-on-your-local-network).
 
 <!-- en: the-same-question-goes-to-the-cloud-one-time-and-stays-local-the-next -->
 ## Один и тот же вопрос то уходит в облако, то остаётся на устройстве

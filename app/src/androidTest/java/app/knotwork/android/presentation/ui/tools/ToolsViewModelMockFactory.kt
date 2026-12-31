@@ -11,6 +11,7 @@ import app.knotwork.android.domain.models.McpServerConfig
 import app.knotwork.android.domain.models.McpTool
 import app.knotwork.android.domain.models.McpTransport
 import app.knotwork.android.domain.models.ToolRisk
+import app.knotwork.android.presentation.ui.common.LocalNetworkPrompt
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,7 +25,8 @@ internal class ToolsMockHandles(val uiStateFlow: MutableStateFlow<ToolsUiState>)
 
 /**
  * Builds a relaxed [ToolsViewModel] mock with [uiState] stubbed to a
- * deterministic starting value. Default state is empty; callers pass an
+ * deterministic starting value, and with no question to the user about the
+ * local network. Default state is empty; callers pass an
  * explicit [initialUiState] for non-trivial scenarios.
  */
 internal fun mockToolsViewModel(
@@ -33,6 +35,7 @@ internal fun mockToolsViewModel(
     val uiStateFlow = MutableStateFlow(initialUiState)
     val vm = mockk<ToolsViewModel>(relaxed = true)
     every { vm.uiState } returns uiStateFlow
+    every { vm.localNetworkPrompt } returns LocalNetworkPrompt(mockk())
     val handles = ToolsMockHandles(uiStateFlow = uiStateFlow)
     return vm to handles
 }

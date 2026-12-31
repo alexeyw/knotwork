@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import app.knotwork.android.data.mcp.McpClient
 import app.knotwork.android.data.mcp.McpClientFactory
 import app.knotwork.android.data.mcp.McpConnectionPool
+import app.knotwork.android.data.network.FakeLocalNetworkAccess
 import app.knotwork.android.data.repositories.McpServerRepositoryImpl
 import app.knotwork.android.domain.models.AgentTool
 import app.knotwork.android.domain.models.McpAuth
@@ -153,6 +154,7 @@ class McpServerConfigSaveFlowTest {
             toolSettings = settings,
             toolRepository = mockk<ToolRepository>(relaxed = true),
             mcpServerRepository = repository,
+            localNetworkAccess = FakeLocalNetworkAccess(),
         )
         advanceUntilIdle()
         assertEquals(McpConnectionStatus.Connected, tools.statusOf(serverA.url))
@@ -167,6 +169,7 @@ class McpServerConfigSaveFlowTest {
             toolSettings = settings,
             networkSettings = settings,
             connectionChecker = mockk(relaxed = true),
+            localNetworkAccess = FakeLocalNetworkAccess(),
             timeSource = TestTimeSource(),
         )
         advanceUntilIdle()

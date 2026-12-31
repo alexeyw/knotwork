@@ -5,6 +5,7 @@ import ai.koog.prompt.executor.clients.LLMClient
 import ai.koog.prompt.llm.LLModel
 import ai.koog.prompt.streaming.StreamFrame
 import app.knotwork.android.data.engine.retry.CloudRetryWrapper
+import app.knotwork.android.data.network.FakeLocalNetworkAccess
 import app.knotwork.android.domain.models.CloudProvider
 import app.knotwork.android.domain.repositories.ApiKeyRepository
 import app.knotwork.android.domain.repositories.NetworkSettings
@@ -56,7 +57,7 @@ class Ipv6LoopbackServerEndToEndTest {
     }
 
     private suspend fun client(settings: NetworkSettings): LLMClient? =
-        KoogClientFactory(apiKeys, ModelNetworkGate(settings), CloudRetryWrapper(settings))
+        KoogClientFactory(apiKeys, ModelNetworkGate(settings), CloudRetryWrapper(settings), FakeLocalNetworkAccess())
             .createClient(CloudProvider.OPENAI_COMPATIBLE) as LLMClient?
 
     private fun streamed(content: String): MockResponse = MockResponse.Builder()

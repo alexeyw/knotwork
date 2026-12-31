@@ -402,6 +402,7 @@ runs while the phone is charging and idle, deletes it once it is an hour old.
 |---|---|---|
 | Internet, network state | Model downloads, and the opt-in cloud/MCP/tool paths above | Always declared; used only for the paths you configure |
 | Notifications | Run progress, background-run results, confirmation prompts, model downloads and why one stopped | Asked on first run |
+| Local network ("Nearby devices"; Android 17 and later) | Connecting to a server you run on your own network: an MCP server, Ollama, an OpenAI-compatible server, an address you allowed for `http_request`, or a model link you pasted. The app does not search the network for devices | Asked when you test, save or refresh a server whose address is on your network |
 | Microphone | Voice input you record for a message; processed on-device | Asked when you first record audio |
 | Approximate and precise location | Only to match a Wi-Fi trigger against specific network names — Android ties Wi-Fi identity to location | Asked only if you scope a Wi-Fi trigger to named networks |
 | Foreground service, wake lock | Keeping a model download or a running pipeline alive while the screen is off | Used only while such work is running |

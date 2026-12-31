@@ -25,6 +25,7 @@ import app.knotwork.android.data.local.crypto.AndroidKeystoreAeadCipher
 import app.knotwork.android.data.mcp.KoogMcpClientFactory
 import app.knotwork.android.data.mcp.KoogMcpConnectionChecker
 import app.knotwork.android.data.mcp.McpClientFactory
+import app.knotwork.android.data.network.AndroidLocalNetworkAccess
 import app.knotwork.android.data.network.AndroidModelDownloadManager
 import app.knotwork.android.data.repositories.AppLanguageRepositoryImpl
 import app.knotwork.android.data.repositories.AssetBundledDocumentationRepository
@@ -76,6 +77,7 @@ import app.knotwork.android.domain.repositories.ClarificationRepository
 import app.knotwork.android.domain.repositories.ExternalAutomationJournalRepository
 import app.knotwork.android.domain.repositories.IdentityRepository
 import app.knotwork.android.domain.repositories.LocalModelRepository
+import app.knotwork.android.domain.repositories.LocalNetworkAccess
 import app.knotwork.android.domain.repositories.McpServerRepository
 import app.knotwork.android.domain.repositories.MemoryHistoryRepository
 import app.knotwork.android.domain.repositories.MemoryRepository
@@ -353,6 +355,14 @@ abstract class DataModule {
     @Binds
     @Singleton
     abstract fun bindPowerStateRepository(repository: PowerStateRepositoryImpl): PowerStateRepository
+
+    /**
+     * Binds [AndroidLocalNetworkAccess] to [LocalNetworkAccess] — whether Android lets the app
+     * reach devices on the local network, asked by the clients and by the settings forms.
+     */
+    @Binds
+    @Singleton
+    abstract fun bindLocalNetworkAccess(access: AndroidLocalNetworkAccess): LocalNetworkAccess
 
     /**
      * Binds the [NetworkStateRepositoryImpl] implementation to the [NetworkStateRepository] interface.

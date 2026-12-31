@@ -19,6 +19,7 @@ import app.knotwork.android.domain.engine.CloudLlmClientFactory
 import app.knotwork.android.domain.engine.retry.CloudRetryListener
 import app.knotwork.android.domain.models.CloudProvider
 import app.knotwork.android.domain.repositories.ApiKeyRepository
+import app.knotwork.android.domain.repositories.LocalNetworkAccess
 import kotlinx.coroutines.flow.firstOrNull
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -45,12 +46,14 @@ import javax.inject.Singleton
  * @property apiKeyRepository Source of the provider keys, models and server addresses.
  * @property modelNetworkGate Decides whether model traffic may leave the device right now.
  * @property retryWrapper Decorates each client with the transient-failure retry policy.
+ * @property localNetwork Whether Android lets the app reach the local network, for each transport.
  */
 @Singleton
 class KoogClientFactory @Inject constructor(
     private val apiKeyRepository: ApiKeyRepository,
     private val modelNetworkGate: ModelNetworkGate,
     private val retryWrapper: CloudRetryWrapper,
+    private val localNetwork: LocalNetworkAccess,
 ) : CloudLlmClientFactory {
 
     /**
@@ -91,7 +94,7 @@ class KoogClientFactory @Inject constructor(
         // One slot per client: its transport records the `Retry-After` of an error answer,
         // which the retry policy honours (Koog's exceptions do not carry headers).
         val retryAfter = RetryAfterSlot()
-        val http = KoogTransportFactory(httpClientFactory, retryAfter, modelNetworkGate.hopRule())
+        val http = KoogTransportFactory(httpClientFactory, retryAfter, modelNetworkGate.hopRule(), localNetwork)
         return retryWrapper.wrap(
             client = rawClient(provider, granted, http),
             provider = provider.id,

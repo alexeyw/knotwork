@@ -6,9 +6,11 @@ import app.knotwork.android.domain.models.McpConnectionStatus
 import app.knotwork.android.domain.models.McpServerConfig
 import app.knotwork.android.domain.models.McpTool
 import app.knotwork.android.domain.models.ToolRisk
+import app.knotwork.android.domain.repositories.LocalNetworkAccess
 import app.knotwork.android.domain.repositories.McpServerRepository
 import app.knotwork.android.domain.repositories.ToolRepository
 import app.knotwork.android.domain.repositories.ToolSettings
+import app.knotwork.android.presentation.ui.common.LocalNetworkPrompt
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -40,7 +42,11 @@ class ToolsViewModel @Inject constructor(
     private val toolSettings: ToolSettings,
     private val toolRepository: ToolRepository,
     private val mcpServerRepository: McpServerRepository,
+    localNetworkAccess: LocalNetworkAccess,
 ) : ViewModel() {
+
+    /** Asks for the local network before the refresh of a server there. */
+    val localNetworkPrompt = LocalNetworkPrompt(localNetworkAccess)
 
     private val _uiState = MutableStateFlow(ToolsUiState())
     val uiState: StateFlow<ToolsUiState> = _uiState.asStateFlow()
@@ -208,10 +214,17 @@ class ToolsViewModel @Inject constructor(
      * Re-fetches the tool list for [serverUrl] bypassing the repository's
      * 5-minute cache. Wired to the trailing refresh icon in
      * `McpServerRow`.
+     *
+     * A server on the local network that Android withholds is asked about first: this is where a
+     * server saved before Android began to ask gets its permission. The screen's own loads never
+     * ask — a question belongs to something the user did.
      */
     fun refreshServer(serverUrl: String) {
         val config = _uiState.value.mcpServers.firstOrNull { it.url == serverUrl }?.config ?: return
-        fetchToolsAndUpdate(config = config, forceRefresh = true)
+        viewModelScope.launch {
+            localNetworkPrompt.askIfNeeded(serverUrl)
+            fetchToolsAndUpdate(config = config, forceRefresh = true)
+        }
     }
 
     /**

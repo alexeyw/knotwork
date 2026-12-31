@@ -1,6 +1,7 @@
 package app.knotwork.android.data.mcp
 
 import android.util.Log
+import app.knotwork.android.data.network.FakeLocalNetworkAccess
 import app.knotwork.android.domain.constants.SettingsDefaults
 import app.knotwork.android.domain.models.McpServerConfig
 import app.knotwork.android.domain.models.McpTransport
@@ -422,7 +423,7 @@ class KoogMcpClientSessionTest {
         start()
         val settings = mockk<SettingsRepository>()
         every { settings.httpToolMaxResponseBytes } returns flowOf(SMALL_BUDGET_BYTES)
-        val client = KoogMcpClientFactory(mockk(relaxed = true), settings).create()
+        val client = KoogMcpClientFactory(mockk(relaxed = true), settings, FakeLocalNetworkAccess()).create()
         client.connect(
             McpServerConfig(
                 url = server.url("/mcp").toString(),

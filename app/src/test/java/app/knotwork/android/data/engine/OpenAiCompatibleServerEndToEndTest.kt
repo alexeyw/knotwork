@@ -5,6 +5,7 @@ import ai.koog.prompt.executor.clients.LLMClient
 import ai.koog.prompt.llm.LLModel
 import ai.koog.prompt.streaming.StreamFrame
 import app.knotwork.android.data.engine.retry.CloudRetryWrapper
+import app.knotwork.android.data.network.FakeLocalNetworkAccess
 import app.knotwork.android.domain.models.CloudProvider
 import app.knotwork.android.domain.repositories.ApiKeyRepository
 import app.knotwork.android.domain.repositories.NetworkSettings
@@ -52,7 +53,13 @@ class OpenAiCompatibleServerEndToEndTest {
     }
 
     private suspend fun client(keys: ApiKeyRepository): Pair<LLMClient, LLModel> {
-        val factory = KoogClientFactory(keys, ModelNetworkGate(networkSettings), CloudRetryWrapper(networkSettings))
+        val factory =
+            KoogClientFactory(
+                keys,
+                ModelNetworkGate(networkSettings),
+                CloudRetryWrapper(networkSettings),
+                FakeLocalNetworkAccess(),
+            )
         val client = factory.createClient(CloudProvider.OPENAI_COMPATIBLE) as LLMClient
         val model = KoogCloudLlmModelResolver(
             keys,

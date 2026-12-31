@@ -1,17 +1,23 @@
 package app.knotwork.android.data.mcp
 
+import app.knotwork.android.data.network.FakeLocalNetworkAccess
+import app.knotwork.android.data.network.LocalNetworkBlockedException
+import app.knotwork.android.data.network.UnansweredAddress
 import app.knotwork.android.domain.connection.AddressRefusal
 import app.knotwork.android.domain.connection.ConnectionCheckResult
 import app.knotwork.android.domain.connection.ConnectionFailure
 import app.knotwork.android.domain.models.McpAuth
 import app.knotwork.android.domain.models.McpServerConfig
 import app.knotwork.android.domain.models.McpTransport
+import app.knotwork.android.domain.repositories.LocalNetworkAccess
 import app.knotwork.android.domain.repositories.NetworkSettings
+import app.knotwork.android.domain.repositories.ToolSettings
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -208,7 +214,82 @@ class KoogMcpConnectionCheckerTest {
         coVerify(exactly = 1) { client.disconnect() }
     }
 
+    /** Checks an address that never answers a connect request, over [transport]. */
+    private suspend fun checkUnanswered(access: LocalNetworkAccess, transport: McpTransport): ConnectionCheckResult =
+        UnansweredAddress().use { silent ->
+            approved.value = setOf("http://${silent.authority}")
+            val factory = object : McpClientFactory {
+                override fun create(): McpClient = KoogMcpClient(localNetwork = access).apply {
+                    connectTimeoutMs = HANDSHAKE_MS
+                    socketConnectTimeoutMs = CONNECT_MS
+                }
+            }
+            withTimeout(20.seconds) {
+                KoogMcpConnectionChecker(factory, networkSettings)
+                    .check(McpServerConfig(url = "http://${silent.authority}/api/mcp", transport = transport))
+            }
+        }
+
+    @Test
+    fun `given an address nothing answers at when checked then no connection was made, over either transport`() =
+        runBlocking {
+            // It was reported as a server that accepted the connection and did not finish the handshake.
+            val expected = ConnectionCheckResult.Failed("127.0.0.1", ConnectionFailure.ConnectTimeout(10.seconds))
+            val allowed = FakeLocalNetworkAccess(missing = false)
+
+            assertEquals(
+                McpTransport.entries.associateWith { expected },
+                McpTransport.entries.associateWith { checkUnanswered(allowed, it) },
+            )
+        }
+
+    @Test
+    fun `given Android withholds the local network when checked then that is the cause, over either transport`() =
+        runBlocking {
+            val expected = ConnectionCheckResult.Failed("127.0.0.1", ConnectionFailure.LocalNetworkBlocked)
+            val missing = FakeLocalNetworkAccess(missing = true)
+
+            assertEquals(
+                McpTransport.entries.associateWith { expected },
+                McpTransport.entries.associateWith { checkUnanswered(missing, it) },
+            )
+        }
+
+    @Test
+    fun `given the client the app builds when Android withholds the local network then it names the cause`() =
+        runBlocking {
+            UnansweredAddress().use { silent ->
+                val toolSettings = mockk<ToolSettings>(relaxed = true)
+                val built = KoogMcpClientFactory(mockk(relaxed = true), toolSettings, FakeLocalNetworkAccess(true))
+                val client = built.create() as KoogMcpClient
+                client.socketConnectTimeoutMs = CONNECT_MS
+
+                val failure = try {
+                    client.connect(McpServerConfig(url = "http://${silent.authority}/mcp"))
+                    null
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // Ktor wraps what an event stream failed with in a type of its own.
+                    e
+                } finally {
+                    client.disconnect()
+                }
+
+                val causes = generateSequence<Throwable>(failure) { it.cause }.toList()
+                assertTrue("$causes", causes.any { it is LocalNetworkBlockedException })
+            }
+        }
+
+    @Test
+    fun `given the shipped deadlines then the connection is given up well before the handshake`() {
+        val client = KoogMcpClient()
+
+        assertTrue(client.socketConnectTimeoutMs * 2 < client.connectTimeoutMs)
+    }
+
     private companion object {
         const val HANDSHAKE_MS = 1_500L
+        const val CONNECT_MS = 400L
     }
 }

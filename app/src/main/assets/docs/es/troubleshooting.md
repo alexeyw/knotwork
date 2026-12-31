@@ -1,4 +1,4 @@
-<!-- translation of docs/troubleshooting.md, sha256 b0f6df384e9e9b7d4967d3b674103bb633bf0b5264d966b3a14241405002f161 -->
+<!-- translation of docs/troubleshooting.md, sha256 39453c97e965d870d4d87290bfccea2f8897a2a1b5e405b33b40b758f9a4cb4c -->
 <!-- en: troubleshooting -->
 # Solución de problemas
 
@@ -27,6 +27,7 @@ secciones se citan con el nombre del original.
 - [La app se congela mientras el modelo responde](#the-app-freezes-while-the-model-is-answering)
 - [Una herramienta dice que no está disponible](#a-tool-says-it-is-unavailable)
 - [Un servidor MCP está conectado, pero falta una herramienta que esperaba](#an-mcp-server-is-connected-but-a-tool-i-expect-isnt-there)
+- [Un servidor de mi propia red no responde](#a-server-on-my-own-network-does-not-answer)
 - [La misma pregunta va a la nube una vez y se queda en el dispositivo la siguiente](#the-same-question-goes-to-the-cloud-one-time-and-stays-local-the-next)
 - [Una ejecución en segundo plano muere en cuanto salgo de la app](#a-background-run-dies-the-moment-i-leave-the-app)
 - [Desapareció un pipeline](#a-pipeline-went-missing)
@@ -117,6 +118,26 @@ Si la herramienta aparece bajo el servidor pero marcada con *No se ofrece al
 agente*, otra herramienta tiene el mismo nombre: una del dispositivo o la misma
 herramienta en un servidor que aparece más arriba. Consulta [When two tools share
 a name](user-guide.md#when-two-tools-share-a-name).
+
+<!-- en: a-server-on-my-own-network-does-not-answer -->
+## Un servidor de mi propia red no responde
+
+Si el servidor funciona desde otros dispositivos, o desde otra app en el mismo
+teléfono, y tu teléfono tiene **Android 17 o posterior**, probablemente a la app
+le falta el permiso para acceder a tu red. En ese caso Android descarta la
+conexión sin avisar, y la app solo ve un servidor que nunca responde. Afecta a los
+servidores MCP, a Ollama, a los servidores compatibles con OpenAI y a las
+direcciones locales que permitiste para `http_request`.
+
+Abre el servidor en la app y, en la fila **Probar la conexión**, toca **Probar**:
+Android pedirá el acceso; permítelo. Si no aparece ninguna pregunta, es que antes
+lo rechazaste. Toca **Abrir configuración** en el resultado de la prueba, o abre la página de la app en
+la configuración de Android, y permite **Dispositivos cercanos** entre sus
+permisos.
+
+Si la prueba sigue fallando, indica la causa. *No respondió* significa que nada
+escucha en esa dirección o que un cortafuegos descarta la conexión. Consulta
+[Servers on your local network](user-guide.md#servers-on-your-local-network).
 
 <!-- en: the-same-question-goes-to-the-cloud-one-time-and-stays-local-the-next -->
 ## La misma pregunta va a la nube una vez y se queda en el dispositivo la siguiente

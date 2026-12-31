@@ -8,8 +8,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.knotwork.android.presentation.ui.common.LocalNetworkPermissionEffect
 import app.knotwork.android.presentation.ui.common.TestSubject
 import app.knotwork.android.presentation.ui.common.elapsedSecondsOf
+import app.knotwork.android.presentation.ui.common.isLocalNetworkBlocked
+import app.knotwork.android.presentation.ui.common.openAppSettings
 import app.knotwork.android.presentation.ui.common.toTestProbeUi
 import app.knotwork.design.screens.tools.McpServerConfigCallbacks
 import app.knotwork.design.screens.tools.McpServerConfigContent
@@ -41,6 +44,8 @@ fun McpServerConfigScreen(
         }
     }
 
+    LocalNetworkPermissionEffect(viewModel.localNetworkPrompt)
+
     val callbacks = McpServerConfigCallbacks(
         onUrlChange = viewModel::onUrlChange,
         onNameChange = viewModel::onNameChange,
@@ -57,7 +62,14 @@ fun McpServerConfigScreen(
         onSubmit = viewModel::onSubmit,
         onCancel = onCancel,
         onApproveCleartext = viewModel::onApproveCleartext,
-        onTestRun = viewModel::onTestConnection,
+        onTestRun = {
+            if (test.isLocalNetworkBlocked) {
+                viewModel.onLeaveForAppSettings()
+                context.openAppSettings()
+            } else {
+                viewModel.onTestConnection()
+            }
+        },
         onTestCancel = viewModel::onCancelConnectionTest,
     )
 
