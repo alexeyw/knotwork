@@ -299,7 +299,8 @@ Step-by-step notes:
    `MemorySettings.autoExtractEnabled` is set — it runs
    `MemoryExtractionUseCase`. `MemoryModelCheck` first makes sure the active
    model is up to it: once per model file it asks the model about a few control
-   messages, ordinary questions and plain facts, and stores the verdict. A model
+   messages, ordinary questions and plain facts. Every answer is stored as it
+   comes, so a check cut short by the next reply goes on where it stopped. A model
    that mistakes one for the other gets no extraction (Settings → Memory names it).
    `PersonalStatementCheck` then asks the local
    model one question about each of the user's messages that no pass has read

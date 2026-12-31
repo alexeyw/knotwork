@@ -536,7 +536,7 @@ Only Kotlin files appear inside the generated blocks.
     - `MemoryExportDocument.kt` - Parsed representation of a memory export file (`embeddingProviderId`, `exportedAt`, `chunks`, each chunk's earlier versions in `histories`) produced by `MemoryJsonSerializer.parse` and consumed by `MemoryImportUseCase`.
     - `MemoryImportOutcome.kt` - Sealed result of parsing a memory export document (`Success` / `SchemaMismatch` / `Failure`), mirroring the pipeline / prompt-preset import outcomes.
     - `MemoryImportStrategy.kt` - How an import reconciles with the existing store: `Merge` (skip duplicate ids) / `Replace` (wipe then load).
-    - `MemoryModelVerdict.kt` - Whether a local model can tell a message that says something about the user from an ordinary question, as `app.knotwork.android.domain.services.MemoryModelCheck` found by asking it.
+    - `MemoryModelAnswers.kt` - How a local model has answered the control messages `app.knotwork.android.domain.services.MemoryModelCheck` asks it, so far; kept after every answer, so an interrupted check goes on from the first message not asked yet.
     - `MemorySource.kt` - Provenance of a memory chunk (`ChatSession` / `Manual` / `Compaction` / `Unknown`) with stable wire keys; persisted via the `memory_chunks.source` column.
     - `MemoryStats.kt` - Aggregate memory counters (chunk count / byte size / last-compacted) powering the Settings memory card and the More tab.
     - `MemorySummary.kt` - Lightweight memory projection (id/text/timestamp) used by `$MEMORY_SUMMARY`.

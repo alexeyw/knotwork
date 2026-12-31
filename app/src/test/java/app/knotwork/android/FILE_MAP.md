@@ -159,7 +159,7 @@ Only Kotlin files appear inside the generated blocks.
     - `PathContainmentTest.kt` - Verifies `PathContainment` on a real filesystem: `..`, a sibling sharing the root's name as a prefix, and a symlink out are all refused — the three ways a prefix test on the string as written lets a path escape.
     - `settings/` - Tests of the settings section stores' shared read helper.
       - `GenerationSettingsStoreProbeTest.kt` - The last backend probe as `GenerationSettingsStore` keeps it, on a real file-backed DataStore: the typed failure the settings row words survives a write and a read, and a record an earlier release stored — the engine's text only — reads as it did.
-      - `MemorySettingsStoreVerdictTest.kt` - The verdict on the last asked model as `MemorySettingsStore` keeps it, on a real file-backed DataStore: what is written is read back, a record that cannot be read is no verdict, and turning automatic extraction on forgets it.
+      - `MemorySettingsStoreAnswersTest.kt` - The answers of the last asked model as `MemorySettingsStore` keeps them, on a real file-backed DataStore: what is written is read back, a record that cannot be read holds no answers, and answers dropped by turning automatic extraction on do not come back.
       - `PreferencesOrEmptyTest.kt` - `preferencesOrEmpty`: readable preferences pass through, an `IOException` becomes empty preferences, any other failure propagates.
       - `ToolSettingsStoreTest.kt` - `ToolSettingsStore`'s MCP server list as an observer sees it while a server changes, on a real file-backed DataStore.
       - `ToolSettingsStoreToolSwitchesTest.kt` - The tool switches of `ToolSettingsStore` — `setMcpToolsEnabled` and `setAppFunctionsEnabled` — on a real file-backed DataStore.
@@ -454,7 +454,7 @@ Only Kotlin files appear inside the generated blocks.
     - `McpToolRoutingTest.kt` - Pins the one rule for which MCP server answers a tool name: a device tool wins, then the first server in the user's order with the name switched on.
     - `MemoryAutoExtractionCoordinatorTest.kt` - Unit tests for `MemoryAutoExtractionCoordinator`.
     - `MemoryExtractionProgressTest.kt` - Unit tests for `MemoryExtractionProgress`: which of a chat's messages are unread before the first pass, after one, and after a restart of the process.
-    - `MemoryModelCheckTest.kt` - Unit tests for `MemoryModelCheck`: which answers make a model unfit, when it is asked again, and when no verdict is reached at all.
+    - `MemoryModelCheckTest.kt` - Unit tests for `MemoryModelCheck`: which answers make a model unfit, when it is asked again, where an interrupted check goes on from, and when there is no verdict yet.
     - `MemoryRerankerTest.kt` - Unit tests for `MemoryReranker`.
     - `MemorySearchStatsTrackerTest.kt` - Unit tests for `MemorySearchStatsTracker` — the session-scoped rolling window behind the Settings AVG SCORE stat cell.
     - `MemorySupersedeFixture.kt` - The supersede fixture (`src/test/resources/memory/supersede_pairs.json`): pairs of a stored memory fact and a newly extracted one, each labelled with what the new fact is and the verdict the supersede judge must give, plus the embedding of every fact as recorded from the app's bundled on-device embedder.
