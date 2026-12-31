@@ -2151,10 +2151,16 @@ configurations.configureEach {
     // at the call instead of sending traces past `ModelNetworkGate` and the privacy
     // indicator. Nothing else on the classpath references it (measured on the
     // release classpath; docs/release.md §5).
-    exclude(group = "ai.koog", module = "agents-features-opentelemetry")
-    exclude(group = "ai.koog", module = "agents-features-opentelemetry-android")
-    exclude(group = "io.opentelemetry")
-    exclude(group = "io.opentelemetry.kotlin")
+    //
+    // `detekt` is the one exception: it holds the analysis tool, never the app, and
+    // the Kotlin 2.5 analysis engine inside it does not start without the
+    // OpenTelemetry API.
+    if (name != "detekt") {
+        exclude(group = "ai.koog", module = "agents-features-opentelemetry")
+        exclude(group = "ai.koog", module = "agents-features-opentelemetry-android")
+        exclude(group = "io.opentelemetry")
+        exclude(group = "io.opentelemetry.kotlin")
+    }
     // The SLF4J provider Koog's Android client module brings in at runtime. It
     // wrote every `INFO`+ line logged through SLF4J to `System.err` — on Android,
     // logcat — past the redaction the app applies to its own logs, and some of

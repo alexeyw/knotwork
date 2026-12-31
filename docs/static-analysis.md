@@ -79,7 +79,7 @@ safely-correctable subset before invoking `check`.
 
 ## Detekt — Kotlin rules
 
-Plugin: `dev.detekt`, 2.x line (required for Kotlin 2.4.x / AGP 9.x
+Plugin: `dev.detekt`, 2.x line (required for Kotlin 2.5.x / AGP 9.x
 compatibility). The exact version is pinned in
 [`gradle/libs.versions.toml`](../gradle/libs.versions.toml) under the `detekt`
 key — that catalog entry, not this page, is the source of truth. Configuration:
@@ -2506,7 +2506,7 @@ nothing but the repository.
 is not.**
 
 - **Signed artifacts are verified against the publisher's key**, trusted for a
-  group rather than a version (`<trusted-keys>`, 119 keys). A version bump of a
+  group rather than a version (`<trusted-keys>`, 129 keys). A version bump of a
   dependency whose publisher is already trusted needs no change here. That is
   deliberate: a review of a short list of publisher keys is one a person can
   actually do, whereas thousands of checksums nobody can check by eye would be
@@ -2526,7 +2526,7 @@ is not.**
   plugins, and the instrumented suite failed verification on CI. The census now
   comes from a bootstrap dry run, which resolves every resolvable configuration,
   and each configuration was then resolved in strict mode.
-- **Unsigned artifacts are pinned by SHA-256**, per version (155 files) — part of
+- **Unsigned artifacts are pinned by SHA-256**, per version (172 files) — part of
   Firebase's transitive graph and older `androidx` releases, for example, are
   published without a signature.
 - **The keys are committed** (`gradle/verification-keyring.keys`, armored) **and
@@ -2565,6 +2565,10 @@ changes. Otherwise the build fails naming what it cannot verify; record it with
 and read the diff. A new trusted key is a decision to trust a publisher: check its
 fingerprint against one the project publishes itself before accepting it. A new
 checksum is trust on first use — nothing but that download vouches for it.
+A publisher whose new key is published nowhere stays on its last version signed by
+the old one, as the Markdown renderer does at 0.45.0. When a widened entry is narrowed by
+hand, every group the key signed has to stay: one that also signs the publisher's other
+libraries fails in the task that loads them, here ktlint.
 **A checksum mismatch on an existing entry is never fixed by regenerating**: it is
 the substitution the file exists to catch. Gradle never removes an entry that is
 no longer used; to prune, move the file aside, regenerate, and compare.
