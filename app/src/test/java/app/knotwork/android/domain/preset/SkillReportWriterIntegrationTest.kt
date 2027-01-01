@@ -293,6 +293,7 @@ class SkillReportWriterIntegrationTest {
             mockk<KoogClientFactory>(relaxed = true),
             mockk<KoogCloudLlmModelResolver>(relaxed = true),
             mockk<NetworkActivityTracker>(relaxed = true),
+            mockk(relaxed = true),
         )
         val skillNodeExecutor = SkillNodeExecutor(
             skillRepository,

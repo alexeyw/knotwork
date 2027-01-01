@@ -173,4 +173,5 @@
     <!-- SYSTEM rows of the chat history, written in the interface language when saved; a model reads them in the language of the conversation (ChatSystemRows). -->
     <string name="chat_system_tool_denied">Вызов инструмента «%1$s» отклонён пользователем.</string>
     <string name="chat_system_clarification_reply_not_delivered">Ответ не доставлен: уточнение уже было закрыто ответом по умолчанию.</string>
+    <string name="chat_system_answer_length_limit">Ответ остановлен на пределе длины и может быть неполным (%1$s).</string>
 </resources>

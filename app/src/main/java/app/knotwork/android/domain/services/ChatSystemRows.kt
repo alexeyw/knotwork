@@ -1,9 +1,11 @@
 package app.knotwork.android.domain.services
 
+import app.knotwork.android.domain.models.CloudProvider
+
 /**
- * The sentences the app writes into a chat's history as `SYSTEM` rows when the
- * user's own decision changes what a run does: a tool call the user denied, a
- * clarification reply that arrived too late to be used.
+ * The sentences the app writes into a chat's history as `SYSTEM` rows while a run
+ * goes on: a tool call the user denied, a clarification reply that arrived too
+ * late to be used, a cloud answer that stopped at a length limit.
  *
  * Each row is shown in the chat, written in the interface language at the moment
  * it is saved and then kept as written; a model reading the history reads it in
@@ -31,4 +33,14 @@ interface ChatSystemRows {
      * @return The sentence in the interface language.
      */
     fun clarificationReplyNotDelivered(): String
+
+    /**
+     * The row recording that a cloud answer the run used stopped at a length
+     * limit, so it may be incomplete.
+     *
+     * @param provider The provider that stopped the answer.
+     * @return The sentence in the interface language, naming the provider as the
+     *   settings do.
+     */
+    fun answerReachedLengthLimit(provider: CloudProvider): String
 }

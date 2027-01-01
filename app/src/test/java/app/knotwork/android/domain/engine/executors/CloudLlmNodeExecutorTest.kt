@@ -77,6 +77,7 @@ class CloudLlmNodeExecutorTest {
             clientFactory,
             modelResolver,
             networkActivityTracker,
+            mockk(relaxed = true),
         )
     }
 
@@ -320,6 +321,28 @@ class CloudLlmNodeExecutorTest {
 
         assertEquals(1_400, result.tokenCount)
         assertFalse("a provider-reported figure is not an estimate", result.tokensEstimated)
+    }
+
+    @Test
+    fun `given an answer that is rejected then the tokens it cost are still charged`() = runTest {
+        // A queue told to carry on past failed items would otherwise call a provider that keeps
+        // refusing, or keeps spending its whole limit on thinking, without the ceiling noticing.
+        val node = NodeModel("1", NodeType.CLOUD, 0f, 0f, cloudProvider = "deepseek")
+        val usage = ResponseMetaInfo(timestamp = Instant.DISTANT_PAST, totalTokensCount = 65_000)
+        coEvery { modelResolver.resolveModel(CloudProvider.DEEPSEEK) } returns AnthropicModels.Sonnet_4_5
+        listOf("content_filter" to "Half", "length" to "").forEach { (reason, text) ->
+            val client: LLMClient = mockk(relaxed = true)
+            coEvery { client.executeStreaming(any(), any<LLModel>()) } returns
+                flowOf(StreamFrame.TextDelta(text), StreamFrame.End(finishReason = reason, metaInfo = usage))
+            coEvery { clientFactory.createClient(CloudProvider.DEEPSEEK, any()) } returns client
+
+            val result = executor.execute(node, "input", "s1", "Q").toList()
+                .filterIsInstance<NodeOutput.Result>().single().result
+
+            assertTrue("$reason: the answer was not rejected", result.error != null)
+            assertEquals(reason, 65_000, result.tokenCount)
+            assertFalse("$reason: a provider-reported figure is not an estimate", result.tokensEstimated)
+        }
     }
 
     @Test

@@ -1524,15 +1524,16 @@ and the frames are byte-identical to a healthy stream apart from
 cloud stream into an answer therefore rejects a stream that ended without a
 finish reason rather than forwarding half an answer: `CloudLlmNodeExecutor`
 (`NodeExecutionResult(error = …)`), the cloud client of the structured-output
-gate (`CloudStreamCutOffException`, which the node's error path shows as a
+gate (`CloudAnswerRejectedException`, which the node's error path shows as a
 provider failure) and `delegate_task` (an `Error:` result). All three ask one
 rule, `domain/engine/CloudStreamEnd`, and `CloudStreamEndCallersGuardTest` keeps
 a new reader of `executeStreaming` from skipping it. The check is enabled **per
 provider and only where measured** (`CloudStreamEnd.reportsFinishReason`),
 because the inverse mistake fails working
-runs: Koog's Ollama client never emits a finish reason at all, and the harness
-could not produce a stream Anthropic's parser accepts, so both are excluded and
-a mid-answer cut on those two still reads as a short but complete reply. On
+runs: Koog's Ollama client never emits a finish reason at all, so it is excluded
+and a mid-answer cut there still reads as a short but complete reply. Anthropic's
+and Google's clients raise `IncompleteStreamException` on a cut instead, which
+all three callers report in the same words (`CloudStreamEnd.isCutOff`). On
 OpenAI the check also depends on the model: Koog streams a model that supports
 only the Responses API (the Codex and Pro lines) through that API, where a
 complete answer ends without a finish reason and a cut one fails inside Koog
@@ -1540,6 +1541,23 @@ complete answer ends without a finish reason and a cut one fails inside Koog
 `OpenAiResponsesStreamEndToEndTest` runs every OpenAI model the app offers
 through Koog's real client against a local server, so a model routed differently
 from that assumption fails the build.
+
+**A finish reason is read, not only looked for.** A provider that stops an
+answer at a length limit, declines it or breaks it off also ends the stream
+normally, with a reason that says so. `CloudStreamEnd.of` turns the reason into a
+`CloudAnswerEnd`: whole, stopped at a length limit, refused, interrupted, cut
+off, or a reason the app does not know. Refused, interrupted and cut-off answers
+are failures for every caller. A length limit depends on who asked. A Cloud node
+delivers the text, writes a console line and has `LengthLimitNotice` put a
+`SYSTEM` row into the chat, once per provider and run tree; the row is written
+when the answer arrives, because a run resumed after a pause replays the node's
+text and no longer knows how that answer ended. `delegate_task` returns the text
+as `Partial:`. The structured-output gate needs a whole answer and fails, as does
+a Cloud node whose limit was reached before any text. Two gaps remain in Koog:
+its Ollama client drops `done_reason`, and its Responses client drops the event
+of an answer stopped at the limit, which therefore reads as cut off.
+`CloudAnswerEndEndToEndTest` runs the three callers against a local server with
+the reasons each provider documents.
 
 **Error text is scrubbed before it is shown.** Google authenticates by query
 parameter, so an ordinary socket timeout arrives carrying the API key in the

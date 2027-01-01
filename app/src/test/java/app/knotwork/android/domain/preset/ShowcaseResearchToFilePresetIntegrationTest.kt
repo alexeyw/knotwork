@@ -207,6 +207,7 @@ class ShowcaseResearchToFilePresetIntegrationTest {
                 koogClientFactory,
                 cloudLlmModelResolver,
                 networkActivityTracker,
+                mockk(relaxed = true),
             ),
             SystemNodeExecutor(
                 llmEngine,

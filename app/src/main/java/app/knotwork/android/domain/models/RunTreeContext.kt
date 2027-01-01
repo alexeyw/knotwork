@@ -50,6 +50,9 @@ import app.knotwork.android.domain.engine.stuck.GraphStuckDetector
  *   (see [nested]). Two sub-pipelines started from different nodes — or from the
  *   same node on different visits — derive different seeds for nodes that share
  *   an id.
+ * @property lengthLimitNotices Which providers the chat was already told about for
+ *   stopping an answer at a length limit, so a loop leaves one row instead of one
+ *   per answer. See [RunLengthLimitNotices].
  */
 data class RunTreeContext(
     val depth: Int,
@@ -62,6 +65,7 @@ data class RunTreeContext(
     val origin: RunOrigin,
     val header: RunHeader,
     val seedPath: String = "",
+    val lengthLimitNotices: RunLengthLimitNotices = RunLengthLimitNotices(),
 ) {
 
     /**

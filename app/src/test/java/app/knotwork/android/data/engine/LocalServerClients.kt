@@ -24,7 +24,8 @@ internal object LocalServerClients {
     /**
      * Builds the client of [provider] with the provider's fixed address replaced by [server]'s.
      *
-     * @param provider A hosted provider whose address the app does not ask for.
+     * @param provider The provider. One the user runs is given an address too, as its client asks
+     *   for one; the request still goes to [server].
      * @param server The local server that receives every request.
      * @return The client; the caller closes it.
      */
@@ -39,7 +40,8 @@ internal object LocalServerClients {
             retryWrapper = CloudRetryWrapper(settings),
             localNetwork = FakeLocalNetworkAccess(),
         )
-        return factory.checkClient(provider, apiKey = "test-key", baseUrl = null, http = LocalServerHttp(server))
+        val baseUrl = server.url("/").toString().trimEnd('/').takeIf { provider.usesBaseUrl }
+        return factory.checkClient(provider, apiKey = "test-key", baseUrl = baseUrl, http = LocalServerHttp(server))
     }
 }
 

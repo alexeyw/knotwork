@@ -258,4 +258,6 @@
     <!-- SYSTEM rows of the chat history, written in the interface language when saved; a model reads them in the language of the conversation (ChatSystemRows). -->
     <string name="chat_system_tool_denied">Tool \'%1$s\' denied by user.</string>
     <string name="chat_system_clarification_reply_not_delivered">Reply was not delivered — the clarification had already been resolved with a default answer.</string>
+    <!-- A cloud provider ended an answer because it reached a length limit. %1$s: the provider's name as the settings show it. -->
+    <string name="chat_system_answer_length_limit">The answer stopped at its length limit and may be incomplete (%1$s).</string>
 </resources>

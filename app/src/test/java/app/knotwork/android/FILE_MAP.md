@@ -103,6 +103,7 @@ Only Kotlin files appear inside the generated blocks.
     - `StagedDatabasePreparerFailureTest.kt` - How `SqlCipherStagedDatabasePreparer` names a failure of the staged database's work: a full disk anywhere in the chain is the phone being full, never a damaged archive; anything else is a database that cannot be used.
   - `engine/` - Tests for the inference engines, client factories and the task queue.
     - `AnthropicAnswerLimitEndToEndTest.kt` - How long an answer the app lets Claude write, read off the request on the wire: the client the production `KoogClientFactory` builds, against a local server.
+    - `CloudAnswerEndEndToEndTest.kt` - What the app makes of the reason a provider gives for ending an answer, end to end: the clients `KoogClientFactory` builds against a local server, and the three places that turn a cloud stream into an answer — a Cloud node, a structured step and a delegated task.
     - `CloudModelListGuardTest.kt` - The cloud model lists against Koog's own catalogue: every model the app offers is one of Koog's chat constants, and every chat constant Koog declares for the four providers it lists is either offered or left out here with a reason.
     - `Ipv6LoopbackServerEndToEndTest.kt` - A server the user runs at an IPv6 address, reached on the wire through the production `KoogClientFactory`: the address is typed as a bracketed literal, judged by `ModelNetworkGate` and by the transport's per-hop rule, and then has to be the address the client connects to.
     - `KoogClientFactoryTest.kt` - Tests for KoogClientFactory.
@@ -355,6 +356,7 @@ Only Kotlin files appear inside the generated blocks.
       - `GoldenTraceTest.kt` - Golden-trace regression gate: every shipped pipeline, run through the real engine under a scripted model, must produce exactly the trace committed for it.
     - `GraphExecutionEngineTest.kt` - Tests for GraphExecutionEngine.
     - `GraphRoutingTest.kt` - Unit coverage for `GraphRouting`.
+    - `LengthLimitNoticeTest.kt` - `LengthLimitNotice`: one visible row per provider and run tree, and an answer that is never lost because the row about it could not be saved.
     - `LiveNodeStepTest.kt` - Unit coverage for `LiveNodeStep`.
     - `MemoryAccessLogFormatterTest.kt` - Unit tests for `MemoryAccessLogFormatter` — the pure formatter behind the `MemoryAccess` console event.
     - `MemoryRetrievalQueryResolverTest.kt` - Unit tests for `MemoryRetrievalQueryResolver` — the `RunOrigin` × declared-query matrix of the retrieval-key contract (`docs/architecture.md`).
