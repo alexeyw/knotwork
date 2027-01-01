@@ -154,10 +154,11 @@ details.
   ([#649](https://github.com/alexeyw/knotwork/issues/649))
 - **A new conversation with an LFM model starts from a clean state.** It used to
   go on from where the previous one had left the model, so an answer could depend
-  on what had been said before. LiteRT-LM 0.21.0 fixes this: in our test on a
-  phone with LFM2.5 1.2B on the CPU, a repeated question with the same seed now
-  gives the same answer 3 times out of 3; before, it was 0 out of 3. LFM models on
-  the GPU or with tools have not been checked.
+  on what had been said before. LiteRT-LM 0.21.0 fixes this. We repeated one
+  question with the same seed on a phone, with LFM2.5 1.2B on the CPU and after
+  the model had already answered something: the answer was the same 3 times out of
+  3, and before the update 0 out of 3. LFM models on the GPU or with tools have
+  not been checked.
   ([#634](https://github.com/alexeyw/knotwork/issues/634))
 - **Deleting a model now frees all of its space.** The files the engine caches
   for a model stayed on the phone after the model was deleted: 721 MB for
