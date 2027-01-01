@@ -79,6 +79,11 @@ details.
   your chats for facts. If the model fails, nothing is saved from chats, and
   **Settings → Memory** says so. Facts you save by hand work as before.
 
+- **The build now fails on a private property nothing uses.** The detekt rule for
+  it stayed off while it also reported live code; the detekt version in use tells
+  the two apart. Eight dead properties are gone, and 34 constructor parameters no
+  longer keep a field of their own. Nothing changes in the app.
+
 ### Fixed
 
 - **A cloud answer the provider stopped is no longer passed off as whole.** When

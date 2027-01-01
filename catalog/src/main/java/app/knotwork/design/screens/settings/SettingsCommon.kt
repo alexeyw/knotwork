@@ -1174,7 +1174,6 @@ private const val SETTINGS_LOADING_ROWS = 6
 private const val SYSTEM_INSTRUCTIONS_MIN_LINES = 5
 private const val SYSTEM_INSTRUCTIONS_MAX_LINES = 12
 internal const val ACTIVE_PILL_ALPHA = 0.18f
-private const val REEMBED_BANNER_TINT_ALPHA = 0.12f
 private const val PERCENT_DENOMINATOR = 100f
 private const val CHEVRON_EXPANDED_ROTATION = 180f
 

@@ -57,14 +57,14 @@ import kotlin.time.Duration.Companion.milliseconds
  * @property clientFactory Builds the provider's client, exactly as for a run.
  * @property modelNetworkGate The rules of the moment, applied before sending and on every hop.
  * @property networkActivityTracker The privacy indicator, told of every check that sends.
- * @property localNetwork Whether Android lets the app reach the local network, for the transport.
+ * @param localNetwork Whether Android lets the app reach the local network, for the transport.
  */
 @Singleton
 class KoogProviderConnectionChecker @Inject constructor(
     private val clientFactory: KoogClientFactory,
     private val modelNetworkGate: ModelNetworkGate,
     private val networkActivityTracker: NetworkActivityTracker,
-    private val localNetwork: LocalNetworkAccess,
+    localNetwork: LocalNetworkAccess,
 ) : ProviderConnectionChecker {
 
     private val httpFactory = KtorKoogHttpClient.Factory()

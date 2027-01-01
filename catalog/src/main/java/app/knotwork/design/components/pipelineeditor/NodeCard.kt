@@ -46,14 +46,8 @@ private val NodeCardMinHeight = NodePortGeometry.MIN_SURFACE_HEIGHT.dp
 /** Maximum NodeCard height — body clamps to two lines past this ceiling. */
 private val NodeCardMaxHeight = 96.dp
 
-/** Header strip height. */
-private val HeaderStripHeight = 28.dp
-
-/** Selected outer-border stroke (spec). */
+/** Outer-border stroke of a selected card and of one with an error (spec). */
 private val SelectedBorderWidth = 2.dp
-
-/** Error outer-border stroke (spec). */
-private val ErrorBorderWidth = 2.dp
 
 /** Idle outer-border stroke (spec). */
 private val IdleBorderWidth = 1.dp
@@ -203,7 +197,7 @@ fun NodeCard(
     }
 }
 
-/** Header strip — 28 dp tall, hue-tinted, with glyph + uppercase type label. */
+/** Header strip — as tall as its content, hue-tinted, with glyph + uppercase type label. */
 @Composable
 private fun HeaderStrip(type: NodeType, strip: Color, onStrip: Color, error: NodeError?, alpha: Float) {
     Row(

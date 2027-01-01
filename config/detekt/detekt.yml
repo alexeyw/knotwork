@@ -15,9 +15,8 @@
 # implements `dev.detekt.api.RequiresAnalysisApi` is skipped by it in total
 # silence — no error, no warning, no report entry. Four rules sat here inert
 # for exactly that reason (`LongParameterList`, `UnusedImport`,
-# `UnusedPrivateFunction`, `UnusedPrivateProperty`); the first three are now
-# declared in `config/detekt/detekt-type-resolution.yml`, which is run under
-# type resolution, and the fourth is parked there with the reason.
+# `UnusedPrivateFunction`, `UnusedPrivateProperty`); all four are now declared in
+# `config/detekt/detekt-type-resolution.yml`, which is run under type resolution.
 #
 # Removing them from here does not switch them off — two of the four are
 # `active: true` in the bundled defaults this file layers on, so they stay

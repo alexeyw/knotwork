@@ -9,7 +9,6 @@ import app.knotwork.android.domain.models.PresetCategory
 import app.knotwork.android.domain.pipelineio.PipelinePresetJsonSerializer
 import app.knotwork.android.domain.repositories.PipelinePresetRepository
 import app.knotwork.android.domain.usecases.LoadPipelineFromPresetUseCase
-import app.knotwork.android.domain.usecases.SavePipelineAsPresetUseCase
 import app.knotwork.android.presentation.state.TransientMessageRelay
 import app.knotwork.android.presentation.ui.common.PickedDocument
 import app.knotwork.android.presentation.ui.common.PickedDocumentSave
@@ -54,7 +53,6 @@ import javax.inject.Inject
 class PipelinePresetsViewModel @Inject constructor(
     private val pipelinePresetRepository: PipelinePresetRepository,
     private val loadPipelineFromPresetUseCase: LoadPipelineFromPresetUseCase,
-    @Suppress("unused") private val savePipelineAsPresetUseCase: SavePipelineAsPresetUseCase,
     private val transientMessageRelay: TransientMessageRelay,
     @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher,
 ) : ViewModel() {
