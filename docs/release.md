@@ -366,12 +366,12 @@ so `verify<Variant>KeepRuleTargets` (§7) fails the build on one.
 
 ## 5. APK size breakdown
 
-> A **point-in-time snapshot**, measured on 24 December 2026 from a local
-> `./gradlew :app:assembleFullRelease` of the line after 0.15.0. Byte
+> A **point-in-time snapshot**, measured on 31 December 2026 from a local
+> `./gradlew :app:assembleFullRelease` of the 0.16.0 line. Byte
 > counts move with every dependency bump; the published release assets are the
 > numbers to trust for a given version.
 
-`app-full-release.apk` measures **65.3 MiB on disk** (68,435,998 bytes). The
+`app-full-release.apk` measures **127.7 MiB on disk** (133,921,763 bytes). The
 published full APKs, for comparison:
 
 | Release | Full APK (bytes) | What changed |
@@ -381,7 +381,7 @@ published full APKs, for comparison:
 | 0.9.0   | 77,930,200 | — |
 | 0.10.0  | 63,613,649 (local build, before release) | That library is excluded from packaging (below). |
 | 0.15.0  | 65,762,858 | — |
-| next    | 133,921,763 (local build, before release) | **The embedding model for memory search is multilingual: 71.6 MB instead of 6.1 MB.** Before it the build was 68,435,998: LiteRT-LM 0.21.0 ships as four native libraries instead of one, together 0.4 MB larger, MediaPipe `tasks-text` 1.5.0 is 1.7 MB larger than 1.0.0, and the rest is mostly DEX. |
+| 0.16.0  | 133,921,763 (local build, before release) | **The embedding model for memory search is multilingual: 71.6 MB instead of 6.1 MB.** Before it the build was 68,435,998: LiteRT-LM 0.21.0 ships as four native libraries instead of one, together 0.4 MB larger, MediaPipe `tasks-text` 1.5.0 is 1.7 MB larger than 1.0.0, and the rest is mostly DEX. |
 
 The 30 MB target from the original plan is **not achievable** with the current
 dependency set: the bundled embedding model and the native libraries account for

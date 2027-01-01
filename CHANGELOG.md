@@ -13,6 +13,8 @@ details.
 
 ## [Unreleased]
 
+## [0.16.0] - 2027-01-01
+
 ### Changed
 
 - **Memory search understands more than English.** The on-device model behind it
@@ -119,7 +121,6 @@ details.
   run **Re-embed**. If compaction ran before that, it could delete a memory that
   had little in common with the others in its group, although nothing showed that
   the summary replacing the group contains it. Such a memory now stays.
-
 - **Claude's answers no longer stop at 2,048 tokens.** The app did not say how
   long an answer may be, and the library it calls Claude with then asks for
   2,048 tokens at most, the model's thinking included. A longer answer broke off
@@ -151,6 +152,13 @@ details.
   It took 30, and the message said that the server had accepted the connection
   but did not finish the MCP handshake.
   ([#649](https://github.com/alexeyw/knotwork/issues/649))
+- **A new conversation with an LFM model starts from a clean state.** It used to
+  go on from where the previous one had left the model, so an answer could depend
+  on what had been said before. LiteRT-LM 0.21.0 fixes this: in our test on a
+  phone with LFM2.5 1.2B on the CPU, a repeated question with the same seed now
+  gives the same answer 3 times out of 3; before, it was 0 out of 3. LFM models on
+  the GPU or with tools have not been checked.
+  ([#634](https://github.com/alexeyw/knotwork/issues/634))
 - **Deleting a model now frees all of its space.** The files the engine caches
   for a model stayed on the phone after the model was deleted: 721 MB for
   LFM2.5 1.2B and 788 MB for Gemma 4 E2B when they ran on the CPU. They now go
@@ -7432,7 +7440,8 @@ that produced the initial 0.1.0 snapshot.
 - **Master key**: `EncryptedSharedPreferences` is rooted in the Android
   Keystore, so the master key is hardware-backed where available.
 
-[Unreleased]: https://github.com/alexeyw/knotwork/compare/v0.15.0...HEAD
+[Unreleased]: https://github.com/alexeyw/knotwork/compare/v0.16.0...HEAD
+[0.16.0]: https://github.com/alexeyw/knotwork/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/alexeyw/knotwork/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/alexeyw/knotwork/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/alexeyw/knotwork/compare/v0.12.2...v0.13.0
