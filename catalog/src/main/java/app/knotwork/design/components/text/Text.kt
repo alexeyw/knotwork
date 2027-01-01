@@ -9,6 +9,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
@@ -238,6 +240,10 @@ fun WholeText(
  * @param modifier layout modifier of the text, or of the column holding its pieces.
  * @param color text colour; `Unspecified` takes the style's, then the content colour.
  * @param inlineContent composables standing in for the text's inline-content placeholders.
+ * @param spokenText what a screen reader is given instead of [text], where the layout had to
+ *   draw some character as another; `null` when that is [text] itself. It has as many
+ *   characters as [text], each at the same place: a screen reader finds the character or line
+ *   it reads by its offset in the drawn text.
  * @param style the text style; defaults to the local one.
  */
 @Composable
@@ -246,12 +252,17 @@ fun WholeText(
     modifier: Modifier = Modifier,
     color: Color = Color.Unspecified,
     inlineContent: Map<String, InlineTextContent> = mapOf(),
+    spokenText: String? = null,
     style: TextStyle = LocalTextStyle.current,
 ) {
+    require(spokenText == null || spokenText.length == text.length) {
+        "spokenText has ${spokenText?.length} characters, the drawn text ${text.length}"
+    }
     val shown = remember(text) { shownText(text, Int.MAX_VALUE, cap = null) }
     val looks = TextLooks(color = color, style = style)
     ShownTexts(shown, modifier, looks, minLines = 1) { piece, spec ->
-        StyledPiece(piece, spec, looks, inlineContent) { }
+        val spoken = spokenText?.substring(spec.start, spec.start + piece.length)
+        StyledPiece(piece, if (spoken == null) spec else spec.saying(spoken), looks, inlineContent) { }
     }
 }
 
@@ -306,9 +317,25 @@ private fun StyledPiece(
 /**
  * How one piece of a text is drawn: [modifier], [minLines], whether it reports its layout to
  * the caller ([reportsLayout]), and its [style] — the text's own, with the line-height trim
- * that piece's place in the column calls for ([stackedStyle]).
+ * that piece's place in the column calls for ([stackedStyle]). The piece begins at character
+ * [start] of the shown text.
  */
-private class PieceSpec(val modifier: Modifier, val minLines: Int, val reportsLayout: Boolean, val style: TextStyle)
+private class PieceSpec(
+    val modifier: Modifier,
+    val minLines: Int,
+    val reportsLayout: Boolean,
+    val style: TextStyle,
+    val start: Int,
+) {
+    /** This spec for a piece a screen reader reads as [spoken]: the outer `text` wins over the drawn one. */
+    fun saying(spoken: String): PieceSpec = PieceSpec(
+        modifier = modifier.semantics { text = AnnotatedString(spoken) },
+        minLines = minLines,
+        reportsLayout = reportsLayout,
+        style = style,
+        start = start,
+    )
+}
 
 /**
  * [this] style for item [index] of [count] texts stacked in a column as one text: the
@@ -347,10 +374,14 @@ private fun <T : CharSequence> ShownTexts(
     piece: @Composable (T, PieceSpec) -> Unit,
 ) {
     if (shown.pieces.size == 1 && shown.omitted == 0) {
-        piece(shown.pieces.single(), PieceSpec(modifier, minLines, reportsLayout = true, style = looks.style))
+        piece(
+            shown.pieces.single(),
+            PieceSpec(modifier, minLines, reportsLayout = true, style = looks.style, start = 0),
+        )
         return
     }
     val count = shown.pieces.size + if (shown.omitted > 0) 1 else 0
+    val starts = remember(shown) { shown.pieces.runningFold(0) { start, text -> start + text.length } }
     Column(modifier) {
         shown.pieces.forEachIndexed { index, text ->
             piece(
@@ -360,6 +391,7 @@ private fun <T : CharSequence> ShownTexts(
                     minLines = if (index == 0) minLines else 1,
                     reportsLayout = index == shown.pieces.lastIndex,
                     style = looks.style.stackedStyle(index, count),
+                    start = starts[index],
                 ),
             )
         }

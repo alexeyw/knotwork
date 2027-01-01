@@ -404,6 +404,7 @@ private fun JsonArgsBlock(arguments: String) {
                 BoxWithConstraints(modifier = Modifier.weight(1f)) {
                     WholeText(
                         text = rememberHangingIndent(arguments, style, rowWidthPx = constraints.maxWidth),
+                        spokenText = arguments,
                         style = style,
                         color = KnotworkTheme.extended.onSurface2,
                         modifier = Modifier.fillMaxWidth(),
@@ -468,9 +469,11 @@ private fun rememberHangingIndent(text: String, style: TextStyle, rowWidthPx: In
  * with the same leading spaces become one paragraph, indented by that many [charWidth].
  * Within a paragraph the line breaks stay as they came; between two paragraphs the break
  * is the paragraph boundary itself, because a paragraph that ends in a line break is laid
- * out with one more, empty row after it. Those boundary breaks are therefore not in the
- * returned text — every other character is, in order, and a blank line stays a blank row
- * (an empty paragraph). A text with no indented line comes back unstyled, as it was.
+ * out with one more, empty row after it. Such a break is therefore drawn as a space, which
+ * ends the row unseen — a row's trailing space takes no room in it. So every character of
+ * the returned text is at its place in [text], and the original can stand in for it where
+ * the text is read out ([WholeText]'s `spokenText`). A text with no indented line comes back
+ * unstyled, as it was.
  *
  * Every paragraph also trims its line height the way the whole text did: Compose trims at
  * each paragraph's edges, so a [lineHeightStyle] that trims the first line's top and the
@@ -482,7 +485,8 @@ private fun rememberHangingIndent(text: String, style: TextStyle, rowWidthPx: In
  * @param lineHeightStyle how the block's style places a line in its line height.
  * @param maxIndent the most characters a continuation is indented by; a deeper line's
  *   continuation stops there, so its rows still hold text.
- * @return the lines of [text], each run of equally indented lines one paragraph.
+ * @return the lines of [text], each run of equally indented lines one paragraph; as long as
+ *   [text].
  */
 internal fun withHangingIndent(
     text: String,
@@ -511,10 +515,16 @@ internal fun withHangingIndent(
                     trim = trimOf(top = trimsTop && index == 0, bottom = trimsBottom && index == runs.lastIndex),
                 ),
             )
-            withStyle(paragraph) { append(lines.subList(run.first, run.last + 1).joinToString("\n")) }
+            withStyle(paragraph) {
+                append(lines.subList(run.first, run.last + 1).joinToString("\n"))
+                if (index < runs.lastIndex) append(BOUNDARY_BREAK)
+            }
         }
     }
 }
+
+/** What [withHangingIndent] draws for a line break that is also a paragraph boundary. */
+private const val BOUNDARY_BREAK = ' '
 
 /** The [Trim] that trims the first line's top when [top] and the last line's bottom when [bottom]. */
 private fun trimOf(top: Boolean, bottom: Boolean): Trim = when {
