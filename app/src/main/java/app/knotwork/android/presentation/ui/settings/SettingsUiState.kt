@@ -73,10 +73,10 @@ import app.knotwork.design.screens.settings.HubSearchResultRow
  * @property memorySearchTopK How many ranked chunks a single retrieval
  *   returns into a node's context block.
  * @property memorySearchThreshold Minimum cosine-similarity score a chunk
- *   must reach to be surfaced during retrieval, for the selected embedding
- *   provider.
+ *   must reach to be surfaced during retrieval, for the embedding provider in
+ *   use: the on-device one while the selected one cannot be reached.
  * @property memorySearchThresholdRange Values that threshold can take with the
- *   selected embedding provider.
+ *   same provider.
  * @property memoryRecencyHalfLifeDays Recency half-life (days) used by the
  *   memory re-ranker.
  * @property memoryCompactionEnabled Whether the daily background compaction
