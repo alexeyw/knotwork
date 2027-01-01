@@ -1,0 +1,7 @@
+La búsqueda en la memoria ya funciona también en español y ruso, no solo en inglés. Tras actualizar, la memoria se recalcula una vez en el teléfono. La app crece 68 MB.
+
+En Android 17 la app pide acceso a tu red local: sin él, tus servidores no respondían.
+
+La entrada de voz funciona con el modelo en la GPU. Ahora las preguntas normales rara vez se guardan como datos sobre ti.
+
+Nuevos modelos en la nube. Ya no están GPT-4o, GPT-4.1, sus mini ni Claude Opus 4.5: si usabas uno, elige otro.

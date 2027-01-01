@@ -1,0 +1,7 @@
+Memory search now works in Russian and Spanish too, not only in English. After the update your memories are recomputed once, on the phone. The app grows by 68 MB.
+
+On Android 17 the app asks for access to your local network: without it your own servers did not answer.
+
+Voice input works with the model on the GPU. Ordinary questions are now rarely saved as facts about you.
+
+New cloud models. GPT-4o, GPT-4.1, their mini versions and Claude Opus 4.5 are gone: if you used one, pick another.
