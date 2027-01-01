@@ -104,12 +104,6 @@ private val ChatRowGap = 12.dp
  */
 private val ChatConsoleClearance = 40.dp
 
-/** Width of the drawer overlay panel (Material spec for navigation drawers). */
-private val DrawerWidth = 320.dp
-
-/** Alpha of the scrim painted over the chat surface while the drawer is open. */
-private const val DRAWER_SCRIM_ALPHA = 0.32f
-
 /**
  * Alpha applied to the M3 `BottomSheetDefaults.DragHandle` so it picks up
  * the console-foreground colour at the same opacity as the legacy

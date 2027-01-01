@@ -39,12 +39,9 @@
 #
 # `LongParameterList`, `UnusedImport` and `UnusedPrivateFunction` carry the
 # thresholds and the intent they had in `detekt.yml`, where they sat inert.
-#
-# `UnusedPrivateProperty` is not here yet. Up to 2.0.0-alpha.6 it did not count a
-# reference made from a **property initializer**, so it reported live code as unused.
-# 2.0.0-alpha.8 tells the two cases apart: on this repository it reports 43 properties,
-# most of them "only used as constructor parameter" (the `val` can go) and a few that
-# nothing uses. Turning it on means fixing those first — a change of its own.
+# `UnusedPrivateProperty` sat there too and joined them later: up to 2.0.0-alpha.6 it did
+# not count a reference made from a **property initializer**, so it reported live code as
+# unused; 2.0.0-alpha.8 does.
 
 config:
   validation: true
@@ -80,6 +77,13 @@ style:
   # `@Suppress("UnusedPrivateFunction") // reason: …` when retention is
   # intentional.
   UnusedPrivateFunction:
+    active: true
+  # Two findings, two fixes. "is unused": delete the property. "is only used as
+  # constructor parameter": drop `private val` and keep the parameter. A property kept
+  # on purpose carries `@Suppress("UnusedPrivateProperty") // reason: …`; a plain
+  # `@Suppress("unused")` does not silence this run, because detekt's aliases live in the
+  # bundled defaults it is not built upon.
+  UnusedPrivateProperty:
     active: true
 
 coroutines:

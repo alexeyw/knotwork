@@ -20,7 +20,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import app.knotwork.android.R
 import app.knotwork.android.domain.models.EntrySurface
@@ -680,7 +679,6 @@ private fun MemoryImportDialog(
 }
 
 private const val MIME_JSON = "application/json"
-private val IMPORT_BUTTON_GAP = 8.dp
 
 /** Dwell before a settings-search deep-link highlight clears (covers the flash). */
 private const val HIGHLIGHT_CONSUME_MS = 1500L

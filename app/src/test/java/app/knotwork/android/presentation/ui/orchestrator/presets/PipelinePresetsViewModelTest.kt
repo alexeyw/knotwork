@@ -11,7 +11,6 @@ import app.knotwork.android.domain.models.PipelinePreset
 import app.knotwork.android.domain.models.PresetCategory
 import app.knotwork.android.domain.repositories.PipelinePresetRepository
 import app.knotwork.android.domain.usecases.LoadPipelineFromPresetUseCase
-import app.knotwork.android.domain.usecases.SavePipelineAsPresetUseCase
 import app.knotwork.android.presentation.ui.common.FakePickedDocument
 import app.knotwork.android.presentation.ui.common.UiText
 import io.mockk.coEvery
@@ -41,7 +40,6 @@ class PipelinePresetsViewModelTest {
 
     private lateinit var pipelinePresetRepository: PipelinePresetRepository
     private lateinit var loadPipelineFromPresetUseCase: LoadPipelineFromPresetUseCase
-    private lateinit var savePipelineAsPresetUseCase: SavePipelineAsPresetUseCase
 
     private val testDispatcher = StandardTestDispatcher()
 
@@ -53,7 +51,6 @@ class PipelinePresetsViewModelTest {
         Dispatchers.setMain(testDispatcher)
         pipelinePresetRepository = mockk(relaxed = true)
         loadPipelineFromPresetUseCase = mockk()
-        savePipelineAsPresetUseCase = mockk()
         coEvery { pipelinePresetRepository.getBundledPresets() } returns bundledFlow
         coEvery { pipelinePresetRepository.getUserPresets() } returns userFlow
     }
@@ -73,7 +70,6 @@ class PipelinePresetsViewModelTest {
     private fun newVm(): PipelinePresetsViewModel = PipelinePresetsViewModel(
         pipelinePresetRepository,
         loadPipelineFromPresetUseCase,
-        savePipelineAsPresetUseCase,
         mockk(relaxed = true),
         ioDispatcher = testDispatcher,
     )

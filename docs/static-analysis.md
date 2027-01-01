@@ -177,7 +177,7 @@ a defaulted parameter does not count toward `LongParameterList`, because a scree
 callbacks are one constructor of defaulted lambdas, one per user action; and a
 `@Preview` function is not reported as unused, because only the IDE calls one. Until
 it was wired, the catalog's plain `detekt` task ran in `light` mode and so checked
-none of the four rules. The first run found 104 findings: 63 of them were the two
+none of these rules. The first run found 104 findings: 63 of them were the two
 patterns above, and the remaining 41 were 39 unused imports and two dead private
 functions, all removed.
 
@@ -187,6 +187,7 @@ functions, all removed.
 | `complexity.LongParameterList`          | >10 function parameters, >14 constructor parameters; `@Composable` exempt. |
 | `style.UnusedImport`                    | Imports no longer referenced — ktlint's own check cannot see through extension-property imports. |
 | `style.UnusedPrivateFunction`           | Dead private/internal functions.                                        |
+| `style.UnusedPrivateProperty`           | Private properties nothing reads, and `private val` constructor parameters that only other properties' initializers read. |
 
 **Why not simply run the strict config under type resolution.** Measured on
 this repository, that surfaces 296 findings, 263 of them from rules the project
@@ -195,18 +196,24 @@ them is a deliberate piece of work, not a side effect of making four declared
 rules run. Full-config type-resolution analysis remains available for that
 triage via `:app:detektMain` / `:app:detektRelease` (not part of the gate).
 
-**One rule is deliberately parked.** `style.UnusedPrivateProperty` belongs to
-the same family but is not enabled: in the pinned detekt version it does not
-count a reference made from a *property initializer*, so
+**`style.UnusedPrivateProperty` makes two different findings.** *"is unused"* means
+nothing reads the property: delete it. *"is only used as constructor parameter"*
+means only other properties' initializers read it, so the class keeps a field for
+nothing: drop `private val` and leave the parameter. A lambda created in an
+initializer holds on to the parameter by itself. A parameter read only in an
+`init` block, a `by` delegate or a superclass call is not reported (probed on
+2.0.0-alpha.8), so look for those in review.
 
 ```kotlin
-class C(private val dep: Dep) { val holder = Holder(dep = dep) }  // `dep` reported unused
+class C(private val dep: Dep) { val holder = Holder(dep = dep) }  // reported
+class C(dep: Dep) { val holder = Holder(dep = dep) }              // the fix
 ```
 
-On this repository that is 24 of its 29 findings — every dependency a ViewModel
-forwards into a delegate built as a property initializer. Enabling it would mean
-24 `@Suppress` annotations asserting something untrue about live code. The five
-genuine findings it did surface were fixed by hand.
+The rule joined the gate later than the others: up to detekt 2.0.0-alpha.6 it
+called both cases unused, which was untrue of live code. A property kept on
+purpose carries `@Suppress("UnusedPrivateProperty") // reason: …`. A plain
+`@Suppress("unused")` does not silence this gate: detekt's aliases are part of its
+bundled defaults, which these runs are not built upon.
 
 **Compliant cancellation patterns**: a dedicated first catch clause
 `catch (e: CancellationException) { throw e }` before the generic catch, or a

@@ -35,7 +35,7 @@ import kotlinx.coroutines.launch
  * @property scope The ViewModel's [androidx.lifecycle.viewModelScope].
  * @property state The ViewModel's single source-of-truth state flow.
  * @property chatRepository Imports a chat from JSON.
- * @property exportChatUseCase Serialises a session (active *or* archived) into
+ * @param exportChatUseCase Serialises a session (active *or* archived) into
  *   the transferable JSON document.
  * @property saveMessageToMemoryUseCase Persists a message's text as a manual memory entry.
  * @property selectThread Seam into the ViewModel's thread switch — an imported
@@ -45,7 +45,7 @@ class ChatHomeTransferDelegate(
     private val scope: CoroutineScope,
     private val state: MutableStateFlow<ChatHomeScreenState>,
     private val chatRepository: ChatRepository,
-    private val exportChatUseCase: ExportChatUseCase,
+    exportChatUseCase: ExportChatUseCase,
     private val saveMessageToMemoryUseCase: SaveMessageToMemoryUseCase,
     private val selectThread: (String) -> Unit,
 ) {

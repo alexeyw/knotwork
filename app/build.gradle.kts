@@ -635,9 +635,9 @@ detekt {
 // second, deliberately narrow run: the plugin-generated type-resolution tasks
 // for the debug variant of each distribution flavour (`detektFullDebug` /
 // `detektFossDebug`) are rewired to `detekt-type-resolution.yml`, a config that
-// activates exactly the four rules this project declared it wants and can only
-// get here (`SuspendFunSwallowedCancellation`, `LongParameterList`,
-// `UnusedImport`, `UnusedPrivateFunction`). Both flavours are wired so the gate
+// activates exactly the five rules this project declared it wants and can only
+// get here (`SuspendFunSwallowedCancellation`, `LongParameterList`, `UnusedImport`,
+// `UnusedPrivateFunction`, `UnusedPrivateProperty`). Both flavours are wired so the gate
 // also covers the flavour-specific crash-reporting sources (`src/full` /
 // `src/foss`) — which the plain task's `source` never reached either.
 //

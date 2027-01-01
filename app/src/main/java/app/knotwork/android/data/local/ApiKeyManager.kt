@@ -37,11 +37,11 @@ import javax.inject.Singleton
  * policy); a leftover legacy file is ignored — previously stored keys simply have to be
  * re-entered once.
  *
- * @property context The application context used to create the shared preferences.
+ * @param context The application context used to create the shared preferences.
  * @param cipher The AEAD boundary used to protect the stored values.
  */
 @Singleton
-class ApiKeyManager @Inject constructor(@ApplicationContext private val context: Context, cipher: AeadCipher) :
+class ApiKeyManager @Inject constructor(@ApplicationContext context: Context, cipher: AeadCipher) :
     ApiKeyRepository,
     BackedUpSecrets {
 

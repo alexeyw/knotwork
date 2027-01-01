@@ -42,7 +42,7 @@ class SkillLibraryViewModel @Inject constructor(
     private val skillRepository: SkillRepository,
     private val toolRepository: ToolRepository,
     private val findPipelinesUsingSkillUseCase: FindPipelinesUsingSkillUseCase,
-    private val promptVariableProviders: Set<@JvmSuppressWildcards PromptVariableProvider>,
+    promptVariableProviders: Set<@JvmSuppressWildcards PromptVariableProvider>,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
