@@ -12,11 +12,11 @@ import app.knotwork.android.domain.usecases.ImportPipelineUseCase
 import app.knotwork.android.domain.usecases.PipelineBundlePrepareResult
 import app.knotwork.android.domain.usecases.SavePipelineUseCase
 import app.knotwork.android.presentation.common.importProblemText
-import app.knotwork.android.presentation.ui.common.ExportDocumentHandOff
 import app.knotwork.android.presentation.ui.common.PickedDocument
+import app.knotwork.android.presentation.ui.common.PickedDocumentSave
 import app.knotwork.android.presentation.ui.common.UiText
-import app.knotwork.android.presentation.ui.common.UnwrittenDocument
-import app.knotwork.android.presentation.ui.common.discardUnwritten
+import app.knotwork.android.presentation.ui.common.messageOr
+import app.knotwork.android.presentation.ui.common.saveText
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -348,10 +348,10 @@ class OrchestratorTransferDelegate(
      * it with the name the document got; a failure surfaces through
      * [OrchestratorUiState.errorMessage].
      *
-     * The picker has already created the document, so a save that cannot write a byte
-     * removes it again: the bundle did not survive a process death while the picker
-     * was open, or the document would not open. When its provider will not delete it,
-     * the message names the empty file.
+     * The picker has already created the document, so a save that does not finish
+     * removes it again: the bundle did not survive a process death while the picker was
+     * open, the document would not open, or the write failed. When the document is still
+     * there, the message names it.
      *
      * @param picked The document the picker created.
      */
@@ -359,21 +359,15 @@ class OrchestratorTransferDelegate(
         val export = awaitingDestination
         awaitingDestination = null
         scope.launch {
-            val outputStream = if (export == null) null else withContext(ioDispatcher) { picked.openOutput() }
-            val message = when {
-                export == null || outputStream == null -> when (val outcome = picked.discardUnwritten(ioDispatcher)) {
-                    UnwrittenDocument.Removed -> UiText.of(R.string.errors_generic_unexpected)
-                    is UnwrittenDocument.Left -> UiText.of(R.string.export_empty_file_left, outcome.fileName)
+            when (val outcome = picked.saveText(export?.content, ioDispatcher)) {
+                is PickedDocumentSave.Failed -> uiState.update {
+                    it.copy(errorMessage = outcome.messageOr(UiText.of(R.string.errors_generic_unexpected)))
                 }
-                ExportDocumentHandOff.write(outputStream, export.content, ioDispatcher) -> null
-                else -> UiText.of(R.string.errors_generic_unexpected)
-            }
-            if (message != null) {
-                uiState.update { it.copy(errorMessage = message) }
-            } else {
-                val name = withContext(ioDispatcher) { picked.displayName() }
-                uiState.update {
-                    it.copy(feedbackMessage = UiText.of(R.string.orchestrator_library_export_bundle_success, name))
+                is PickedDocumentSave.Saved -> {
+                    val name = withContext(ioDispatcher) { picked.displayName() }
+                    uiState.update {
+                        it.copy(feedbackMessage = UiText.of(R.string.orchestrator_library_export_bundle_success, name))
+                    }
                 }
             }
         }

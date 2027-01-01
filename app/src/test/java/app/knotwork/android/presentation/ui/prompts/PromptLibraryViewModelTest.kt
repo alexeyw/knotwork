@@ -1,5 +1,6 @@
 package app.knotwork.android.presentation.ui.prompts
 
+import androidx.lifecycle.viewModelScope
 import app.knotwork.android.R
 import app.knotwork.android.domain.models.InputProblem
 import app.knotwork.android.domain.models.InvalidInputException
@@ -25,6 +26,7 @@ import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -393,6 +395,22 @@ class PromptLibraryViewModelTest {
         }
 
     @Test
+    fun `given the screen is left as the file opens when a prompt is saved then it is written whole`() = runTest {
+        coEvery { promptPresetRepository.getPresetById(userA.id) } returns userA
+        viewModel.requestExport(userA.id)
+        testDispatcher.scheduler.advanceUntilIdle()
+        val content = checkNotNull(viewModel.uiState.value.pendingExport).content
+        val picked = FakePickedDocument(onOpen = { viewModel.viewModelScope.cancel() })
+
+        viewModel.consumePendingExport()
+        viewModel.exportTo(picked)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(content, picked.bytes.toString(Charsets.UTF_8))
+        assertTrue(picked.stream.closed)
+    }
+
+    @Test
     fun `given no held export when the document arrives then the empty file is removed and the failure said`() =
         runTest {
             // A process death while the picker was open: the new view model holds nothing.
@@ -405,6 +423,21 @@ class PromptLibraryViewModelTest {
             assertEquals(0, picked.openCount)
             assertEquals(UiText(R.string.prompts_export_unwritable), viewModel.uiState.value.snackbar?.text)
         }
+
+    @Test
+    fun `given no held export and an existing file when it arrives then it stays and the failure is said`() = runTest {
+        val picked = FakePickedDocument(size = 512)
+
+        viewModel.exportTo(picked)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertFalse(picked.deleteAsked)
+        assertEquals(
+            "the user must not be told to delete it",
+            UiText(R.string.prompts_export_unwritable),
+            viewModel.uiState.value.snackbar?.text,
+        )
+    }
 
     @Test
     fun `given no held export and a file that cannot be deleted when it arrives then its name is said`() = runTest {

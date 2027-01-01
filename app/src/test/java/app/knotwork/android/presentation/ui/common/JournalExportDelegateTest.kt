@@ -1,7 +1,9 @@
 package app.knotwork.android.presentation.ui.common
 
 import app.knotwork.android.domain.models.JournalExportDocument
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -32,13 +34,15 @@ class JournalExportDelegateTest {
      * the test scheduler rather than by `Dispatchers.IO` — otherwise
      * `advanceUntilIdle` returns before the bytes land.
      */
-    private fun TestScope.delegate(build: suspend (String) -> JournalExportDocument = { document }) =
-        JournalExportDelegate(
-            scope = this,
-            fileNameStem = TRIGGER_JOURNAL_EXPORT_STEM,
-            buildDocument = build,
-            ioDispatcher = StandardTestDispatcher(testScheduler),
-        )
+    private fun TestScope.delegate(
+        screen: CoroutineScope = this,
+        build: suspend (String) -> JournalExportDocument = { document },
+    ) = JournalExportDelegate(
+        scope = screen,
+        fileNameStem = TRIGGER_JOURNAL_EXPORT_STEM,
+        buildDocument = build,
+        ioDispatcher = StandardTestDispatcher(testScheduler),
+    )
 
     /**
      * Subscribes to the delegate's one-shot events, appending each into [sink].
@@ -103,6 +107,18 @@ class JournalExportDelegateTest {
     }
 
     @Test
+    fun `given the screen is left as the file opens when saved then the journal is written whole`() = runTest {
+        val screen = CoroutineScope(StandardTestDispatcher(testScheduler))
+        val picked = FakePickedDocument(onOpen = { screen.cancel() })
+
+        delegate(screen).saveTo(picked)
+        advanceUntilIdle()
+
+        assertEquals(document.json, picked.bytes.toString(Charsets.UTF_8))
+        assertTrue(picked.stream.closed)
+    }
+
+    @Test
     fun `given a stream that fails when saved then the failure is reported and the stream is closed`() = runTest {
         val delegate = delegate()
         val received = mutableListOf<JournalExportEvent>()
@@ -115,6 +131,7 @@ class JournalExportDelegateTest {
 
         assertEquals(JournalExportEvent.SaveFailed, received.single())
         assertTrue(picked.stream.closed)
+        assertTrue("a half-written file must be removed", picked.deleteAsked)
     }
 
     @Test
@@ -136,6 +153,21 @@ class JournalExportDelegateTest {
             assertTrue("the empty file the picker created must be removed", picked.deleteAsked)
             assertEquals("nothing is opened", 0, picked.openCount)
         }
+
+    @Test
+    fun `given a journal read that throws and an existing file when saved then it stays`() = runTest {
+        val delegate = delegate { error("the database is unreadable") }
+        val received = mutableListOf<JournalExportEvent>()
+        val collector = collectInto(received, delegate)
+        val picked = FakePickedDocument(size = 512)
+
+        delegate.saveTo(picked)
+        advanceUntilIdle()
+        collector.cancel()
+
+        assertEquals("the user must not be told to delete it", JournalExportEvent.RenderFailed, received.single())
+        assertFalse(picked.deleteAsked)
+    }
 
     @Test
     fun `given a journal read that throws and a file that cannot be deleted when saved then its name is given`() =

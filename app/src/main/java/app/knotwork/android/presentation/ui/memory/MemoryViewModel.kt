@@ -9,11 +9,11 @@ import app.knotwork.android.domain.repositories.MemoryRepository
 import app.knotwork.android.domain.repositories.MemorySettings
 import app.knotwork.android.domain.services.EmbeddingProviderResolver
 import app.knotwork.android.domain.usecases.EstimateCompactionUseCase
-import app.knotwork.android.domain.usecases.ExportMemoryBaseUseCase
 import app.knotwork.android.domain.usecases.MemoryCompactionUseCase
 import app.knotwork.android.domain.usecases.RetrieveRelevantMemoryUseCase
 import app.knotwork.android.domain.usecases.SaveMessageToMemoryUseCase
 import app.knotwork.android.domain.usecases.SaveToMemoryOutcome
+import app.knotwork.android.presentation.ui.common.PickedDocument
 import app.knotwork.design.screens.memory.MemoryCategory
 import app.knotwork.design.screens.memory.MemoryDateFilter
 import app.knotwork.design.screens.memory.MemorySortMode
@@ -31,7 +31,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import timber.log.Timber
-import java.io.OutputStream
 import javax.inject.Inject
 
 /**
@@ -50,7 +49,7 @@ class MemoryViewModel @Inject constructor(
     private val memoryRepository: MemoryRepository,
     private val memorySettings: MemorySettings,
     private val embeddingProviderResolver: EmbeddingProviderResolver,
-    private val exportMemoryBaseUseCase: ExportMemoryBaseUseCase,
+    private val memoryExporter: MemoryExporter,
     private val saveMessageToMemoryUseCase: SaveMessageToMemoryUseCase,
     private val memoryCompactionUseCase: MemoryCompactionUseCase,
     private val estimateCompactionUseCase: EstimateCompactionUseCase,
@@ -336,17 +335,14 @@ class MemoryViewModel @Inject constructor(
         _exportRequests.tryEmit(Unit)
     }
 
-    /** Serialises every chunk into the SAF-provided [target]. */
-    fun exportAllTo(target: OutputStream) {
-        viewModelScope.launch {
-            try {
-                exportMemoryBaseUseCase(target = target, ids = null)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Throwable) {
-                Timber.w(e, "Memory export failed")
-            }
-        }
+    /**
+     * Writes every chunk into [picked], the document the user picked. [MemoryExporter] tells
+     * the user about a failure; a finished export says nothing.
+     *
+     * @param picked The document the picker created.
+     */
+    fun exportAllTo(picked: PickedDocument) {
+        viewModelScope.launch { memoryExporter.exportTo(picked) }
     }
 
     private companion object {

@@ -11,6 +11,7 @@ import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -82,6 +83,32 @@ class UsageTelemetryRepositoryImplTest {
         assertEquals(1, summary.activeDays)
         assertEquals("2026-06-25", summary.firstActiveDay)
         assertEquals("2026-06-25", summary.lastActiveDay)
+    }
+
+    @Test
+    fun `given recorded runs when the statistics are read once then they are what the screen shows`() = runTest {
+        val repository = repository()
+        repository.recordPipelineRunOutcome("pipe-1", PipelineRunStatus.COMPLETED, day1)
+
+        assertEquals(1, repository.currentSummary().totalRuns)
+        assertEquals(repository.summary.first(), repository.currentSummary())
+    }
+
+    @Test
+    fun `given a store that cannot be read then the screen sees nothing recorded and a single read fails`() = runTest {
+        val unreadable = IllegalStateException("store closed")
+        dao = mockk(relaxed = true) { every { observeCounters() } returns flow { throw unreadable } }
+        val repository = repository()
+
+        assertTrue(repository.summary.first().isEmpty)
+        // An export of those zeroes would pass for the user's statistics.
+        val failure = try {
+            repository.currentSummary()
+            null
+        } catch (e: IllegalStateException) {
+            e
+        }
+        assertEquals("store closed", failure?.message)
     }
 
     @Test

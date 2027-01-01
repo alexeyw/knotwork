@@ -2532,8 +2532,13 @@ The overflow menu (⋮) on the Memory screen offers **Export memory**,
 which writes every chunk — text, embedding, tags, metadata, and the earlier
 versions it keeps after a correction — to a JSON file via the system file
 picker, for backup or migration. The same
-**Export** action lives under **Settings → Memory**, and the Memory
-screen's multi-select mode can export only the chosen entries.
+**Export** action lives under **Settings → Memory**.
+
+If the file cannot be written — no space left, or the place you picked refused
+it — a message says so, even if you have left the screen, and the unfinished file
+is deleted. When the app cannot delete it, or cannot tell what the file holds, the
+message names it for you to check. An existing file you chose to replace stays as
+it was if the export fails before writing begins.
 
 ### Moving memory to another device (export / import)
 
@@ -2556,6 +2561,8 @@ and import the file on the new one:
 
    Each entry's earlier versions come with it and stay its history: an earlier
    version never becomes an entry of its own.
+
+A file the app cannot open is reported, and nothing is imported.
 
 Two things are not taken from the file, whichever strategy you choose:
 
@@ -3307,7 +3314,8 @@ Controls:
   figures are untouched).
 - **Share as text** / **Export JSON** — take a voluntary snapshot for your own
   analysis. The text goes through the system share sheet; the JSON is written to
-  a file you pick. Neither happens automatically.
+  a file you pick, and a message says so if it could not be saved. Neither
+  happens automatically.
 - **Reset statistics** — permanently clears every recorded count (it does not
   change the recording toggle).
 

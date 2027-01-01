@@ -22,7 +22,8 @@ import org.junit.Test
  *
  * The path is selected by the `ChatExport` token in a file's name, its imports or
  * the classes it declares (`ExportChatUseCase.kt` declares the document type), plus
- * the shared hand-off file both exports stage and write through. Two tests keep
+ * the two shared hand-off files: the one every export is staged for sharing by, and the
+ * one it is written into a picked document by. Two tests keep
  * that selection honest — a production file whose text names the export but falls
  * outside it fails, and so does a rename that leaves the token or the hand-off
  * behind.
@@ -74,30 +75,36 @@ class ChatExportNoNetworkKonsistTest {
             listOf(ChatExportDocument::class, ChatExportDelegate::class, ChatExportEvent::class)
                 .all { it.simpleName?.contains(EXPORT_TOKEN) == true },
         )
-        val handOff = ArchitectureScope.production.files.filter { it.name == HAND_OFF_FILE }
-        assertEquals("exactly one $HAND_OFF_FILE.kt is expected", 1, handOff.size)
-        assertEquals(
-            "$HAND_OFF_FILE.kt no longer declares the hand-off this guard follows",
-            HAND_OFF_FUNCTIONS,
-            handOff.single()
-                .functions(includeNested = true)
-                .map { it.name }
-                .filter { it in HAND_OFF_FUNCTIONS }
-                .toSet(),
+        HAND_OFF_FILES.forEach { (name, functions) ->
+            val handOff = ArchitectureScope.production.files.filter { it.name == name }
+            assertEquals("exactly one $name.kt is expected", 1, handOff.size)
+            assertEquals(
+                "$name.kt no longer declares the hand-off this guard follows",
+                functions,
+                handOff.single()
+                    .functions(includeNested = true)
+                    .map { it.name }
+                    .filter { it in functions }
+                    .toSet(),
+            )
+        }
+        assertTrue(
+            "a saved file is no longer written by the encoder a shared file is staged by",
+            ArchitectureScope.production.files.single { it.name == SAVE_FILE }.text.contains(SHARED_ENCODER),
         )
     }
 
     @Test
     fun `the chat document's text is read only to hand it to the shared hand-off`() {
         val readers = guardedFiles()
-            .filter { file -> file.name != DOCUMENT_FILE && file.name != HAND_OFF_FILE }
+            .filter { file -> file.name != DOCUMENT_FILE && file.name !in HAND_OFF_FILES }
             .associate { file -> file.name to file.text.lines().filter { DOCUMENT_JSON_READ.containsMatchIn(it) } }
             .filterValues { it.isNotEmpty() }
 
         assertEquals(
             "a chat document's json is read outside the two hand-off call sites: $readers. Pass it to " +
-                "ExportDocumentHandOff.share / .write where it is read — a second encoder is how a shared " +
-                "file and a saved file stop being the same bytes.",
+                "ExportDocumentHandOff.share or PickedDocument.saveText where it is read — a second encoder is " +
+                "how a shared file and a saved file stop being the same bytes.",
             setOf("ChatExportDelegate", "ChatExportFile"),
             readers.keys,
         )
@@ -115,14 +122,14 @@ class ChatExportNoNetworkKonsistTest {
      * The chat-export path: the document type and its renderer, the delegate and
      * its effects, both screens and their ViewModels — every file named for, or
      * reaching for, a `ChatExport…` type or the renderer (the chat ViewModel only
-     * injects it) — and the hand-off file both exports use.
+     * injects it) — and the hand-off files every export uses.
      *
      * @return Every production file on the path.
      */
     private fun guardedFiles() = ArchitectureScope.production
         .files
         .filter { file ->
-            file.name == HAND_OFF_FILE ||
+            file.name in HAND_OFF_FILES ||
                 file.name.contains(EXPORT_TOKEN) ||
                 file.imports.any { it.name.contains(EXPORT_TOKEN) || it.name.endsWith(".$EXPORT_USE_CASE") } ||
                 file.classes(includeNested = true).any { it.name.contains(EXPORT_TOKEN) }
@@ -138,23 +145,29 @@ class ChatExportNoNetworkKonsistTest {
         /** The file declaring the document type and its renderer. */
         const val DOCUMENT_FILE = "ExportChatUseCase"
 
-        /** The shared hand-off: one encoder behind the staged share and the picked file. */
-        const val HAND_OFF_FILE = "ExportDocumentHandOff"
+        /** The file that writes an export into a picked document. */
+        const val SAVE_FILE = "PickedDocument"
 
-        /** What the hand-off file must keep declaring for this guard to mean anything. */
-        val HAND_OFF_FUNCTIONS = setOf("share", "write", "bytes")
+        /** How [SAVE_FILE] must turn an export's text into bytes: as the staged share does. */
+        const val SHARED_ENCODER = "ExportDocumentHandOff.bytes(text)"
 
-        /** A read of a document's text: `document.json`, `event.document.json`. */
-        val DOCUMENT_JSON_READ = Regex("""\bdocument\.json\b""")
-
-        /** The two shapes a read may take: an argument of the share or of the write. */
-        val HAND_OFF_ARGUMENT = listOf(
-            Regex("""^\s*json = document\.json,\s*$"""),
-            Regex("""ExportDocumentHandOff\.write\(outputStream, document\.json, ioDispatcher\)"""),
+        /** The shared hand-offs, and what each must keep declaring for this guard to mean anything. */
+        val HAND_OFF_FILES = mapOf(
+            "ExportDocumentHandOff" to setOf("share", "bytes"),
+            SAVE_FILE to setOf("saveText"),
         )
 
-        /** Floor for the guarded set: document, delegate, effects, file name, hand-off, two screens, two VMs. */
-        const val MINIMUM_GUARDED_FILES = 8
+        /** A read of a document's text: `document.json`, `document?.json`, `event.document.json`. */
+        val DOCUMENT_JSON_READ = Regex("""\bdocument\??\.json\b""")
+
+        /** The two shapes a read may take: an argument of the share or of the save. */
+        val HAND_OFF_ARGUMENT = listOf(
+            Regex("""^\s*json = document\.json,\s*$"""),
+            Regex("""picked\.saveText\(document\?\.json, ioDispatcher\)"""),
+        )
+
+        /** Floor for the guarded set: document, delegate, effects, file name, two hand-offs, two screens, two VMs. */
+        const val MINIMUM_GUARDED_FILES = 9
 
         const val EMPTY_SCOPE_FAILURE =
             "the chat-export no-network guard matched almost nothing — the name / import filter has " +

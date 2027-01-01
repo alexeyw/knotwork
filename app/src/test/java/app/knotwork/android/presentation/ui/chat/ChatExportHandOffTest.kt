@@ -13,7 +13,9 @@ import app.knotwork.android.domain.repositories.ChatRepository
 import app.knotwork.android.domain.repositories.PipelineRunRepository
 import app.knotwork.android.domain.usecases.ChatExportDocument
 import app.knotwork.android.domain.usecases.ExportChatUseCase
-import app.knotwork.android.presentation.ui.common.ExportDocumentHandOff
+import app.knotwork.android.presentation.ui.common.FakePickedDocument
+import app.knotwork.android.presentation.ui.common.PickedDocumentSave
+import app.knotwork.android.presentation.ui.common.saveText
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
@@ -31,7 +33,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
-import java.io.ByteArrayOutputStream
 import java.io.File
 
 /**
@@ -110,9 +111,9 @@ class ChatExportHandOffTest {
 
     /** Writes [document] as a save into a picked file does. */
     private suspend fun save(document: ChatExportDocument): ByteArray {
-        val picked = ByteArrayOutputStream()
-        assertTrue("the save should have succeeded", ExportDocumentHandOff.write(picked, document.json))
-        return picked.toByteArray()
+        val picked = FakePickedDocument()
+        assertTrue("the save should have succeeded", picked.saveText(document.json) is PickedDocumentSave.Saved)
+        return picked.bytes
     }
 
     @Test

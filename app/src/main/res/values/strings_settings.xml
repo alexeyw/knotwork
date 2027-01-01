@@ -221,6 +221,7 @@
     <string name="settings_memory_import_not_saved">Import failed — nothing was saved.</string>
     <string name="settings_memory_import_failed_generic">Import failed.</string>
     <string name="settings_memory_import_too_large">This file is larger than %1$s, the most this device can import at once.</string>
+    <string name="settings_memory_import_unreadable">Selected file could not be read.</string>
 
     <!-- Restart-required banner -->
     <string name="settings_restart_required_message">This change needs a restart to take effect.</string>
@@ -349,6 +350,7 @@
     <string name="settings_usage_duration_none">—</string>
     <string name="settings_usage_export_filename">knotwork-usage.json</string>
     <string name="settings_usage_share_title">Knotwork usage statistics</string>
+    <string name="settings_usage_export_failed">Couldn\'t save the statistics</string>
     <string name="settings_usage_reset_title">Reset usage statistics?</string>
     <string name="settings_usage_reset_body">This permanently clears every on-device usage count. It does not change the recording setting.</string>
     <string name="settings_usage_reset_confirm">Reset</string>

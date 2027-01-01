@@ -44,9 +44,9 @@ class FilesMessenger @Inject constructor(
     }
 
     /**
-     * Surfaces a save-as that wrote nothing into the document the user picked and
-     * whose provider would not delete it: the empty file is still there, and the user
-     * needs its name to remove it.
+     * Surfaces a save-as that failed and left the document the user picked where it is,
+     * empty or incomplete as far as the app can tell: the user needs its name to look
+     * and remove it.
      *
      * @param fileName The left document's name.
      */

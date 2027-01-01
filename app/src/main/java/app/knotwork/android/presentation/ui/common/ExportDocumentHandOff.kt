@@ -6,20 +6,17 @@ import android.content.Intent
 import androidx.core.content.FileProvider
 import app.knotwork.android.domain.constants.TransientCacheDirectory
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 import java.io.File
-import java.io.IOException
-import java.io.OutputStream
 
 /**
  * The one way an export document leaves the app, shared by the journal and chat
  * exports: staged as a `FileProvider` file for the share sheet ([share]), or
- * written into a document the user picked ([write]) — both through one encoder
- * ([bytes]), so a shared file and a saved file of the same document are the same
- * bytes.
+ * written into a document the user picked ([PickedDocument.saveText]) — both through
+ * one encoder ([bytes]), so a shared file and a saved file of the same document are
+ * the same bytes.
  */
 object ExportDocumentHandOff {
 
@@ -28,7 +25,7 @@ object ExportDocumentHandOff {
     /**
      * The bytes an exported document is handed out as, whichever way it leaves.
      *
-     * Both hand-offs below — the file staged for the share sheet and the file the user
+     * Both hand-offs — the file staged for the share sheet and the file the user
      * picked — write exactly this, so the two can never disagree about a document:
      * UTF-8, no byte-order mark, nothing appended. A second encoder on either path
      * (a `writeText` with another charset, a pretty-printer run "to be safe") is the
@@ -110,37 +107,6 @@ object ExportDocumentHandOff {
             // A device with no app able to receive a JSON file. Rare, but real on a
             // stripped ROM — and the user must be told, not left tapping a dead icon.
             Timber.tag(TAG).w(e, "No activity can receive the export")
-            false
-        }
-    }
-
-    /**
-     * Writes [json] into the document the user picked through the Storage Access
-     * Framework, then closes the stream.
-     *
-     * @param outputStream Destination document stream; owned here and always closed.
-     * @param json The rendered export document.
-     * @param ioDispatcher Dispatcher carrying the write. Injected rather than fixed so
-     *   a test can drive it on the test scheduler — with `Dispatchers.IO` hard-wired,
-     *   `advanceUntilIdle` returns before the bytes land and the assertion reads an
-     *   empty document.
-     * @return `true` when the document was written, `false` on an I/O failure — which
-     *   the caller surfaces rather than swallowing, because the picker has already
-     *   created a file and leaving an empty one behind without a word is the worst of
-     *   both outcomes.
-     */
-    suspend fun write(
-        outputStream: OutputStream,
-        json: String,
-        ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
-    ): Boolean = withContext(ioDispatcher) {
-        try {
-            outputStream.use { it.write(bytes(json)) }
-            true
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: IOException) {
-            Timber.tag(TAG).e(e, "Failed to write an export document")
             false
         }
     }

@@ -94,7 +94,8 @@ class UsageTelemetryRepositoryImpl internal constructor(
     @VisibleForTesting
     internal var dispatcher: CoroutineDispatcher = Dispatchers.IO
 
-    override val summary: Flow<UsageTelemetrySummary>
+    /** The statistics as the store gives them, read errors included. */
+    private val storedSummary: Flow<UsageTelemetrySummary>
         // `today` is resolved once per collection and then drives both the SQL
         // window bound and the retention arithmetic, so the two can never
         // disagree about where the week starts. A collector that outlives
@@ -113,14 +114,17 @@ class UsageTelemetryRepositoryImpl internal constructor(
                     aggregate(counters, activeDays, journey(milestones), pipelineDays, today)
                 },
             )
+        }.flowOn(dispatcher)
+
+    override val summary: Flow<UsageTelemetrySummary>
+        // Degrade to EMPTY on a DAO/SQLCipher read error rather than letting
+        // the exception cancel the screen's collector (best-effort read).
+        get() = storedSummary.catch { e ->
+            Timber.tag(TAG).w(e, "Usage-telemetry read failed; emitting empty summary.")
+            emit(UsageTelemetrySummary.EMPTY)
         }
-            // Degrade to EMPTY on a DAO/SQLCipher read error rather than letting
-            // the exception cancel the screen's collector (best-effort read).
-            .catch { e ->
-                Timber.tag(TAG).w(e, "Usage-telemetry read failed; emitting empty summary.")
-                emit(UsageTelemetrySummary.EMPTY)
-            }
-            .flowOn(dispatcher)
+
+    override suspend fun currentSummary(): UsageTelemetrySummary = storedSummary.first()
 
     override suspend fun isEnabled(): Boolean =
         absorbingStoreFailure({ "Failed to read the usage-telemetry opt-in flag; treating as disabled" }) {
