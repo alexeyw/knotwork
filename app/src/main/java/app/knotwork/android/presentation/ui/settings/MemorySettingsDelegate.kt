@@ -23,7 +23,11 @@ import app.knotwork.android.presentation.common.BoundedText
 import app.knotwork.android.presentation.common.importProblemText
 import app.knotwork.android.presentation.common.memoryImportLimitBytes
 import app.knotwork.android.presentation.common.readTextWithin
+import app.knotwork.android.presentation.ui.common.PickedDocument
+import app.knotwork.android.presentation.ui.common.PickedDocumentSave
 import app.knotwork.android.presentation.ui.common.resolve
+import app.knotwork.android.presentation.ui.common.save
+import app.knotwork.android.presentation.ui.memory.memoryExportText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -38,7 +42,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 import java.io.InputStream
-import java.io.OutputStream
 
 /**
  * Memory category delegate of [SettingsViewModel].
@@ -359,32 +362,40 @@ class MemorySettingsDelegate(
     }
 
     /**
-     * Exports the entire memory base into the supplied [OutputStream]. Called by
-     * the screen after the SAF launcher returns a writable URI.
+     * Exports the entire memory base into [picked], the document the user picked, and says how
+     * it ended. A failed export removes the document.
+     *
+     * @param picked The document the picker created.
      */
-    fun exportMemoryBase(target: OutputStream) {
+    fun exportMemoryBase(picked: PickedDocument) {
         scope.launch {
-            try {
-                val count = exportMemoryBaseUseCase(target)
-                emitSnackbar(appContext.getString(R.string.settings_memory_export_success, count))
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Throwable) {
-                Timber.w(e, "Memory export failed")
-                emitSnackbar(appContext.getString(R.string.settings_memory_export_failed, e.message.orEmpty()))
-            }
+            emitSnackbar(
+                when (val outcome = picked.save { exportMemoryBaseUseCase(it) }) {
+                    is PickedDocumentSave.Saved ->
+                        appContext.getString(R.string.settings_memory_export_success, outcome.value)
+                    is PickedDocumentSave.Failed -> appContext.resolve(outcome.memoryExportText())
+                },
+            )
         }
     }
 
     /**
-     * Parses a memory export file from the supplied [InputStream] and, on a
-     * usable parse, stages the import dialog (strategy choice + any
-     * provider/schema warnings). A failed parse surfaces an error snackbar and
-     * stages nothing. The stream is fully read and closed here; persistence is
-     * deferred to [confirmImport] once the user picks a strategy.
+     * Parses a memory export file and, on a usable parse, stages the import dialog
+     * (strategy choice + any provider/schema warnings). A file that will not open, or
+     * a failed parse, surfaces an error snackbar and stages nothing. The stream is fully
+     * read and closed here; persistence is deferred to [confirmImport] once the user picks
+     * a strategy.
+     *
+     * @param openSource Opens the picked file, off the main thread; `null` or an exception
+     *   when its provider refuses.
      */
-    fun importMemory(source: InputStream) {
+    fun importMemory(openSource: () -> InputStream?) {
         scope.launch {
+            val source = openOrNull(openSource)
+            if (source == null) {
+                emitSnackbar(appContext.getString(R.string.settings_memory_import_unreadable))
+                return@launch
+            }
             // Bounded by the heap, not by a fixed size: the app's own export of a
             // full memory can be hundreds of MB, and what a device can parse is
             // what its heap holds (see `memoryImportLimitBytes`).
@@ -424,6 +435,23 @@ class MemorySettingsDelegate(
                 is MemoryImportOutcome.Success -> stagePendingImport(outcome.document, schemaMismatch = false)
                 is MemoryImportOutcome.SchemaMismatch -> stagePendingImport(outcome.document, schemaMismatch = true)
             }
+        }
+    }
+
+    /**
+     * Opens a picked file, absorbing its provider's refusal into `null`.
+     *
+     * @param open Opens the file.
+     * @return The stream, owned by the caller, or `null` when there is none.
+     */
+    private suspend fun openOrNull(open: () -> InputStream?): InputStream? = withContext(Dispatchers.IO) {
+        try {
+            open()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Timber.w(e, "Memory import: the picked file could not be opened")
+            null
         }
     }
 

@@ -108,6 +108,22 @@ class PipelinePresetsViewModelTest {
         }
 
     @Test
+    fun `given no held preset and an existing file when it arrives then it stays and the failure is said`() = runTest {
+        val vm = newVm()
+        val picked = FakePickedDocument(size = 512)
+
+        vm.exportTo(picked)
+        advanceUntilIdle()
+
+        assertFalse(picked.deleteAsked)
+        assertEquals(
+            "the user must not be told to delete it",
+            UiText(R.string.orchestrator_preset_export_failed),
+            vm.uiState.value.errorMessage,
+        )
+    }
+
+    @Test
     fun `given no held preset and a file that cannot be deleted when it arrives then its name is said`() = runTest {
         val vm = newVm()
 

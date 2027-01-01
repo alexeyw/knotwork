@@ -175,6 +175,19 @@ class ChatExportDelegateTest {
     }
 
     @Test
+    fun `given no held render and an existing file when it arrives then it stays and the save fails`() = runTest {
+        val delegate = delegate()
+        val events = eventsOf(delegate)
+        val picked = FakePickedDocument(size = 512)
+
+        delegate.saveTo(picked)
+        advanceUntilIdle()
+
+        assertEquals("the user must not be told to delete it", listOf(ChatExportEvent.SaveFailed), events)
+        assertFalse(picked.deleteAsked)
+    }
+
+    @Test
     fun `given no held render and a file that cannot be deleted when a document arrives then its name is given`() =
         runTest {
             val delegate = delegate()

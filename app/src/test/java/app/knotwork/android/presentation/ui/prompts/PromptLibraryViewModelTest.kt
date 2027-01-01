@@ -407,6 +407,21 @@ class PromptLibraryViewModelTest {
         }
 
     @Test
+    fun `given no held export and an existing file when it arrives then it stays and the failure is said`() = runTest {
+        val picked = FakePickedDocument(size = 512)
+
+        viewModel.exportTo(picked)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertFalse(picked.deleteAsked)
+        assertEquals(
+            "the user must not be told to delete it",
+            UiText(R.string.prompts_export_unwritable),
+            viewModel.uiState.value.snackbar?.text,
+        )
+    }
+
+    @Test
     fun `given no held export and a file that cannot be deleted when it arrives then its name is said`() = runTest {
         viewModel.exportTo(FakePickedDocument(name = "prompt.md", deletes = false))
         testDispatcher.scheduler.advanceUntilIdle()

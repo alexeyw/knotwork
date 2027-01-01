@@ -698,6 +698,7 @@ Only Kotlin files appear inside the generated blocks.
       - `LocalNetworkPromptTest.kt` - `LocalNetworkPrompt`: an action waits for the user's answer, and only when it has to.
       - `NodeTypeNameTest.kt` - A node type is named in the interface language: a run reports the type's code, and the task monitor and the metrics screen used to show the code itself.
       - `PickedDocumentTest.kt` - `ContentResolverPickedDocument` and `discardUnwritten`: a provider's refusal to open or to delete is an answer, never a crash; a document already gone counts as removed; and a document the provider will not delete is named, so the user can find the empty file.
+      - `RefusedExportScreensTest.kt` - The screens whose export once ended in silence show what became of it: the document the user picked is refused by its provider, which will not delete it either, and the screen names the file.
       - `RunTerminationCopyMapperTest.kt` - Guards the single vocabulary of a stopped run.
       - `TestSubjectTest.kt` - Every state of a test row resolved into its words — the copy the design hand-off fixed, per subject: a hosted provider, a server the user runs, an MCP server.
       - `UiTextTest.kt` - Unit tests for `UiText`.

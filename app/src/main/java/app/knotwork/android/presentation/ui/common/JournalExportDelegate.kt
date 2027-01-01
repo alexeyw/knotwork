@@ -175,7 +175,7 @@ class JournalExportDelegate(
      */
     private suspend fun unwritten(picked: PickedDocument, removed: JournalExportEvent): JournalExportEvent =
         when (val outcome = picked.discardUnwritten(ioDispatcher)) {
-            UnwrittenDocument.Removed -> removed
+            UnwrittenDocument.Removed, UnwrittenDocument.Untouched -> removed
             is UnwrittenDocument.Left -> JournalExportEvent.FileLeft(outcome.fileName)
         }
 

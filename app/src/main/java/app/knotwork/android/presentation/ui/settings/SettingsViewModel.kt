@@ -37,6 +37,7 @@ import app.knotwork.android.domain.usecases.ResetSamplingDefaultsUseCase
 import app.knotwork.android.domain.usecases.ResetToRecommendedDefaultsUseCase
 import app.knotwork.android.domain.usecases.SetSurfacePipelineUseCase
 import app.knotwork.android.domain.usecases.TestBackendUseCase
+import app.knotwork.android.presentation.ui.common.PickedDocument
 import app.knotwork.design.R
 import app.knotwork.design.components.dialogs.typedConfirmMatches
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -46,7 +47,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import java.io.InputStream
-import java.io.OutputStream
 import javax.inject.Inject
 
 /**
@@ -253,8 +253,8 @@ class SettingsViewModel @Inject constructor(
     fun setActiveEmbeddingProviderId(id: String) = memory.setActiveEmbeddingProviderId(id)
     fun setMemorySummaryDefaultLimit(limit: Int) = memory.setMemorySummaryDefaultLimit(limit)
     fun clearMemoryValidationError() = memory.clearMemoryValidationError()
-    fun exportMemoryBase(target: OutputStream) = memory.exportMemoryBase(target)
-    fun importMemory(source: InputStream) = memory.importMemory(source)
+    fun exportMemoryBase(picked: PickedDocument) = memory.exportMemoryBase(picked)
+    fun importMemory(openSource: () -> InputStream?) = memory.importMemory(openSource)
     fun confirmImport(strategy: MemoryImportStrategy) = memory.confirmImport(strategy)
     fun cancelImport() = memory.cancelImport()
     fun runReembed() = memory.runReembed()

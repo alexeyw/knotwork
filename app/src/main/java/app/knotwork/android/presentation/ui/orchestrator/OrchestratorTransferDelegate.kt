@@ -362,7 +362,9 @@ class OrchestratorTransferDelegate(
             val outputStream = if (export == null) null else withContext(ioDispatcher) { picked.openOutput() }
             val message = when {
                 export == null || outputStream == null -> when (val outcome = picked.discardUnwritten(ioDispatcher)) {
-                    UnwrittenDocument.Removed -> UiText.of(R.string.errors_generic_unexpected)
+                    UnwrittenDocument.Removed, UnwrittenDocument.Untouched -> UiText.of(
+                        R.string.errors_generic_unexpected,
+                    )
                     is UnwrittenDocument.Left -> UiText.of(R.string.export_empty_file_left, outcome.fileName)
                 }
                 ExportDocumentHandOff.write(outputStream, export.content, ioDispatcher) -> null

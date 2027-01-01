@@ -90,6 +90,18 @@ details.
   broke off is now an error that names the reason. Two cases stay out of reach:
   Ollama does not tell the app why a reply ended, and a reply of OpenAI's Codex
   and Pro models that reached the limit is reported as cut off.
+- **An export of memory or usage statistics that fails now says so.** When the
+  place you picked refused the file, nothing was said and an empty file stayed
+  there, looking like a saved export. A full disk went unmentioned too, except in
+  **Settings → Memory**. Now a message names the failure and the unfinished file is
+  deleted, or named for you to delete. Importing a memory file that cannot be
+  opened is reported as well. Usage statistics saved after Android had closed the
+  app behind the file picker held only zeroes; they now hold your figures.
+- **Saving an export over an existing file is safe.** This goes for every export:
+  chats, pipelines, presets, prompts, journals, files, memory and statistics. If
+  the older file was longer, its end could stay after the new content, and the file
+  could not be imported. And when nothing could be written, the app deleted the
+  older file; it now stays as it was.
 - **Memory compaction keeps a fact it cannot compare with its summary.** After
   you switch the embedding model, older memories keep their old vectors until you
   run **Re-embed**. If compaction ran before that, it could delete a memory that

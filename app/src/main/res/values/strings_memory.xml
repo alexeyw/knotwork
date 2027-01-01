@@ -4,6 +4,7 @@
     <string name="memory_msg_load_error">Couldn\'t refresh memory</string>
     <string name="memory_msg_add_error">Couldn\'t save to memory</string>
     <string name="memory_msg_edit_error">Couldn\'t save the edit</string>
+    <string name="memory_msg_export_error">Couldn\'t export memory</string>
     <!-- Memory list: breakdown, sections, detail lines. -->
     <string name="memory_segment_auto">AUTO</string>
     <string name="memory_segment_compaction">COMPACT</string>

@@ -1,5 +1,6 @@
 package app.knotwork.android.presentation.ui.memory
 
+import app.knotwork.android.R
 import app.knotwork.android.domain.models.ChatSession
 import app.knotwork.android.domain.models.MemoryChunk
 import app.knotwork.android.domain.models.MemoryPendingUpdate
@@ -19,6 +20,8 @@ import app.knotwork.android.domain.usecases.MemoryCompactionUseCase
 import app.knotwork.android.domain.usecases.RetrieveRelevantMemoryUseCase
 import app.knotwork.android.domain.usecases.SaveMessageToMemoryUseCase
 import app.knotwork.android.domain.usecases.SaveToMemoryOutcome
+import app.knotwork.android.presentation.ui.common.FakePickedDocument
+import app.knotwork.android.presentation.ui.common.UiText
 import app.knotwork.design.screens.memory.MemoryCategory
 import app.knotwork.design.screens.memory.MemoryDateFilter
 import app.knotwork.design.screens.memory.MemorySortMode
@@ -41,7 +44,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import java.io.ByteArrayOutputStream
+import java.io.OutputStream
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class MemoryViewModelTest {
@@ -109,7 +112,25 @@ class MemoryViewModelTest {
         estimateCompactionUseCase,
         retrieveRelevantMemoryUseCase,
         memoryHistoryRepository,
+        testDispatcher,
     )
+
+    /** Collects what the screen would say about an export. */
+    private fun TestScope.collectExportFailures(): MutableList<UiText> {
+        val failures = mutableListOf<UiText>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.exportFailures.collect { failures.add(it) }
+        }
+        return failures
+    }
+
+    /** Lets the export write [text] as the real one does: into the stream, which it closes. */
+    private fun exportWrites(text: String) {
+        coEvery { exportMemoryBaseUseCase(target = any(), ids = null, nowMillis = any()) } coAnswers {
+            firstArg<OutputStream>().use { it.write(text.toByteArray()) }
+            1
+        }
+    }
 
     private fun TestScope.collectMessages(): MutableList<MemoryMessage> {
         val events = mutableListOf<MemoryMessage>()
@@ -437,9 +458,57 @@ class MemoryViewModelTest {
         viewModel.requestExportAll()
         assertEquals(1, events.size)
 
-        val stream = ByteArrayOutputStream()
-        viewModel.exportAllTo(stream)
+        exportWrites("the memory")
+        val failures = collectExportFailures()
+        val picked = FakePickedDocument()
+        viewModel.exportAllTo(picked)
         testDispatcher.scheduler.advanceUntilIdle()
-        coVerify(exactly = 1) { exportMemoryBaseUseCase(target = stream, ids = null, nowMillis = any()) }
+
+        assertEquals("the memory", picked.bytes.toString(Charsets.UTF_8))
+        assertTrue("the picked stream must be closed", picked.stream.closed)
+        assertFalse(picked.deleteAsked)
+        assertEquals(emptyList<UiText>(), failures)
+    }
+
+    @Test
+    fun `given a document that will not open when memory is exported then it is removed and the failure said`() =
+        runTest {
+            viewModel = createViewModel()
+            val failures = collectExportFailures()
+            val picked = FakePickedDocument(opens = false)
+
+            viewModel.exportAllTo(picked)
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            assertTrue("the empty file the picker created must be removed", picked.deleteAsked)
+            assertEquals(listOf(UiText(R.string.memory_msg_export_error)), failures)
+        }
+
+    @Test
+    fun `given the write fails when memory is exported then the file is removed and the reason said`() = runTest {
+        exportWrites("the memory")
+        viewModel = createViewModel()
+        val failures = collectExportFailures()
+        val picked = FakePickedDocument(failOnWrite = true)
+
+        viewModel.exportAllTo(picked)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertTrue("an unfinished file must be removed", picked.deleteAsked)
+        assertEquals(
+            listOf(UiText.of(R.string.settings_memory_export_failed, "no space left on device")),
+            failures,
+        )
+    }
+
+    @Test
+    fun `given a file its provider will not delete when memory is not exported then its name is said`() = runTest {
+        viewModel = createViewModel()
+        val failures = collectExportFailures()
+
+        viewModel.exportAllTo(FakePickedDocument(name = "memory-base.json", opens = false, deletes = false))
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(listOf(UiText.of(R.string.export_unfinished_file_left, "memory-base.json")), failures)
     }
 }

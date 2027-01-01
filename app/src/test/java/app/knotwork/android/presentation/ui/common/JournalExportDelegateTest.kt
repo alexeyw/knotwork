@@ -138,6 +138,21 @@ class JournalExportDelegateTest {
         }
 
     @Test
+    fun `given a journal read that throws and an existing file when saved then it stays`() = runTest {
+        val delegate = delegate { error("the database is unreadable") }
+        val received = mutableListOf<JournalExportEvent>()
+        val collector = collectInto(received, delegate)
+        val picked = FakePickedDocument(size = 512)
+
+        delegate.saveTo(picked)
+        advanceUntilIdle()
+        collector.cancel()
+
+        assertEquals("the user must not be told to delete it", JournalExportEvent.RenderFailed, received.single())
+        assertFalse(picked.deleteAsked)
+    }
+
+    @Test
     fun `given a journal read that throws and a file that cannot be deleted when saved then its name is given`() =
         runTest {
             val delegate = delegate { error("the database is unreadable") }

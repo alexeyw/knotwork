@@ -262,7 +262,7 @@ class PromptLibraryViewModel @Inject constructor(
             val outputStream = if (export == null) null else withContext(ioDispatcher) { picked.openOutput() }
             when {
                 export == null || outputStream == null -> when (val outcome = picked.discardUnwritten(ioDispatcher)) {
-                    UnwrittenDocument.Removed -> onExportFailed()
+                    UnwrittenDocument.Removed, UnwrittenDocument.Untouched -> onExportFailed()
                     is UnwrittenDocument.Left -> _uiState.update {
                         it.copy(
                             snackbar = PromptLibrarySnackbar(

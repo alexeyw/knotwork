@@ -188,7 +188,7 @@ class ChatExportDelegate(
     /** Removes [picked], which holds nothing, and names the outcome. */
     private suspend fun unwritten(picked: PickedDocument): ChatExportEvent =
         when (val outcome = picked.discardUnwritten(ioDispatcher)) {
-            UnwrittenDocument.Removed -> ChatExportEvent.SaveFailed
+            UnwrittenDocument.Removed, UnwrittenDocument.Untouched -> ChatExportEvent.SaveFailed
             is UnwrittenDocument.Left -> ChatExportEvent.FileLeft(outcome.fileName)
         }
 }

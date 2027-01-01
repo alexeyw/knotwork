@@ -1,6 +1,7 @@
 package app.knotwork.android.presentation.ui.settings.usage
 
 import app.knotwork.android.domain.models.UsageTelemetrySummary
+import app.knotwork.android.presentation.ui.common.UiText
 
 /**
  * Screen state for the on-device Usage statistics screen.
@@ -37,7 +38,7 @@ data class UsageTelemetryUiState(
 
 /**
  * One-shot events emitted by the Usage statistics ViewModel for the screen to
- * act on (share the export through the system share sheet).
+ * act on.
  */
 sealed interface UsageTelemetryEvent {
 
@@ -47,4 +48,11 @@ sealed interface UsageTelemetryEvent {
      * @property text The human-readable export text.
      */
     data class ShareText(val text: String) : UsageTelemetryEvent
+
+    /**
+     * The statistics were not saved into the document the user picked.
+     *
+     * @property message What to tell the user.
+     */
+    data class ExportFailed(val message: UiText) : UsageTelemetryEvent
 }

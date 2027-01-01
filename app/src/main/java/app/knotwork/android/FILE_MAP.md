@@ -1019,6 +1019,7 @@ Only Kotlin files appear inside the generated blocks.
       - `HelpViewModel.kt` - Drives the Help list.
     - `MainActivity.kt` - Main activity. Owns the platform splash, edge-to-edge insets, and the root Compose tree that wires `AppShellScaffold` + `AppNavGraph`.
     - `memory/` - Memory screen components.
+      - `MemoryExportFailureText.kt` - What the user is told when a memory export left no file: the same words on the Memory screen and in Settings, which offer the same action.
       - `MemoryHistoryDelegate.kt` - The Memory screen's history actions, split from `MemoryViewModel` like the chat screen's delegates: resolving an update waiting on a pinned entry, and deleting one earlier version.
       - `MemoryScreen.kt` - Slim mapper. Subscribes to `MemoryViewModel`, projects `MemoryUiState` to the catalog `MemoryContent` (stats header + provenance breakdown, category chips, sort/date dropdowns, time-grouped sections, semantic-search rows with scores, detail sheet, Compact/Add dialogs). Owns the pure `toViewState` projection (grouping / breakdown / relative-time + detail labels) and the SAF launcher for full export.
       - `MemoryTexts.kt` - The words the Memory screen's projection writes into its rows, headers and detail sheet, in the interface language.

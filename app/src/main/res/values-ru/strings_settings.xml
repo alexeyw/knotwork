@@ -189,6 +189,7 @@
     <string name="settings_memory_import_not_saved">Импорт не удался — ничего не сохранено.</string>
     <string name="settings_memory_import_failed_generic">Импорт не удался.</string>
     <string name="settings_memory_import_too_large">Файл больше %1$s — это наибольший размер, который это устройство импортирует за раз.</string>
+    <string name="settings_memory_import_unreadable">Не удалось прочитать выбранный файл.</string>
     <string name="settings_restart_required_message">Изменение вступит в силу после перезапуска.</string>
     <string name="settings_destructive_clear_memory_title">Очистить всю память?</string>
     <string name="settings_destructive_clear_memory_body">Будут удалены все фрагменты памяти на этом устройстве, включая закреплённые. Отменить это нельзя.</string>
@@ -284,6 +285,7 @@
     <string name="settings_usage_duration_none">—</string>
     <string name="settings_usage_export_filename">knotwork-usage.json</string>
     <string name="settings_usage_share_title">Статистика использования Knotwork</string>
+    <string name="settings_usage_export_failed">Не удалось сохранить статистику</string>
     <string name="settings_usage_reset_title">Сбросить статистику использования?</string>
     <string name="settings_usage_reset_body">Все счётчики использования на устройстве будут удалены навсегда. Настройка записи не изменится.</string>
     <string name="settings_usage_reset_confirm">Сбросить</string>

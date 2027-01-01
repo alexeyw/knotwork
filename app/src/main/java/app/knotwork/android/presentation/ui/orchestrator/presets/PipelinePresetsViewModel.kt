@@ -244,7 +244,7 @@ class PipelinePresetsViewModel @Inject constructor(
             val outputStream = if (preset == null) null else withContext(ioDispatcher) { picked.openOutput() }
             val outcome = when {
                 preset == null || outputStream == null -> when (val left = picked.discardUnwritten(ioDispatcher)) {
-                    UnwrittenDocument.Removed -> ExportOutcome.Failed
+                    UnwrittenDocument.Removed, UnwrittenDocument.Untouched -> ExportOutcome.Failed
                     is UnwrittenDocument.Left -> ExportOutcome.FileLeft(left.fileName)
                 }
                 ExportDocumentHandOff.write(outputStream, exportPresetToJson(preset), ioDispatcher) ->

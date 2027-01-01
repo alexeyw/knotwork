@@ -12,6 +12,9 @@ import java.io.OutputStream
  * @property opens Whether [openOutput] hands out a stream; `false` plays a provider that
  *   refuses the document.
  * @property deletes Whether [delete] succeeds; `false` plays a provider that cannot delete.
+ * @property size What the document holds before anything is written ([PickedDocument.size]):
+ *   more than zero plays an existing file picked to be overwritten, `null` a provider that
+ *   does not say.
  * @param failOnWrite Whether a write to the stream throws, as a full disk does.
  * @param failOnClose Whether closing the stream throws, as a provider that went away does.
  */
@@ -19,6 +22,7 @@ class FakePickedDocument(
     private val name: String = "export.json",
     private val opens: Boolean = true,
     private val deletes: Boolean = true,
+    private val size: Long? = 0,
     failOnWrite: Boolean = false,
     failOnClose: Boolean = false,
 ) : PickedDocument {
@@ -46,6 +50,8 @@ class FakePickedDocument(
         deleteAsked = true
         return deletes
     }
+
+    override fun size(): Long? = size
 
     override fun displayName(): String = name
 }

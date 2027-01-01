@@ -78,6 +78,22 @@ class OrchestratorTransferDelegateTest {
         }
 
     @Test
+    fun `given no held bundle and an existing file when it arrives then it stays and the failure is said`() = runTest {
+        val delegate = delegate()
+        val picked = FakePickedDocument(size = 512)
+
+        delegate.saveBundleTo(picked)
+        advanceUntilIdle()
+
+        assertFalse(picked.deleteAsked)
+        assertEquals(
+            "the user must not be told to delete it",
+            UiText.of(R.string.errors_generic_unexpected),
+            uiState.value.errorMessage,
+        )
+    }
+
+    @Test
     fun `given no held bundle and a file that cannot be deleted when it arrives then its name is said`() = runTest {
         val delegate = delegate()
 

@@ -315,6 +315,23 @@ class FilesViewModelTest {
         }
 
     @Test
+    fun `given no chosen file and an existing document when it arrives then it stays and the failure is said`() =
+        runTest {
+            val vm = build()
+            advanceUntilIdle()
+            val picked = FakePickedDocument(name = "x.md", size = 512)
+
+            vm.completeSaveAs(picked)
+
+            assertFalse(picked.deleteAsked)
+            assertEquals(
+                "the user must not be told to delete it",
+                R.string.files_message_export_failed,
+                resolvedRes.captured,
+            )
+        }
+
+    @Test
     fun `given no chosen file and a document that cannot be deleted when it arrives then its name is said`() = runTest {
         every { appContext.getString(R.string.export_empty_file_left, "x.md") } returns LEFT_TEXT
         val vm = build()

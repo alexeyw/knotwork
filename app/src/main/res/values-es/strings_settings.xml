@@ -170,6 +170,7 @@
     <string name="settings_memory_import_not_saved">La importación falló: no se guardó nada.</string>
     <string name="settings_memory_import_failed_generic">La importación falló.</string>
     <string name="settings_memory_import_too_large">Este archivo pesa más de %1$s, lo máximo que este dispositivo puede importar de una vez.</string>
+    <string name="settings_memory_import_unreadable">No se pudo leer el archivo seleccionado.</string>
     <string name="settings_restart_required_message">Este cambio se aplica después de reiniciar la app.</string>
     <string name="settings_destructive_clear_memory_title">¿Borrar toda la memoria?</string>
     <string name="settings_destructive_clear_memory_body">Se eliminan todos los fragmentos de memoria de este dispositivo, incluidos los fijados. No se puede deshacer.</string>
@@ -265,6 +266,7 @@
     <string name="settings_usage_duration_none">—</string>
     <string name="settings_usage_export_filename">knotwork-usage.json</string>
     <string name="settings_usage_share_title">Estadísticas de uso de Knotwork</string>
+    <string name="settings_usage_export_failed">No se pudieron guardar las estadísticas</string>
     <string name="settings_usage_reset_title">¿Restablecer las estadísticas de uso?</string>
     <string name="settings_usage_reset_body">Se borran para siempre todos los recuentos de uso de este dispositivo. No cambia el ajuste «Registrar el uso en este dispositivo».</string>
     <string name="settings_usage_reset_confirm">Restablecer</string>

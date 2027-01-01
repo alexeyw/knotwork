@@ -324,7 +324,9 @@ class FilesViewModel @Inject constructor(
         val sink = if (path == null) null else picked.openOutput()
         if (path == null || sink == null) {
             when (val outcome = picked.discardUnwritten()) {
-                UnwrittenDocument.Removed -> messages.failure(R.string.files_message_export_failed)
+                UnwrittenDocument.Removed, UnwrittenDocument.Untouched -> messages.failure(
+                    R.string.files_message_export_failed,
+                )
                 is UnwrittenDocument.Left -> messages.fileLeft(outcome.fileName)
             }
             return
