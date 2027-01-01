@@ -6,6 +6,7 @@ import androidx.compose.ui.test.onNodeWithText
 import app.knotwork.android.domain.models.AgentTool
 import app.knotwork.android.domain.models.McpConnectionStatus
 import app.knotwork.android.domain.models.McpServerConfig
+import app.knotwork.android.presentation.ui.common.LocalNetworkPrompt
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -34,6 +35,7 @@ class ToolsScreenTest {
             ),
         )
         every { mockViewModel.uiState } returns fakeState
+        every { mockViewModel.localNetworkPrompt } returns LocalNetworkPrompt(mockk())
 
         composeTestRule.setContent {
             ToolsScreen(viewModel = mockViewModel)

@@ -25,7 +25,7 @@ import javax.inject.Inject
  * on every launch, so the recovery screen could never appear.
  *
  * @property memoryCompactionScheduler Daily memory compaction and its hard-limit watch.
- * @property memoryReembedScheduler Re-arms an interrupted memory re-embed pass.
+ * @property memoryReembedScheduler Re-embeds what a replaced model embedded, and re-arms an interrupted pass.
  * @property modelFileHashScheduler Hashes installed model files that have no current hash.
  * @property pendingInteractionMaintenanceScheduler Expiry pass for parked background requests.
  * @property runRetentionScheduler Retention pass over persisted pipeline runs.

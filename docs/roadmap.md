@@ -15,7 +15,7 @@ release cadence settles.
 
 ## Where the project is today
 
-The current pre-release line (`0.15.x`) already covers the core loop
+The current pre-release line (`0.16.x`) already covers the core loop
 end-to-end:
 
 - On-device LLM inference through LiteRT-LM, with optional
@@ -101,6 +101,11 @@ end-to-end:
 - Russian and other Cyrillic text drawn in the app's own fonts, with a build
   check that every character the interface shows is in them or named, with
   the reason, as an exception.
+- Memory search that is not limited to English: the on-device embedding model
+  is multilingual, measured on facts in English, Russian and Spanish, and a
+  question also finds facts written in another language, though less surely.
+- Servers on your own network on Android 17, where the app asks for the
+  permission the system now requires and says so when it is missing.
 
 See [README.md](../README.md) for the full feature list and
 [architecture.md](architecture.md) for how the pieces fit together.
@@ -198,8 +203,8 @@ cut into the bundled fonts; the build names every character they lack.
 ## How to get involved
 
 - The [issue tracker](https://github.com/alexeyw/knotwork/issues) is the
-  list of concrete work, and it is short — the project is young and every
-  issue in it was written by the maintainer. Issues labelled
+  list of concrete work, and it is short — the project is young. Issues
+  labelled
   [`good first issue`](https://github.com/alexeyw/knotwork/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)
   are scoped to be approachable without deep knowledge of the codebase;
   [`help wanted`](https://github.com/alexeyw/knotwork/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22)

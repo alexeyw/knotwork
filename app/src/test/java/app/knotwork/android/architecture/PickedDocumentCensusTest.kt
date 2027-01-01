@@ -62,18 +62,9 @@ class PickedDocumentCensusTest {
         val CREATE_DOCUMENT = Regex("""\bCreateDocument\s*\(""")
 
         /**
-         * Files that launch the picker and answer it another way, with why. The first
-         * three render what they write from the database when the stream arrives, so a
-         * process death or a rotation loses nothing; a provider that refuses to open the
-         * document still leaves it empty there, and nothing is said.
+         * Files that launch the picker and answer it another way, with why.
          */
         val EXEMPT: Map<String, String> = mapOf(
-            "${BASE}memory/MemoryScreen.kt" to
-                "renders the memory export from the database when the stream arrives; holds nothing across the picker",
-            "${BASE}settings/SettingsScreens.kt" to
-                "renders the memory-base export when the stream arrives; holds nothing across the picker",
-            "${BASE}settings/usage/UsageTelemetryScreen.kt" to
-                "renders the usage record when the stream arrives; holds nothing across the picker",
             "${BASE}settings/backup/BackupScreen.kt" to
                 "writes through SafBackupDocuments, which deletes a document it does not finish and names one " +
                 "its provider will not delete",

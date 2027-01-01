@@ -4,33 +4,18 @@ import kotlin.math.sqrt
 
 /**
  * The single implementation of the vector metric used across the long-term
- * memory subsystem, plus the near-duplicate threshold expressed in that metric.
+ * memory subsystem.
  *
  * Every stage of the memory lifecycle compares embeddings: the vector search
  * ranks stored chunks against the query, extraction rejects facts that restate
  * something already stored, the re-ranker collapses restatements that survived
  * into the retrieval pool, and compaction clusters chunks before summarising
  * them. Those stages must agree on what "similar" means — a stage using a
- * subtly different formula (or a different duplicate threshold) would accept as
- * novel exactly what another stage treats as a duplicate. Hence one object.
+ * subtly different formula would accept as novel exactly what another stage
+ * treats as a duplicate. Hence one object. What a given similarity *means* depends
+ * on the embedder that made the vectors: see [EmbeddingSimilarityScale].
  */
 object MemoryVectorSimilarity {
-
-    /**
-     * Cosine similarity at or above which two embeddings are treated as
-     * restatements of the same fact.
-     *
-     * Fixed rather than user-tunable, and deliberately shared between the write
-     * path ([app.knotwork.android.domain.usecases.MemoryExtractionUseCase],
-     * which refuses to store a near-duplicate) and the read path
-     * ([MemoryReranker], which collapses near-duplicates that reached the
-     * retrieval pool anyway — through manual saves, imports, compaction, or
-     * chunks written before this threshold existed). A read-side value below
-     * the write-side one would merge chunks the writer deliberately kept apart;
-     * a value above it would leave restatements to compete for the same context
-     * budget. Both risks are avoided by there being one number.
-     */
-    const val NEAR_DUPLICATE_THRESHOLD: Float = 0.92f
 
     /**
      * Computes the component-wise mean of [vectors] — the centroid of the group

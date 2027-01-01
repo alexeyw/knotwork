@@ -3,6 +3,7 @@ package app.knotwork.android.data.engine
 import ai.koog.http.client.KoogHttpClient
 import ai.koog.http.client.ktor.KtorKoogHttpClient
 import app.knotwork.android.data.engine.retry.CloudRetryWrapper
+import app.knotwork.android.data.network.FakeLocalNetworkAccess
 import app.knotwork.android.domain.connection.AddressRefusal
 import app.knotwork.android.domain.connection.ConnectionCheckResult
 import app.knotwork.android.domain.connection.ConnectionFailure
@@ -69,14 +70,18 @@ class KoogProviderConnectionCheckerTest {
         every { cloudRetryMaxAttempts } returns flowOf(1)
     }
     private val tracker = mockk<NetworkActivityTracker>(relaxed = true)
+    private val localNetwork = FakeLocalNetworkAccess()
 
     private fun checker(routeHosted: Boolean = false): KoogProviderConnectionChecker {
         val gate = ModelNetworkGate(networkSettings)
-        val factory = KoogClientFactory(mockk(), gate, CloudRetryWrapper(networkSettings))
-        return KoogProviderConnectionChecker(factory, gate, tracker).apply {
+        val factory = KoogClientFactory(mockk(), gate, CloudRetryWrapper(networkSettings), localNetwork)
+        return KoogProviderConnectionChecker(factory, gate, tracker, localNetwork).apply {
             if (routeHosted) {
                 transportFor = { retryAfter, rule ->
-                    Rerouting(KoogTransportFactory(KtorKoogHttpClient.Factory(), retryAfter, rule), origin)
+                    Rerouting(
+                        KoogTransportFactory(KtorKoogHttpClient.Factory(), retryAfter, rule, localNetwork),
+                        origin,
+                    )
                 }
             }
         }

@@ -10,11 +10,13 @@ import app.knotwork.android.domain.models.McpAuth
 import app.knotwork.android.domain.models.McpServerConfig
 import app.knotwork.android.domain.models.McpTransport
 import app.knotwork.android.domain.models.UpdateMcpServerResult
+import app.knotwork.android.domain.repositories.LocalNetworkAccess
 import app.knotwork.android.domain.repositories.NetworkSettings
 import app.knotwork.android.domain.repositories.ToolSettings
 import app.knotwork.android.domain.services.CleartextPolicy
 import app.knotwork.android.presentation.ui.common.ConnectionTest
 import app.knotwork.android.presentation.ui.common.ConnectionTestState
+import app.knotwork.android.presentation.ui.common.LocalNetworkPrompt
 import app.knotwork.design.screens.tools.AddMcpServerForm
 import app.knotwork.design.screens.tools.McpAuthSelector
 import app.knotwork.design.screens.tools.McpHeaderRow
@@ -61,6 +63,7 @@ class McpServerConfigViewModel @Inject constructor(
     private val toolSettings: ToolSettings,
     private val networkSettings: NetworkSettings,
     private val connectionChecker: McpConnectionChecker,
+    localNetworkAccess: LocalNetworkAccess,
     timeSource: TimeSource.WithComparableMarks,
 ) : ViewModel() {
 
@@ -90,6 +93,9 @@ class McpServerConfigViewModel @Inject constructor(
     val events: StateFlow<Event?> = _events.asStateFlow()
 
     private val connectionTest = ConnectionTest(viewModelScope, timeSource)
+
+    /** Asks for the local network before a test or a save of a server there. */
+    val localNetworkPrompt = LocalNetworkPrompt(localNetworkAccess)
 
     /**
      * The Test connection row: disabled with a reason, idle, running since a moment, or finished
@@ -172,7 +178,15 @@ class McpServerConfigViewModel @Inject constructor(
      */
     fun onTestConnection() {
         val config = _form.value.toDomain()
-        connectionTest.start(CleartextPolicy.hostOf(config.url) ?: config.url) { connectionChecker.check(config) }
+        connectionTest.start(CleartextPolicy.hostOf(config.url) ?: config.url) {
+            localNetworkPrompt.askIfNeeded(config.url)
+            connectionChecker.check(config)
+        }
+    }
+
+    /** The user goes to Android settings over the test's result; the row is idle when they return. */
+    fun onLeaveForAppSettings() {
+        connectionTest.dismissResult()
     }
 
     /** Cancels a running Test connection; the row goes back to idle. */
@@ -245,6 +259,9 @@ class McpServerConfigViewModel @Inject constructor(
         viewModelScope.launch {
             _form.update { it.copy(submitting = true, urlError = null) }
             val config = current.toDomain()
+            // Asked here, where the user has just named the server: the first connection may come
+            // from a background run, which has no screen to ask on. Saved whatever the answer.
+            localNetworkPrompt.askIfNeeded(config.url)
             if (originalUrl != null) {
                 val outcome = toolSettings.updateMcpServer(originalUrl = originalUrl, updated = config)
                 when (outcome) {

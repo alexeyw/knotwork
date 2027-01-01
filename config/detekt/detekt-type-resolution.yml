@@ -21,7 +21,7 @@
 #
 # `buildUponDefaultConfig = false` on the task keeps detekt's bundled defaults
 # out of the run, and a rule that is not named below stays inactive even when
-# its own default is `active: true` (measured on 2.0.0-alpha.6: activating the
+# its own default is `active: true` (measured on 2.0.0-alpha.6 and alpha.8: activating the
 # `style` rule set and naming only `UnusedImport` yields `UnusedImport`
 # findings and nothing else). If a future detekt changes that, this gate goes
 # loudly red with a flood of undeclared findings rather than quietly wrong —
@@ -39,16 +39,9 @@
 #
 # `LongParameterList`, `UnusedImport` and `UnusedPrivateFunction` carry the
 # thresholds and the intent they had in `detekt.yml`, where they sat inert.
-#
-# `UnusedPrivateProperty` is deliberately NOT here even though it belongs to
-# the same triage. In 2.0.0-alpha.6 it does not count a reference made from a
-# **property initializer** — `class C(private val d: D) { val h = H(a = d) }`
-# reports `d` as unused, positional argument or named. On this repository that
-# is 24 of its 29 findings (every dependency a ViewModel forwards into a
-# delegate built as a property initializer). Turning it on would mean 24
-# `@Suppress` annotations asserting something untrue about live code. It is
-# parked until the rule is fixed upstream, and the five real findings it did
-# surface were fixed by hand.
+# `UnusedPrivateProperty` sat there too and joined them later: up to 2.0.0-alpha.6 it did
+# not count a reference made from a **property initializer**, so it reported live code as
+# unused; 2.0.0-alpha.8 does.
 
 config:
   validation: true
@@ -84,6 +77,13 @@ style:
   # `@Suppress("UnusedPrivateFunction") // reason: …` when retention is
   # intentional.
   UnusedPrivateFunction:
+    active: true
+  # Two findings, two fixes. "is unused": delete the property. "is only used as
+  # constructor parameter": drop `private val` and keep the parameter. A property kept
+  # on purpose carries `@Suppress("UnusedPrivateProperty") // reason: …`; a plain
+  # `@Suppress("unused")` does not silence this run, because detekt's aliases live in the
+  # bundled defaults it is not built upon.
+  UnusedPrivateProperty:
     active: true
 
 coroutines:

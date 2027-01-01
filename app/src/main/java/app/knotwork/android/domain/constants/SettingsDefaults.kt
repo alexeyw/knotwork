@@ -302,19 +302,6 @@ object SettingsDefaults {
     const val AUDIO_MAX_DURATION_SEC_MAX: Int = 120
 
     /**
-     * Default minimum cosine-similarity score a memory chunk must reach to be
-     * surfaced during retrieval. Chunks below this are filtered out before
-     * reaching the prompt.
-     */
-    const val MEMORY_SEARCH_THRESHOLD_DEFAULT: Float = 0.55f
-
-    /** Lower bound enforced when the user edits the memory search threshold. */
-    const val MEMORY_SEARCH_THRESHOLD_MIN: Float = 0.3f
-
-    /** Upper bound enforced when the user edits the memory search threshold. */
-    const val MEMORY_SEARCH_THRESHOLD_MAX: Float = 0.9f
-
-    /**
      * Default recency half-life, in days, used by the memory re-ranker: a
      * non-pinned chunk this old keeps half of its raw cosine similarity. Lower
      * values bias retrieval harder towards fresh facts.
@@ -351,11 +338,11 @@ object SettingsDefaults {
     /**
      * Default active embedding-provider id for the long-term memory subsystem.
      *
-     * Mirrors [EmbeddingProvider.ID_USE] (the on-device Universal Sentence
-     * Encoder) — referenced rather than re-typed so the default and the
-     * provider's own id can never drift apart.
+     * Mirrors [EmbeddingProvider.ID_MUSE] (the bundled on-device model) —
+     * referenced rather than re-typed so the default and the provider's own id
+     * can never drift apart.
      */
-    const val ACTIVE_EMBEDDING_PROVIDER_ID_DEFAULT: String = EmbeddingProvider.ID_USE
+    const val ACTIVE_EMBEDDING_PROVIDER_ID_DEFAULT: String = EmbeddingProvider.ID_MUSE
 
     /**
      * Default for the "Auto-extract from conversations" memory toggle. `true`

@@ -15,6 +15,7 @@ import app.knotwork.android.domain.repositories.LocalModelRepository
 import app.knotwork.android.domain.repositories.ModelDownloadManager
 import app.knotwork.android.domain.usecases.BenchmarkOutcome
 import app.knotwork.android.domain.usecases.BenchmarkRunPhase
+import app.knotwork.android.domain.usecases.DeleteModelUseCase
 import app.knotwork.android.domain.usecases.GetModelPerformanceUseCase
 import app.knotwork.android.domain.usecases.RunBenchmarkUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -52,6 +53,7 @@ import javax.inject.Inject
  * @property runBenchmarkUseCase Runs the controlled one-shot benchmark.
  * @property taskQueueManager Source of the live engine-busy signal that gates
  *   the Performance card's benchmark action.
+ * @property deleteModelUseCase Deletes a model with everything the app keeps for it.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
@@ -62,6 +64,7 @@ class ModelsViewModel @Inject constructor(
     private val getModelPerformanceUseCase: GetModelPerformanceUseCase,
     private val runBenchmarkUseCase: RunBenchmarkUseCase,
     private val taskQueueManager: TaskQueueManager,
+    private val deleteModelUseCase: DeleteModelUseCase,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ModelsUiState())
@@ -441,12 +444,12 @@ class ModelsViewModel @Inject constructor(
     }
 
     /**
-     * Removes the model with the given id from the local store. Called from
+     * Deletes the model with the given id and everything kept for it. Called from
      * the per-row overflow menu on the Models screen.
      */
     fun deleteModel(modelId: Long) {
         viewModelScope.launch {
-            localModelRepository.deleteModelById(modelId)
+            deleteModelUseCase(modelId)
         }
     }
 

@@ -85,7 +85,7 @@ internal fun mcpFailureContext(config: McpServerConfig) = ConnectionFailureClass
         config.headers.keys.any { it.equals(AUTHORIZATION_HEADER, ignoreCase = true) },
     requestedUrl = config.url.trim(),
     retryAfterHeader = null,
-    connectTimeout = KoogMcpClient.CONNECT_TIMEOUT_MS.milliseconds,
+    connectTimeout = KoogMcpClient.SOCKET_CONNECT_TIMEOUT_MS.milliseconds,
     socketTimeout = (KoogMcpClient.TOOL_CALL_TIMEOUT_MS + KoogMcpClient.SOCKET_TIMEOUT_SLACK_MS).milliseconds,
     mcp = true,
 )

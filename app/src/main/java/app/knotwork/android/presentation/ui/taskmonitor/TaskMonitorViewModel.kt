@@ -34,7 +34,7 @@ class TaskMonitorViewModel @Inject constructor(
     chatRepository: ChatRepository,
     private val workManager: WorkManager,
     private val appStateSettings: AppStateSettings,
-    private val taskQueueManager: TaskQueueManager,
+    taskQueueManager: TaskQueueManager,
     private val cancelScheduledTasks: CancelScheduledTasksUseCase,
     backgroundPrompts: BackgroundPromptRepository,
 ) : ViewModel() {

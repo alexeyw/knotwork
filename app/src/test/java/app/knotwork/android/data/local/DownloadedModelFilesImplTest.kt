@@ -32,8 +32,8 @@ class DownloadedModelFilesImplTest {
     fun `given the directory's usual occupants when listed then only finished model files come back`() = runTest {
         file("gemma-4-E2B-it.litertlm", bytes = 5)
         file("UPPER-CASE.LITERTLM", bytes = 4)
-        // Formats the engine does not load, a partial download, the embedding
-        // override and the debug soak folder.
+        // Formats the engine does not load, a partial download, an embedding model
+        // (up to 0.15.0 one could be put here to replace the app's) and the debug soak folder.
         file("custom-model.task", bytes = 3)
         file("experimental.gguf", bytes = 2)
         file("gemma-4-E4B-it.litertlm.3fa9c2.part", bytes = 1)

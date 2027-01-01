@@ -5,7 +5,7 @@ agent for Android: what data the app handles, how it is protected, what is sent
 off-device when the user opts in to crash reporting, and how to report a
 vulnerability you discover.
 
-The project is currently a **pre-release (0.15.0)** and is published primarily
+The project is currently a **pre-release (0.16.0)** and is published primarily
 for review and experimentation. There are no stability guarantees for storage
 formats, APIs, or persisted data across versions.
 
@@ -15,12 +15,12 @@ formats, APIs, or persisted data across versions.
 
 Only the latest release line is supported. As a solo pre-release project there
 are no maintained back-release branches or long-term-support tags; fixes land on
-the current `0.15.x` line and on the latest commit on `main`.
+the current `0.16.x` line and on the latest commit on `main`.
 
 | Version            | Supported          |
 |--------------------|--------------------|
-| `0.15.x` (latest)  | :white_check_mark: |
-| `< 0.15.0`         | :x:                |
+| `0.16.x` (latest)  | :white_check_mark: |
+| `< 0.16.0`         | :x:                |
 
 ---
 
@@ -847,7 +847,8 @@ oversight — and it works as follows:
   count as not, pass-through nodes keep what they received), and marks such a
   reply relayed. The transcripts
   and lists the app assembles for a model — the extraction and history
-  compression transcripts, a node's chat history, memory and tool-result
+  compression transcripts, the user's message the model is asked about
+  before an extraction, a node's chat history, memory and tool-result
   lists, and the memory and tool lists a system prompt or a tool choice is
   given (`$MEMORY_SUMMARY`, `$TOOLS`, a TOOL or SKILL node's catalogue) —
   indent each continuation line of an entry, so an entry cannot open a line of
@@ -982,8 +983,9 @@ The defences are layered so that no single one has to be perfect:
   stripped when a redirect crosses to a different host. A redirect cannot be
   used to slip past the allowlist.
 - **Transport floor.** Public hosts must use `https`; cleartext `http` is
-  permitted only for loopback / private-LAN addresses written as plain decimal
-  IPv4 literals (the same rule the app applies to a local Ollama or MCP server;
+  permitted only for loopback / private addresses written as literals — plain
+  decimal IPv4, or IPv6 `::1`, `fc00::/7` and the Yggdrasil range `200::/7` (the
+  same rule the app applies to a local Ollama or MCP server;
   the platform network-security config permits cleartext app-wide, because it
   cannot express "any private address"). The shared client that model
   downloads and discovery use enforces the same floor on **every hop**,

@@ -297,20 +297,31 @@ Step-by-step notes:
    app-scoped `MemoryAutoExtractionCoordinator` (domain service). After a
    30-second per-session debounce — and only when
    `MemorySettings.autoExtractEnabled` is set — it runs
-   `MemoryExtractionUseCase`, which makes one local-model pass to distil
+   `MemoryExtractionUseCase`. `MemoryModelCheck` first makes sure the active
+   model is up to it: once per model file it asks the model about a few control
+   messages, ordinary questions and plain facts. Every answer is stored as it
+   comes, so a check cut short by the next reply goes on where it stopped. A model
+   that mistakes one for the other gets no extraction (Settings → Memory names it).
+   `PersonalStatementCheck` then asks the local
+   model one question about each of the user's messages that no pass has read
+   yet (`MemoryExtractionProgress` remembers them while the process lives):
+   does it say anything about the user. If none does, the pass ends there,
+   because a model told to extract facts where there are none makes some up.
+   A pass that is cancelled or fails leaves its messages unread for the next
+   one. Otherwise a second local-model pass distils
    durable facts from the recent dialogue — the user's and the assistant's
    turns only; tool observations and other `SYSTEM` rows are never read —
    embeds them with the active
    `EmbeddingProvider`, and finds each fact's nearest stored chunk. Below the
-   near-duplicate threshold the fact is new. At or above it the vector has only
-   found a candidate, so `MemorySupersedeJudge` asks the local model whether the
-   fact restates the chunk (skipped), updates it (the chunk is replaced in place
-   and its old text goes to `memory_chunk_history`; a pinned chunk is never
-   replaced — the update is stored beside it and linked in
-   `memory_pending_updates`), or is a different fact (saved as new, as is any
-   fact the judge cannot decide on). New facts go to `memory_chunks` tagged with
-   `MemorySource.ChatSession`. This is fire-and-forget background work and never
-   blocks or fails the chat.
+   provider's candidate threshold (`EmbeddingSimilarityScale.supersedeCandidate`)
+   the fact is new. At or above it the vector has only found a candidate, so
+   `MemorySupersedeJudge` asks the local model whether the fact restates the
+   chunk (skipped), updates it (the chunk is replaced in place and its old text
+   goes to `memory_chunk_history`; a pinned chunk is never replaced — the update
+   is stored beside it and linked in `memory_pending_updates`), or is a different
+   fact (saved as new, as is any fact the judge cannot decide on). New facts go
+   to `memory_chunks` tagged with `MemorySource.ChatSession`. This is
+   fire-and-forget background work and never blocks or fails the chat.
 
 ### 2.1. Memory export / import and lazy re-embedding
 
@@ -357,14 +368,36 @@ rather than being coalesced away while a pass runs). `MemoryReembedWorker`
 pending chunks in bounded batches (so a multi-thousand-chunk import neither
 issues one oversized request nor loses progress on a mid-corpus failure)
 and clearing the flag — with WorkManager retry/backoff if the provider is
-temporarily unavailable. Retrieval never blocks on this; it simply
+temporarily unavailable. The pass waits for a battery that is not low only when
+it goes over the network. Retrieval never blocks on this; it simply
 tolerates the not-yet-repaired chunks (whose cross-space vectors score ~0)
 until the worker finishes. As a safety net for a one-off pass that was lost
 (process killed before the enqueue persisted) or exhausted its retries,
-`MainActivity` re-arms the worker on cold start whenever
-`countMemoriesNeedingReembedding()` is non-zero. The manual *Settings →
-Memory → Re-embed* action shares the same flag-clearing write so the two
-repair paths converge.
+`MemoryReembedScheduler.rearmIfPending()` re-arms the worker whenever
+`countMemoriesNeedingReembedding()` is non-zero: when the app opens
+(`StartupMaintenance`), when the foreground service starts and when a background
+run begins. It keeps a pass that is still waiting or retrying instead of queueing
+another behind it. The manual *Settings → Memory → Re-embed* action shares the
+same flag-clearing write so the two repair paths converge. That write names the
+text the vector was computed from: a memory the user edited while the pass ran
+already has a vector of its new text and is left alone.
+
+The change of the bundled model goes the same way. Up to 0.15.0 the on-device
+provider was an English model (id `use`) with vectors of 100 numbers; today's is
+multilingual (id `muse`) with 512. `rearmIfPending()` first runs
+`FlagOutdatedEmbeddingsUseCase`, which flags every chunk whose vector has exactly
+100 numbers — no other provider makes such vectors — so memory answers again
+soon after the update without anything being asked of the user. It does so only
+while the on-device model is the one in use: recomputing with OpenAI would send
+the text of every memory out, and that stays the user's decision. The check
+repeats after a memory import (a file exported right after the update can name
+`muse` and still carry the old vectors) and when the Settings screen sees the
+on-device model take over from another provider. A restore from a backup is
+completed first: until the user's OpenAI key is back, the on-device model stands
+in for OpenAI. A background run that is the first thing to start after the update
+arms the pass but does not wait for it, so that one run can still miss memories.
+A stored setting that says `use` is read as `muse`; an export that says `use`
+counts as made by another provider.
 
 ### 2.2. Long-term memory lifecycle
 
@@ -379,9 +412,13 @@ backend are model-dependent; everything else is plain domain code.
 flowchart TB
     subgraph Extraction["Extraction (after a run completes)"]
         Done[Pipeline Completed] --> Coord[MemoryAutoExtractionCoordinator<br/>debounce 30s · gate on autoExtractEnabled<br/>defer while agent busy]
-        Coord --> Extract[MemoryExtractionUseCase<br/>LLM distils JSON facts]
+        Coord --> Fit{MemoryModelCheck<br/>can the model tell facts<br/>from questions?}
+        Fit -- no / no verdict --> Skip
+        Fit -- yes --> Ask{PersonalStatementCheck<br/>does any unread message say<br/>anything about the user?}
+        Ask -- no / no answer --> Skip[nothing extracted]
+        Ask -- yes --> Extract[MemoryExtractionUseCase<br/>LLM distils JSON facts]
         Extract --> Embed[EmbeddingProvider.embed<br/>resolved per call]
-        Embed --> Near{nearest stored chunk<br/>cosine ≥ 0.92?}
+        Embed --> Near{nearest stored chunk<br/>cosine ≥ the provider's<br/>candidate threshold?}
         Near -- no --> Store[(memory_chunks<br/>Room + SQLCipher)]
         Near -- yes --> Judge{MemorySupersedeJudge<br/>local model reads both}
         Judge -- SAME --> Drop[skip]
@@ -450,15 +487,20 @@ Key invariants:
    cluster's own centroid, within a small margin), and writes the summary plus
    those deletions in a single transaction. Members the summary failed to cover
    stay stored verbatim, and so does a member the embedder cannot tell apart
-   from another member (`INDISTINGUISHABLE_SIMILARITY`, 0.98 — the built-in
-   encoder folds Russian text into one direction); a summary covering fewer than
-   two members is discarded entirely. On the read side the same contract holds
-   in reverse — a summary is dropped from the results whenever the source it was
-   distilled from, or a verbatim restatement of it, is retrievable.
+   from another member (`EmbeddingSimilarityScale.indistinguishable`: 0.80 on the
+   built-in encoder, where a doctor's and a dentist's appointment on one day score
+   0.82), and one the
+   summary cannot be compared with, being embedded by another provider; a
+   summary covering fewer than two members is discarded entirely. On the read
+   side the same contract holds in reverse — a summary is dropped from the
+   results whenever the source it was distilled from, or a verbatim restatement
+   of it, is retrievable.
 6. **One similarity metric.** Search, extraction dedup, retrieval-side
    near-duplicate collapse and compaction clustering all go through
-   `MemoryVectorSimilarity`, which also owns the near-duplicate threshold —
-   so no stage can treat as novel what another stage treats as a duplicate.
+   `MemoryVectorSimilarity`. What a score means depends on the embedder, so the
+   thresholds belong to the provider (`EmbeddingProvider.similarityScale`) and
+   every stage reads them from the provider it resolved — no stage can treat as
+   novel what another stage treats as a duplicate.
 
 The on-device write path is covered end-to-end by the instrumented
 `MemoryLifecycleIntegrationTest` (extract → retrieve into the context block
@@ -747,6 +789,7 @@ the consumer's, and each failure is now observable instead of silent:
 | `EVALUATION`            | `Pass` / `Retry` / `Fail`   | Default port; console error + repair count.                       |
 | `DECOMPOSITION`         | JSON array of subtasks      | **Fail the run** — a corrupted subtask list is worse than stopping.|
 | `TOOL`                  | `{tool, arguments}` / args  | Fall back to the previous error-observation path.                 |
+| Memory: question first  | `PERSONAL` / `TASK` token   | Count as "no" — a wrong "yes" writes to long-term memory.         |
 | Memory auto-extraction  | `{type, text}` array        | Honour the best-effort (zero-result) contract.                    |
 
 Repairs are an internal node mechanic: they consume the node's repair
@@ -1288,7 +1331,22 @@ above the call deadline rather than left to the engine. And it must be
 whole run down instead of failing one call. Ktor's `HttpTimeout` plugin is not
 an alternative here — it does not apply to MCP's SSE-framed response path, so
 installing it removes the engine's own socket timeout without supplying a
-replacement.
+replacement. It is installed for two other limits: that socket floor, and the
+**10 s** for opening the connection. The latter has to end well before the
+handshake deadline, which starts first: with the two equal, an address nothing
+answered at was reported as a server that accepted the connection and went quiet.
+
+**Local network access.** From Android 17 on, the system silently drops an app's
+connections to the local network until the user grants `ACCESS_LOCAL_NETWORK`.
+`LocalNetworkAccess` (domain; `AndroidLocalNetworkAccess` in `data/network`) says
+whether an address needs that permission and lacks it — by the addresses its host
+resolves to, so a public name pointing at a machine at home counts. It is asked
+in two places. A settings screen asks it before an action the user started
+(`LocalNetworkPrompt`) and shows the system's question. A client asks it after a
+connection did not open, to name the cause: `localNetworkDiagnosis`, a Ktor
+plugin in the MCP client and in every model client, and `explain` in
+`http_request`. No request is held back beforehand: traffic through a VPN is not
+guarded, and an address cannot tell whether it goes through one.
 
 The call deadline is backed by a second, independent limit one level up:
 `TaskQueueManagerImpl` is a single serial worker, so an unbounded call does not
@@ -1317,9 +1375,11 @@ Android's `network_security_config.xml` supports neither ranges nor wildcards,
 so "permit HTTP to any private-LAN address" — the scenario a local Ollama or
 MCP server *is* — cannot be expressed there. The manifest therefore permits
 cleartext, and the rule lives in `domain/services/CleartextPolicy.kt`:
-unencrypted traffic is allowed only to a loopback / RFC-1918 address the user
+unencrypted traffic is allowed only to a loopback or private address the user
 has explicitly approved, and never to a public host (which cannot be approved
-by construction).
+by construction). Private means an RFC-1918 IPv4 literal or one of the IPv6
+literals `::1`, `fc00::/7` (unique local) and `200::/7` (the Yggdrasil overlay,
+which encrypts its own traffic).
 
 Consent is taken where the address is typed — the Ollama base URL and the MCP
 server URL — not at request time: the network layer is three unrelated stacks
@@ -1343,7 +1403,10 @@ The host is read by `CleartextPolicy.hostOf`, a small parser of its own, while t
 connection is opened by Ktor's. Where they could disagree the policy refuses
 instead of guessing: an authority containing `\` or whitespace has no host (Ktor
 reads `https://evil.example\@192.168.1.42` as `evil.example`), and an IPv4 octet
-with a leading zero is not private (`inet_aton` reads `010` as octal).
+with a leading zero is not private (`inet_aton` reads `010` as octal). An IPv6
+address is read by `Ipv6Literal`, strictly: a bracketed host followed by anything
+but a port has no host (Ktor reads `http://[fd00::1].evil.example` as a name), and
+a zone id or an IPv4 tail inside the brackets is not an address.
 `LocalOnlyPolicyParserAgreementTest` checks adversarial URLs against Ktor itself.
 
 The interceptor runs per request rather than per connection, so it also catches
@@ -1380,8 +1443,8 @@ traffic asks before it is built: the chat clients in `KoogClientFactory` (Cloud
 nodes, structured output, `delegate_task`) and both network embedding providers
 (memory search and writes). While the restriction is on, hosted providers are
 refused and a server the user runs (Ollama, an OpenAI-compatible server) is
-admitted only when its host is `localhost` or a loopback /
-RFC-1918 IPv4 literal (`domain/services/LocalOnlyPolicy`) — **whatever the
+admitted only when its host is `localhost`, a loopback / RFC-1918 IPv4 literal or
+a private IPv6 literal (`domain/services/LocalOnlyPolicy`) — **whatever the
 scheme**, because `CleartextPolicy` answers whether traffic may be unencrypted
 and waves every `https://` address through. Host names are refused: a name says
 nothing about where DNS will send the request. A refused embedding provider
@@ -1461,15 +1524,16 @@ and the frames are byte-identical to a healthy stream apart from
 cloud stream into an answer therefore rejects a stream that ended without a
 finish reason rather than forwarding half an answer: `CloudLlmNodeExecutor`
 (`NodeExecutionResult(error = …)`), the cloud client of the structured-output
-gate (`CloudStreamCutOffException`, which the node's error path shows as a
+gate (`CloudAnswerRejectedException`, which the node's error path shows as a
 provider failure) and `delegate_task` (an `Error:` result). All three ask one
 rule, `domain/engine/CloudStreamEnd`, and `CloudStreamEndCallersGuardTest` keeps
 a new reader of `executeStreaming` from skipping it. The check is enabled **per
 provider and only where measured** (`CloudStreamEnd.reportsFinishReason`),
 because the inverse mistake fails working
-runs: Koog's Ollama client never emits a finish reason at all, and the harness
-could not produce a stream Anthropic's parser accepts, so both are excluded and
-a mid-answer cut on those two still reads as a short but complete reply. On
+runs: Koog's Ollama client never emits a finish reason at all, so it is excluded
+and a mid-answer cut there still reads as a short but complete reply. Anthropic's
+and Google's clients raise `IncompleteStreamException` on a cut instead, which
+all three callers report in the same words (`CloudStreamEnd.isCutOff`). On
 OpenAI the check also depends on the model: Koog streams a model that supports
 only the Responses API (the Codex and Pro lines) through that API, where a
 complete answer ends without a finish reason and a cut one fails inside Koog
@@ -1477,6 +1541,23 @@ complete answer ends without a finish reason and a cut one fails inside Koog
 `OpenAiResponsesStreamEndToEndTest` runs every OpenAI model the app offers
 through Koog's real client against a local server, so a model routed differently
 from that assumption fails the build.
+
+**A finish reason is read, not only looked for.** A provider that stops an
+answer at a length limit, declines it or breaks it off also ends the stream
+normally, with a reason that says so. `CloudStreamEnd.of` turns the reason into a
+`CloudAnswerEnd`: whole, stopped at a length limit, refused, interrupted, cut
+off, or a reason the app does not know. Refused, interrupted and cut-off answers
+are failures for every caller. A length limit depends on who asked. A Cloud node
+delivers the text, writes a console line and has `LengthLimitNotice` put a
+`SYSTEM` row into the chat, once per provider and run tree; the row is written
+when the answer arrives, because a run resumed after a pause replays the node's
+text and no longer knows how that answer ended. `delegate_task` returns the text
+as `Partial:`. The structured-output gate needs a whole answer and fails, as does
+a Cloud node whose limit was reached before any text. Two gaps remain in Koog:
+its Ollama client drops `done_reason`, and its Responses client drops the event
+of an answer stopped at the limit, which therefore reads as cut off.
+`CloudAnswerEndEndToEndTest` runs the three callers against a local server with
+the reasons each provider documents.
 
 **Error text is scrubbed before it is shown.** Google authenticates by query
 parameter, so an ordinary socket timeout arrives carrying the API key in the
@@ -1843,7 +1924,9 @@ already on disk but not yet sent (still in the composer) is never reclaimed.
 The same worker then runs `TransientCacheSweeper` over every handoff directory
 in the cache registered in `TransientCacheDirectory` (camera captures, workspace
 share copies, journal exports, voice clips), removing entries older than an hour
-— the backstop for a file its owner never got to clean up.
+— the backstop for a file its owner never got to clean up. Last,
+`LiteRtModelCache` deletes what LiteRT-LM cached for models that are no longer on
+disk.
 `TransientCacheDirectoryGuardTest` refuses a cache directory that is not in the
 registry.
 

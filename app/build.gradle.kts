@@ -14,6 +14,7 @@ import app.knotwork.android.buildtools.GenerateDocumentationLinksTask
 import app.knotwork.android.buildtools.GenerateFileMapTask
 import app.knotwork.android.buildtools.GitCommitId
 import app.knotwork.android.buildtools.LintBaselineGuard
+import app.knotwork.android.buildtools.LowerClassFileVersionTask
 import app.knotwork.android.buildtools.PinnedNdk
 import app.knotwork.android.buildtools.R8MappingChecker
 import app.knotwork.android.buildtools.ReleaseVersionChecker
@@ -191,7 +192,8 @@ ksp {
 android {
     namespace = "app.knotwork.android"
     compileSdk {
-        version = release(37)
+        // The minor release is Compose's own floor: ui 1.13 requires 37.1 to compile against.
+        version = release(37) { minorApiLevel = 1 }
     }
     // The NDK whose `llvm-strip` strips the prebuilt native libraries. The app
     // compiles no native code, but left to its default AGP silently packages the
@@ -205,8 +207,8 @@ android {
         applicationId = "app.knotwork.android"
         minSdk = 34
         targetSdk = 37
-        versionCode = 22
-        versionName = "0.15.0"
+        versionCode = 23
+        versionName = "0.16.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -415,6 +417,10 @@ android {
         // generated `LocaleConfig`. The default locale comes from
         // `res/resources.properties`; the rest from the `values-<lang>` folders.
         generateLocaleConfig = true
+        // The bundled memory model. MediaPipe maps an uncompressed asset into memory;
+        // a compressed one it would have to read into the heap whole, all 72 MB. The
+        // build leaves `.tflite` uncompressed by itself, `.task` it does not.
+        noCompress += "task"
     }
 
     // Every language goes into every install. Google Play installs an app bundle's
@@ -506,10 +512,11 @@ android {
             // 14.4 MB of the arm64 APK, most of the ~15 MiB it grew between 0.7.3 and
             // 0.8.0 without anyone noticing. The app uses only `TextEmbedder`, whose
             // bytecode loads `mediapipe_tasks_jni` and never this one (checked in the
-            // AAR: only the two generator classes name it). Text generation belongs to LiteRT-LM, the one
-            // on-device LLM engine; a second one would run outside the pipeline graph,
-            // its HITL gate and its ceilings. The release workflow asserts the library
-            // stays out and `mediapipe_tasks_jni` stays in.
+            // AARs of 1.0.0 and 1.5.0: only the two generator classes name it). Text
+            // generation belongs to LiteRT-LM, the one on-device LLM engine; a second one
+            // would run outside the pipeline graph, its HITL gate and its ceilings. The
+            // release workflow asserts the library stays out and `mediapipe_tasks_jni`
+            // stays in.
             excludes += "**/libmediapipe_tasks_textgenai_jni.so"
         }
     }
@@ -628,9 +635,9 @@ detekt {
 // second, deliberately narrow run: the plugin-generated type-resolution tasks
 // for the debug variant of each distribution flavour (`detektFullDebug` /
 // `detektFossDebug`) are rewired to `detekt-type-resolution.yml`, a config that
-// activates exactly the four rules this project declared it wants and can only
-// get here (`SuspendFunSwallowedCancellation`, `LongParameterList`,
-// `UnusedImport`, `UnusedPrivateFunction`). Both flavours are wired so the gate
+// activates exactly the five rules this project declared it wants and can only
+// get here (`SuspendFunSwallowedCancellation`, `LongParameterList`, `UnusedImport`,
+// `UnusedPrivateFunction`, `UnusedPrivateProperty`). Both flavours are wired so the gate
 // also covers the flavour-specific crash-reporting sources (`src/full` /
 // `src/foss`) — which the plain task's `source` never reached either.
 //
@@ -2150,10 +2157,16 @@ configurations.configureEach {
     // at the call instead of sending traces past `ModelNetworkGate` and the privacy
     // indicator. Nothing else on the classpath references it (measured on the
     // release classpath; docs/release.md §5).
-    exclude(group = "ai.koog", module = "agents-features-opentelemetry")
-    exclude(group = "ai.koog", module = "agents-features-opentelemetry-android")
-    exclude(group = "io.opentelemetry")
-    exclude(group = "io.opentelemetry.kotlin")
+    //
+    // `detekt` is the one exception: it holds the analysis tool, never the app, and
+    // the Kotlin 2.5 analysis engine inside it does not start without the
+    // OpenTelemetry API.
+    if (name != "detekt") {
+        exclude(group = "ai.koog", module = "agents-features-opentelemetry")
+        exclude(group = "ai.koog", module = "agents-features-opentelemetry-android")
+        exclude(group = "io.opentelemetry")
+        exclude(group = "io.opentelemetry.kotlin")
+    }
     // The SLF4J provider Koog's Android client module brings in at runtime. It
     // wrote every `INFO`+ line logged through SLF4J to `System.err` — on Android,
     // logcat — past the redaction the app applies to its own logs, and some of
@@ -2224,7 +2237,15 @@ dependencies {
     // `src/foss/AndroidManifest.xml`; the dependency itself stays, because
     // excluding it leaves MediaPipe's own code referencing classes that are no
     // longer there. See `docs/release.md` § FOSS / F-Droid build.
-    implementation(libs.mediapipe.tasks.text)
+    //
+    // MediaPipe also asks for `litert`, and LiteRT-LM for `litert-ynnpack`: the same
+    // classes and the same `libLiteRt.so` name, the second built with one more CPU
+    // backend. An app holds one of the two (their manifests share a namespace, so the
+    // merger refuses both), and LiteRT-LM's POM already excludes `litert` on its own
+    // side. Every symbol MediaPipe's libraries import is in the one that stays.
+    implementation(libs.mediapipe.tasks.text) {
+        exclude(group = "com.google.ai.edge.litert", module = "litert")
+    }
 
     // MediaPipe brings protobuf-javalite 4.26.1, inside the range of
     // CVE-2024-7254 (unbounded recursion on nested groups, fixed in 4.27.5). The
@@ -2235,7 +2256,16 @@ dependencies {
     // rules and `verify<Variant>Instantiable` below exist for.
     constraints {
         implementation(libs.protobuf.javalite) {
-            because("CVE-2024-7254: MediaPipe 1.0.0 resolves protobuf-javalite 4.26.1; the fix is 4.27.5")
+            because("CVE-2024-7254: MediaPipe 1.5.0 resolves protobuf-javalite 4.26.1; the fix is 4.27.5")
+        }
+    }
+
+    // LiteRT-LM brings guava 33.5.0-android, inside the range of CVE-2026-102554
+    // (unbounded allocation while deserialising a hostile Java stream, fixed in
+    // 33.7.2). The app deserialises no Java stream; the floor costs one constraint.
+    constraints {
+        implementation(libs.guava) {
+            because("CVE-2026-102554: LiteRT-LM 0.21.0 resolves guava 33.5.0-android; the fix is 33.7.2")
         }
     }
 
@@ -2898,6 +2928,28 @@ tasks.withType<Test>().configureEach { mustRunAfter(committedFileGenerators) }
 // upstream build opens a dozen more, for its own javac-based tests.
 tasks.withType<Test>().configureEach {
     jvmArgs("--add-exports=java.base/jdk.internal.access=ALL-UNNAMED")
+}
+
+// LiteRT-LM is compiled for Java 25 since 0.20.0 (google-ai-edge/LiteRT-LM#5222), and
+// this build's JDK is 21. Android packaging reads such classes, so the app is not
+// affected; the unit-test JVM refuses them with `UnsupportedClassVersionError`. The
+// tests therefore see a copy of the library's classes with a lower version, ahead of
+// the original on their classpath. `lowerLiteRtLmClassVersion` fails when no class
+// needs it any more: remove this block then.
+val liteRtLmAar = configurations.detachedConfiguration(dependencies.create("${libs.litertlm.get()}@aar"))
+val lowerLiteRtLmClassVersion by tasks.registering(LowerClassFileVersionTask::class) {
+    description = "Copies LiteRT-LM's classes with a class file version the unit-test JVM loads."
+    aar.from(liteRtLmAar)
+    javaVersion.set(JavaVersion.current().majorVersion.toInt())
+    loweredJar.set(layout.buildDirectory.file("intermediates/litertlm-for-tests/classes.jar"))
+}
+tasks.withType<Test>().configureEach {
+    val loweredClasses = files(lowerLiteRtLmClassVersion.flatMap { it.loweredJar })
+    inputs.files(loweredClasses)
+        .withPropertyName("liteRtLmClassesForTests")
+        .withNormalizer(ClasspathNormalizer::class)
+    // Set when the task runs: AGP assigns the classpath after this block is applied.
+    doFirst { classpath = loweredClasses + classpath }
 }
 
 // The version number, in every place a human wrote it down. `versionName` below

@@ -66,6 +66,7 @@
     <string name="settings_test_label">Probar la conexión</string>
     <string name="settings_test_run">Probar</string>
     <string name="settings_test_cancel">Cancelar</string>
+    <string name="settings_test_open_settings">Abrir configuración</string>
     <string name="settings_test_again">Volver a probar</string>
     <string name="settings_test_idle_provider">Pide la lista de modelos. No envía ningún prompt ni gasta tokens.</string>
     <string name="settings_test_idle_mcp">Se conecta con los valores de arriba y obtiene la lista de herramientas. No guarda nada.</string>
@@ -105,6 +106,7 @@
     <string name="settings_test_failed_dns">No se encuentra %1$s. Revisa cómo está escrita la dirección.</string>
     <string name="settings_test_failed_offline">No se puede conectar con %1$s. Comprueba que este teléfono tiene conexión y vuelve a probar.</string>
     <string name="settings_test_failed_conn_refused">%1$s rechazó la conexión. Comprueba que el servidor está en marcha y escucha en ese puerto.</string>
+    <string name="settings_test_failed_local_network">Sin conexión con %1$s: está en tu red local y Android no ha permitido que Knotwork acceda a ella. Permite «Dispositivos cercanos» en la configuración de la app y vuelve a intentarlo.</string>
     <string name="settings_test_failed_timeout">%1$s no respondió en %2$d s. Comprueba que está en marcha y que se puede acceder a él desde este teléfono.</string>
     <string name="settings_test_failed_silence">%1$s se conectó y luego no envió nada durante %2$d s. Reinicia el servidor y vuelve a probar.</string>
     <string name="settings_test_failed_other">Respuesta inesperada (%1$d): «%2$s». Comprueba que la dirección es la de la API y no una página web, o escribe abajo el ID del modelo.</string>
@@ -121,6 +123,8 @@
     <string name="settings_memory_stat_avg_score">Puntuación media</string>
     <string name="settings_memory_stat_dash">—</string>
     <string name="settings_memory_auto_extract_title">Extraer automáticamente de las conversaciones</string>
+    <string name="settings_memory_unfit_model_banner">%1$s no distingue los datos sobre ti de las preguntas corrientes, así que no se guarda nada de tus chats. Elige otro modelo o guarda los datos a mano.</string>
+    <string name="settings_memory_choose_model">Elegir un modelo</string>
     <string name="settings_memory_param_top_k_title">Resultados de búsqueda (top-K)</string>
     <string name="settings_memory_param_threshold_title">Umbral de similitud</string>
     <string name="settings_memory_param_half_life_title">Vida media por antigüedad</string>
@@ -166,6 +170,7 @@
     <string name="settings_memory_import_not_saved">La importación falló: no se guardó nada.</string>
     <string name="settings_memory_import_failed_generic">La importación falló.</string>
     <string name="settings_memory_import_too_large">Este archivo pesa más de %1$s, lo máximo que este dispositivo puede importar de una vez.</string>
+    <string name="settings_memory_import_unreadable">No se pudo leer el archivo seleccionado.</string>
     <string name="settings_restart_required_message">Este cambio se aplica después de reiniciar la app.</string>
     <string name="settings_destructive_clear_memory_title">¿Borrar toda la memoria?</string>
     <string name="settings_destructive_clear_memory_body">Se eliminan todos los fragmentos de memoria de este dispositivo, incluidos los fijados. No se puede deshacer.</string>
@@ -261,6 +266,7 @@
     <string name="settings_usage_duration_none">—</string>
     <string name="settings_usage_export_filename">knotwork-usage.json</string>
     <string name="settings_usage_share_title">Estadísticas de uso de Knotwork</string>
+    <string name="settings_usage_export_failed">No se pudieron guardar las estadísticas</string>
     <string name="settings_usage_reset_title">¿Restablecer las estadísticas de uso?</string>
     <string name="settings_usage_reset_body">Se borran para siempre todos los recuentos de uso de este dispositivo. No cambia el ajuste «Registrar el uso en este dispositivo».</string>
     <string name="settings_usage_reset_confirm">Restablecer</string>
@@ -309,7 +315,7 @@
     <string name="settings_unit_megabytes">%1$d MB</string>
     <string name="settings_unit_kilobytes">%1$d KB</string>
     <string name="settings_unit_hours">%1$d h</string>
-    <string name="settings_memory_embedding_on_device">En el dispositivo (Universal Sentence Encoder)</string>
+    <string name="settings_memory_embedding_on_device">En el dispositivo (multilingüe)</string>
     <string name="settings_test_backend_failure_no_model">No hay ningún modelo activo seleccionado.</string>
     <string name="settings_test_backend_failure_file_missing">El archivo del modelo no está en el dispositivo. Vuelve a descargarlo.</string>
     <string name="settings_test_backend_failure_load">No se pudo cargar el modelo.</string>

@@ -1,6 +1,7 @@
 package app.knotwork.design.components.chat
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.hasClickAction
@@ -9,8 +10,15 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.ParagraphStyle
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.em
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -18,6 +26,7 @@ import app.knotwork.design.a11y.FixedKnotworkA11y
 import app.knotwork.design.a11y.LocalKnotworkA11y
 import app.knotwork.design.components.chips.Risk
 import app.knotwork.design.theme.KnotworkTheme
+import app.knotwork.design.tokens.KnotworkTextStyles
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -145,10 +154,10 @@ class HitlConfirmationCardArgumentsWrapTest {
             assertEquals(text, 0, paragraphs.first().start)
             assertEquals(text, shown.text.length, paragraphs.last().end)
             paragraphs.zipWithNext().forEach { (a, b) -> assertEquals(text, a.end, b.start) }
-            // The boundary between two paragraphs is the line break the text no longer holds.
-            assertEquals(text, paragraphs.joinToString("\n") { shown.text.substring(it.start, it.end) })
+            // The line break between two paragraphs is the space the first one ends in.
+            assertEquals(text, paragraphs.joinToString("\n") { linesOf(shown, it) })
             paragraphs.forEach { paragraph ->
-                val lines = shown.text.substring(paragraph.start, paragraph.end).split('\n')
+                val lines = linesOf(shown, paragraph).split('\n')
                 val indent = lines.first().takeWhile { it == ' ' }.length.takeIf { it < lines.first().length } ?: 0
                 assertEquals(text, charWidth * indent, paragraph.item.textIndent?.restLine)
             }
@@ -181,7 +190,7 @@ class HitlConfirmationCardArgumentsWrapTest {
         val shown = withHangingIndent(DEEP, 0.6.em, LineHeightStyle.Default, maxIndent = 5)
 
         assertEquals(listOf(0.em, 0.6.em * 5, 0.em), shown.paragraphStyles.map { it.item.textIndent?.restLine })
-        assertEquals(DEEP, shown.paragraphStyles.joinToString("\n") { shown.text.substring(it.start, it.end) })
+        assertEquals(DEEP, shown.paragraphStyles.joinToString("\n") { linesOf(shown, it) })
     }
 
     @Test
@@ -192,6 +201,47 @@ class HitlConfirmationCardArgumentsWrapTest {
             assertEquals(text, shown.text)
             assertTrue(text, shown.paragraphStyles.isEmpty())
         }
+    }
+
+    @Test
+    fun `given the space drawn for a break when laid out at any width then nothing visible moves`() {
+        val style = KnotworkTextStyles.MonoSm
+        lateinit var measurer: TextMeasurer
+        composeTestRule.setContent { measurer = rememberTextMeasurer() }
+        composeTestRule.waitForIdle()
+
+        val advance = measurer.measure("0", style).multiParagraph.intrinsics.maxIntrinsicWidth
+
+        // Every width from three characters to a full row, each with the card's own limit on
+        // the indent; some lines fill their row to the last pixel.
+        listOf(NESTED, WITH_BLANK_LINE, MIXED, DEEP, UNBROKEN, RIGHT_TO_LEFT).forEach { text ->
+            (40..700 step 3).forEach { width ->
+                val maxIndent = (width / advance / 2).toInt()
+                val shown = withHangingIndent(text, 0.6.em, LineHeightStyle.Default, maxIndent)
+                val bare = buildAnnotatedString {
+                    shown.paragraphStyles.forEach { withStyle(it.item) { append(linesOf(shown, it)) } }
+                }
+                val constraints = Constraints(maxWidth = width)
+                val drawn = drawingOf(measurer.measure(shown, style, constraints = constraints))
+
+                assertEquals("$width px", drawingOf(measurer.measure(bare, style, constraints = constraints)), drawn)
+            }
+        }
+    }
+
+    /** The host's lines [paragraph] of [shown] holds: all but the last paragraph end in a space drawn for a break. */
+    private fun linesOf(shown: AnnotatedString, paragraph: AnnotatedString.Range<ParagraphStyle>): String {
+        val drawn = shown.text.substring(paragraph.start, paragraph.end)
+        if (paragraph.end == shown.text.length) return drawn
+        assertEquals(' ', drawn.last())
+        return drawn.dropLast(1)
+    }
+
+    /** What [layout] puts on the screen: the top and bottom of every row, and the box of every visible character. */
+    private fun drawingOf(layout: TextLayoutResult): Pair<List<Pair<Float, Float>>, List<Rect>> {
+        val text = layout.layoutInput.text.text
+        return List(layout.lineCount) { layout.getLineTop(it) to layout.getLineBottom(it) } to
+            text.indices.filterNot { text[it].isWhitespace() }.map(layout::getBoundingBox)
     }
 
     private fun setExpandedCard(arguments: String, scale: Float) = setCard(arguments, scale, expand = true)
@@ -259,6 +309,15 @@ class HitlConfirmationCardArgumentsWrapTest {
 
         /** Text that is not JSON, shown as it came: a line indented by more than a row holds at 200 %. */
         val DEEP = "{\n" + " ".repeat(40) + "\"text\": \"" + "word ".repeat(30).trim() + "\"\n}"
+
+        /** Lines of one long word each: a row is broken inside the word, at any character. */
+        val UNBROKEN = "a".repeat(60) + "\n  " + "b".repeat(61) + "\n    " + "c".repeat(62) + "\nend"
+
+        /** A Hebrew word, written in code points so that this file reads from left to right. */
+        const val HEBREW = "\u05E9\u05DD"
+
+        /** Lines read from right to left: a row's last space is at its left edge. */
+        val RIGHT_TO_LEFT = "$HEBREW ".repeat(20).trim() + "\n  " + HEBREW.repeat(30) + "\n    $HEBREW\n$HEBREW"
 
         /** Text that is not JSON, shown as it came: one long line with no indent. */
         const val PLAIN = "not json: a call whose arguments the model wrote as a sentence"

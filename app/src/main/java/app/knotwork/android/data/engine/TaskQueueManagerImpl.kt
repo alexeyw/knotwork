@@ -64,13 +64,13 @@ class TaskQueueManagerImpl @Inject constructor(
     private val pipelineRunRepository: PipelineRunRepository,
     private val runTraceRepository: RunTraceRepository,
     private val attachmentStore: AttachmentStore,
-    @IoDispatcher private val dispatcher: CoroutineDispatcher,
+    @IoDispatcher dispatcher: CoroutineDispatcher,
 ) : TaskQueueManager {
 
     /**
      * Owns the worker and every enqueue, cancel and run the queue starts.
      *
-     * Built once from the injected [dispatcher] and never replaced: the worker
+     * Built once from the injected `dispatcher` and never replaced: the worker
      * starts in `init`, so a dispatcher swapped in afterwards would leave a
      * first worker already launched on the one it replaced. Tests pass their
      * test dispatcher to the constructor and cancel this scope to end a harness.

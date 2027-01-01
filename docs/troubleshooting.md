@@ -20,6 +20,7 @@ Three sibling documents, and it is worth knowing which one you want:
 - [The app freezes while the model is answering](#the-app-freezes-while-the-model-is-answering)
 - [A tool says it is unavailable](#a-tool-says-it-is-unavailable)
 - [An MCP server is connected but a tool I expect isn't there](#an-mcp-server-is-connected-but-a-tool-i-expect-isnt-there)
+- [A server on my own network does not answer](#a-server-on-my-own-network-does-not-answer)
 - [The same question goes to the cloud one time and stays local the next](#the-same-question-goes-to-the-cloud-one-time-and-stays-local-the-next)
 - [A background run dies the moment I leave the app](#a-background-run-dies-the-moment-i-leave-the-app)
 - [A pipeline went missing](#a-pipeline-went-missing)
@@ -105,6 +106,23 @@ If the tool is listed under the server but marked *Not offered to the agent*,
 another tool has the same name — a tool on the device, or the same tool on a
 server listed above. See [When two tools share a
 name](user-guide.md#when-two-tools-share-a-name).
+
+## A server on my own network does not answer
+
+If the server works from other devices, or from another app on the same phone, and
+your phone runs **Android 17 or later**, the app probably lacks the permission to
+reach your network. Android then drops the connection without a word, so all the
+app sees is a server that never answers. This concerns MCP servers, Ollama,
+OpenAI-compatible servers and local addresses you allowed for `http_request`.
+
+Open the server in the app and press **Test connection**: Android asks for the
+access, and you allow it. If no question appears, you have refused it before.
+Press **Open settings** in the test's result, or open the app's page in Android's
+settings, and allow **Nearby devices** under its permissions.
+
+If the test still fails, it names the cause. *No answer* means that nothing
+listens at that address, or that a firewall drops the connection. See [Servers on
+your local network](user-guide.md#servers-on-your-local-network).
 
 ## The same question goes to the cloud one time and stays local the next
 
@@ -224,13 +242,12 @@ screen's search), work down this list:
   duplicate does not spend a second slot. The surviving copy is the
   pinned one if there is one, otherwise the best-ranked — and at about equal
   relevance and age, one you saved by hand ranks above an extracted one.
-  With the on-device embedding model this also catches unrelated entries
-  written in Russian, which it cannot tell apart — see [Known
-  limitations](faq.md#known-limitations).
 - **The entry is queued for re-embedding.** A chunk imported under a
   different embedding provider can't be matched until the background
-  re-embed finishes (it scores ~0 in the meantime). Give it a moment, or
-  force it with **Settings → Memory → Re-embed**.
+  re-embed finishes (it scores ~0 in the meantime). The same happens once to
+  every memory after an update from version 0.15.0 or earlier, because the
+  on-device embedding model has changed. Give it a moment, or force it with
+  **Settings → Memory → Re-embed**.
 - **The provider changed.** Switching the **Embedding model** leaves
   existing chunks in the old vector space; run **Re-embed** so the whole
   store shares the active provider's space again. The Memory card shows
@@ -248,6 +265,11 @@ screen's search), work down this list:
   of adding one — or, for a pinned entry, waits beside it. If a fact didn't
   make the cut, add it by hand with **Save to memory** or the **Add memory**
   FAB.
+- **The model can't tell facts from questions.** A small on-device model may
+  take ordinary questions for facts about you, or notice no facts at all. The
+  app saves nothing from chats while such a model is active. A warning under
+  **Settings → Memory → Auto-extract from conversations** then names it. Choose
+  another model there, or add facts by hand.
 
 ## "Your data can't be unlocked" appears at startup
 

@@ -1,5 +1,6 @@
 package app.knotwork.android.domain.repositories
 
+import app.knotwork.android.domain.models.MemoryModelAnswers
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -92,21 +93,30 @@ interface MemorySettings {
     suspend fun setChatHistoryLiveWindowSize(size: Int)
 
     /**
-     * A [Flow] emitting the minimum cosine-similarity score (0.0–1.0) a memory
-     * chunk must reach to be considered relevant during retrieval. Chunks below
-     * this threshold are dropped before they reach a node's context. Defaults
-     * to `SettingsDefaults.MEMORY_SEARCH_THRESHOLD_DEFAULT` (0.55) for a fresh
-     * install.
+     * The minimum cosine similarity the user set for the memory search with one
+     * embedding provider. Chunks below it are dropped before they reach a node's
+     * context.
+     *
+     * A similarity means something else on every embedder, so the value belongs to
+     * a provider and its default to the provider's scale
+     * ([app.knotwork.android.domain.services.EmbeddingSimilarityScale.searchDefault]).
+     * The on-device provider has a value of its own; the other providers share one,
+     * as they share a scale.
+     *
+     * @param providerId One of the `EmbeddingProvider.ID_*` constants.
+     * @return A [Flow] of the user's value, `null` while the user has set none.
      */
-    val memorySearchThreshold: Flow<Float>
+    fun memorySearchThreshold(providerId: String): Flow<Float?>
 
     /**
-     * Updates the long-term memory retrieval similarity threshold.
+     * Stores the user's similarity threshold for the memory search with one
+     * embedding provider.
      *
-     * @param threshold The new threshold in the inclusive range 0.0–1.0;
-     *   validation of user-entered values lives in the Settings ViewModel.
+     * @param providerId One of the `EmbeddingProvider.ID_*` constants.
+     * @param threshold The new threshold; validation against the range of the
+     *   provider's scale lives in the Settings ViewModel.
      */
-    suspend fun setMemorySearchThreshold(threshold: Float)
+    suspend fun setMemorySearchThreshold(providerId: String, threshold: Float)
 
     /**
      * A [Flow] emitting the recency half-life (in days) used by the long-term
@@ -142,10 +152,11 @@ interface MemorySettings {
 
     /**
      * Id of the currently active embedding provider, matching one of the
-     * `EmbeddingProvider.ID_*` constants (e.g. `"use"`, `"openai_3_small"`,
+     * `EmbeddingProvider.ID_*` constants (e.g. `"muse"`, `"openai_3_small"`,
      * `"ollama"`). Drives which backend the long-term memory subsystem uses to
      * turn text into vectors. Defaults to
-     * [SettingsDefaults.ACTIVE_EMBEDDING_PROVIDER_ID_DEFAULT] (on-device USE).
+     * [SettingsDefaults.ACTIVE_EMBEDDING_PROVIDER_ID_DEFAULT] (the on-device model).
+     * The id of the on-device provider before it, `"use"`, is read as today's.
      *
      * If the persisted value no longer matches a registered provider,
      * `EmbeddingProviderResolver` falls back to the on-device default at
@@ -197,12 +208,32 @@ interface MemorySettings {
     val autoExtractEnabled: Flow<Boolean>
 
     /**
-     * Persists the auto-extract memory toggle.
+     * Persists the auto-extract memory toggle. Turning it on also drops
+     * [memoryModelAnswers], so a user who doubts the verdict on a model can have it
+     * asked again.
      *
      * @param enabled `true` to enable automatic memory extraction, `false` to
      *   disable it (the trigger then short-circuits to a no-op).
      */
     suspend fun setAutoExtractEnabled(enabled: Boolean)
+
+    /**
+     * How the last local model asked by
+     * [app.knotwork.android.domain.services.MemoryModelCheck] has answered so far, or `null`
+     * before the first one. The answers describe one file on this phone, so they are not
+     * part of a backup, and a reset of the settings leaves them.
+     */
+    val memoryModelAnswers: Flow<MemoryModelAnswers?>
+
+    /**
+     * Stores [answers] in place of [previous], and only of it: answers dropped by
+     * [setAutoExtractEnabled] while a model was being asked must not come back.
+     *
+     * @param previous The stored answers the new ones were built on, as last read.
+     * @param answers The answers to keep.
+     * @return `false`, with nothing written, when other answers than [previous] are stored.
+     */
+    suspend fun replaceMemoryModelAnswers(previous: MemoryModelAnswers?, answers: MemoryModelAnswers): Boolean
 
     /**
      * `true` when the background memory-compaction worker is allowed to run.

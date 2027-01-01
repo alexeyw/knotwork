@@ -147,15 +147,21 @@ internal object SettingsPreview {
         verboseLoggingEnabled = false,
         embeddingTitle = "Embedding model",
         embeddingOptions = listOf(
-            EmbeddingOptionRow("use", "On-device (Universal Sentence Encoder)"),
+            EmbeddingOptionRow("muse", "On-device (multilingual)"),
             EmbeddingOptionRow("openai_3_small", "OpenAI (text-embedding-3-small)"),
         ),
-        selectedEmbeddingId = "use",
-        selectedEmbeddingLabel = "On-device (Universal Sentence Encoder)",
+        selectedEmbeddingId = "muse",
+        selectedEmbeddingLabel = "On-device (multilingual)",
         exportLabel = "Export base",
         importLabel = "Import",
         reembedLabel = "Re-embed",
         clearLabel = "Clear",
+    )
+
+    fun memoryUnfitModel(): MemorySettingsViewState = memory().copy(
+        unfitModelBanner = "small-model.litertlm can't tell facts about you from ordinary questions, " +
+            "so nothing is saved from your chats. Choose another model, or save facts by hand.",
+        chooseModelLabel = "Choose a model",
     )
 
     fun memoryError(): MemorySettingsViewState = memory().copy(

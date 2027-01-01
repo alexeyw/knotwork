@@ -66,7 +66,7 @@ means a document is being generated from a rule nobody is checking.
 | `:app:testFullDebugUnitTest` (Konsist suite)      | Architecture guard: Clean-Architecture layer boundaries (see below).        |
 | `:app:testFullDebugUnitTest` (`TopBarInsetGuardTest`) | Fails if a bar at the top of a screen neither applies the status-bar inset nor names the parent that does (see below). |
 | `:app:testFullDebugUnitTest` (`BundledDocumentationRoutingGuardTest`) | Fails if a call that can open a document bundled into the app passes no in-app reader, and so sends it to the browser (see below). |
-| `:app:testFullDebugUnitTest` (`CloudModelListGuardTest`) | Fails if a cloud model the app offers is not one of Koog's chat constants, or a chat constant Koog declares is neither offered nor left out with a reason (see below). |
+| `:app:testFullDebugUnitTest` (`CloudModelListGuardTest`) | Fails if a cloud model the app offers is neither one of Koog's chat constants nor taken from its provider's page, if Koog declares a model the app still takes from a page, or if a chat constant Koog declares is neither offered nor left out with a reason (see below). |
 | `:app:testFullDebugUnitTest` (`ShippedPipelineLayoutTest`) | Fails if two node cards overlap in a bundled pipeline preset or a cookbook recipe (see below). |
 | `:app:testFullDebugUnitTest` (`GoldenTraceTest`, `GoldenTraceCatalogueTest`) | Fails if running a bundled preset, a cookbook recipe or a test fixture through the real engine produces a trace that differs from its committed golden file, or a pipeline file, a node type or a golden file falls out of the catalogue (see below). |
 | `:catalog:verifyRoborazziDebug`               | Fails if a design-system screenshot differs from its committed baseline (see below). |
@@ -79,7 +79,7 @@ safely-correctable subset before invoking `check`.
 
 ## Detekt — Kotlin rules
 
-Plugin: `dev.detekt`, 2.x line (required for Kotlin 2.4.x / AGP 9.x
+Plugin: `dev.detekt`, 2.x line (required for Kotlin 2.5.x / AGP 9.x
 compatibility). The exact version is pinned in
 [`gradle/libs.versions.toml`](../gradle/libs.versions.toml) under the `detekt`
 key — that catalog entry, not this page, is the source of truth. Configuration:
@@ -177,7 +177,7 @@ a defaulted parameter does not count toward `LongParameterList`, because a scree
 callbacks are one constructor of defaulted lambdas, one per user action; and a
 `@Preview` function is not reported as unused, because only the IDE calls one. Until
 it was wired, the catalog's plain `detekt` task ran in `light` mode and so checked
-none of the four rules. The first run found 104 findings: 63 of them were the two
+none of these rules. The first run found 104 findings: 63 of them were the two
 patterns above, and the remaining 41 were 39 unused imports and two dead private
 functions, all removed.
 
@@ -187,6 +187,7 @@ functions, all removed.
 | `complexity.LongParameterList`          | >10 function parameters, >14 constructor parameters; `@Composable` exempt. |
 | `style.UnusedImport`                    | Imports no longer referenced — ktlint's own check cannot see through extension-property imports. |
 | `style.UnusedPrivateFunction`           | Dead private/internal functions.                                        |
+| `style.UnusedPrivateProperty`           | Private properties nothing reads, and `private val` constructor parameters that only other properties' initializers read. |
 
 **Why not simply run the strict config under type resolution.** Measured on
 this repository, that surfaces 296 findings, 263 of them from rules the project
@@ -195,18 +196,24 @@ them is a deliberate piece of work, not a side effect of making four declared
 rules run. Full-config type-resolution analysis remains available for that
 triage via `:app:detektMain` / `:app:detektRelease` (not part of the gate).
 
-**One rule is deliberately parked.** `style.UnusedPrivateProperty` belongs to
-the same family but is not enabled: in the pinned detekt version it does not
-count a reference made from a *property initializer*, so
+**`style.UnusedPrivateProperty` makes two different findings.** *"is unused"* means
+nothing reads the property: delete it. *"is only used as constructor parameter"*
+means only other properties' initializers read it, so the class keeps a field for
+nothing: drop `private val` and leave the parameter. A lambda created in an
+initializer holds on to the parameter by itself. A parameter read only in an
+`init` block, a `by` delegate or a superclass call is not reported (probed on
+2.0.0-alpha.8), so look for those in review.
 
 ```kotlin
-class C(private val dep: Dep) { val holder = Holder(dep = dep) }  // `dep` reported unused
+class C(private val dep: Dep) { val holder = Holder(dep = dep) }  // reported
+class C(dep: Dep) { val holder = Holder(dep = dep) }              // the fix
 ```
 
-On this repository that is 24 of its 29 findings — every dependency a ViewModel
-forwards into a delegate built as a property initializer. Enabling it would mean
-24 `@Suppress` annotations asserting something untrue about live code. The five
-genuine findings it did surface were fixed by hand.
+The rule joined the gate later than the others: up to detekt 2.0.0-alpha.6 it
+called both cases unused, which was untrue of live code. A property kept on
+purpose carries `@Suppress("UnusedPrivateProperty") // reason: …`. A plain
+`@Suppress("unused")` does not silence this gate: detekt's aliases are part of its
+bundled defaults, which these runs are not built upon.
 
 **Compliant cancellation patterns**: a dedicated first catch clause
 `catch (e: CancellationException) { throw e }` before the generic catch, or a
@@ -483,7 +490,7 @@ flag them with spurious, environment-dependent violations.
 | `PromptPackNoNetworkKonsistTest`   | No file on the prompt-pack path imports a network client — a pack is imported from a file the user picked, never fetched (see below). |
 | `JournalExportNoNetworkKonsistTest` | No file on the journal-export path imports a network client — the trigger and external-request journals leave the device only through the share sheet or a file the user picked (see below). |
 | `RunTraceExportNoNetworkKonsistTest` | No file on the run-trace-export path imports a network client — a run's trace (every prompt the on-device model read, with its answers and hashes) leaves the device only through the share sheet or a file the user picked. Same three instruments as the journal-export rule (see below). |
-| `ChatExportNoNetworkKonsistTest` | No file on the chat-export path imports a network client — a chat leaves the device only through the share sheet or a file the user picked. Same three instruments as the journal-export rule, and a fourth test: the chat document's text is read only where it is passed to the shared hand-off (`ExportDocumentHandOff.kt`), so a shared file and a saved file cannot be encoded two ways (`ChatExportHandOffTest` holds them byte for byte). |
+| `ChatExportNoNetworkKonsistTest` | No file on the chat-export path imports a network client — a chat leaves the device only through the share sheet or a file the user picked. Same three instruments as the journal-export rule, and a fourth test: the chat document's text is read only where it is passed to the shared hand-off (`ExportDocumentHandOff.share`, `PickedDocument.saveText`), so a shared file and a saved file cannot be encoded two ways (`ChatExportHandOffTest` holds them byte for byte). |
 | `VerificationToolIsolationKonsistTest` | The check of a finished run cannot run a tool. Every class of `domain/verification/` takes only types on an allowlist — the run record and its trace, the model registry and the pipelines, the generation settings, the model loader, the on-device engine and the package's own use cases — and no file there names a tool, the approval gate, a node executor, the graph engine, the task queue, the MCP connection pool, the AppFunctions manager or the cloud client factory. A tool's recorded output stands, and the tool is never run again. |
 | `LocalInferenceSeamKonsistTest`    | Inside a pipeline run, a node reaches the on-device model only through its `NodeInference`, which runs the call on the run's sampler with a seed derived from the run seed and records it. The direct callers of `generateResponseStream` are an exact list — the two `NodeInference` implementations; chat-history compression, memory compaction, the backend test in Settings and the benchmark on the Models screen; `search_tool`, whose model use is part of the tool's recorded output; and the check of a finished run — and no node executor is on it. A listed caller that disappears fails too. |
 | `HitlDispatchKonsistTest`          | Nothing reaches a tool around the approval gate. Across every production source set the call sites are an exact list: `executeTool` — the gate, and the tool repository's dispatch to an MCP server; `invokeByName`, which runs an AppFunction — the repository; `resumeWithApproval` — only the chain that starts at `SubmitApprovalDecisionUseCase`, which settles only the request an answer names. A built-in tool executor is named only by its own file, the module that binds it and the repository, and a cross-check against Konsist keeps that list of executors complete. A new call site fails, and so does one that disappeared. |
@@ -502,7 +509,7 @@ flag them with spurious, environment-dependent violations.
 | `SettingsCompositeConsumersTest`  | No production file depends on the whole `SettingsRepository` composite unless it is on the list of existing consumers, and a listed file that no longer does fails too — so the list only shrinks. Code depends on the settings section it reads (`MemorySettings`, `ToolSettings`, …); a KDoc mention does not count. |
 | `SettingsSingletonScopeTest`      | Every class that implements a settings section is a class-level `@Singleton`. Each section has its own binding, and a scope on a `@Binds` method caches per binding: with the class unscoped, the generated component built one instance per binding, each with its own in-memory credential cache. The sections are read from `SettingsRepository`'s supertype list. |
 | `TimeLimitedForegroundServiceGuardTest` | The only foreground-service type with an Android time limit that either flavour ships is `dataSync` (read from the merged-manifest expectations, so a library's `dataSync` or `mediaProcessing` counts too; a library's `shortService` has no permission to show), and every file that starts one books against `DownloadForegroundBudget`. A foreground service still running when its time limit runs out takes the app down. |
-| `CloudStreamEndCallersGuardTest` | Every file that turns a cloud model's stream into an answer (every caller of `executeStreaming`, the retry wrapper that forwards frames aside) asks `CloudStreamEnd` whether the stream was cut off, and the list of those files is pinned. An OpenAI-compatible client ends a dropped stream normally, so a reader that keeps only the text deltas passes half an answer on as a whole one, as `delegate_task` and the structured steps once did. |
+| `CloudStreamEndCallersGuardTest` | Every file that turns a cloud model's stream into an answer (every caller of `executeStreaming`, the two wrappers that hand frames on unread aside) asks `CloudStreamEnd` how the answer ended, and the list of those files is pinned. An OpenAI-compatible client ends a dropped stream normally, and every provider ends an answer it stopped itself normally too, so a reader that keeps only the text deltas passes part of an answer on as a whole one, as `delegate_task` and the structured steps once did. |
 | `DownloadStartCallSiteGuardTest` | Only user actions on a screen start a model download. Starting one resets the download's foreground-time budget, which is honest only while the app is on screen, because Android resets its own count at that moment. |
 | `ExportedComponentInventoryTest`   | Every component a source manifest exports (overlays included) is inventoried with the permission it demands; each shipping one that demands none is named in `SECURITY.md`, and the external-automation receiver keeps `enforceIntentFilter`. The manifests outside `src/main` are declared test inputs — without that, an export added to `src/full` left the `foss` suite green from a cached run (observed). |
 | `ExportedEntryExtrasGuardTest`     | Every component the main manifest exports without a permission — the main activity, the share activity, the external-automation receiver — reads its caller's extras only inside a function that catches `RuntimeException`. Any installed app chooses those extras, and a parcel that fails to unmarshal would crash the process, every run in flight with it, before the component's own checks run. A read moved into a helper is held by the helper's own test (`SharedIntentFieldsTest` for the share activity). |
@@ -568,9 +575,10 @@ guarded set. The run-trace-export rule was written with all three from its first
 day, keyed off the `RunTraceExport` token, and so was the chat-export rule, keyed
 off `ChatExport` (and the renderer `ExportChatUseCase`, whose name has the words
 the other way round — its coverage test caught the chat ViewModel, which only
-injects it). The share-and-write file both the journal and chat exports go
-through, `ExportDocumentHandOff.kt`, carries neither token, so both rules name it
-in, and the chat rule pins what it declares.
+injects it). The two files every journal and chat export goes through —
+`ExportDocumentHandOff.kt` stages it for sharing, `PickedDocument.kt` writes it
+into the file the user picked — carry neither token, so both rules name them in,
+and the chat rule pins what they declare.
 
 **The allow-list rule, and the question the four deny-lists cannot answer.**
 The four rules above each say "this surface must never reach the network".
@@ -862,7 +870,7 @@ for the few `:app` photographs in a translation below.
 The catalog's screens show the design system's own words; most of what a screen
 says comes from `:app`. A translation therefore only shows whole where the app
 draws the screen, and a translation is where a label outgrows its English and
-erases the text beside it. `app/src/test/…/presentation/screenshots/` captures ten
+erases the text beside it. `app/src/test/…/presentation/screenshots/` captures eleven
 app screens in each translation — Russian and Spanish — at font scale 200 % in
 the light theme, each drawn by the screen's own state builder or `…ScreenContent`
 from a hand-made state, without its ViewModel (whose repositories open a
@@ -876,7 +884,7 @@ not shared between modules.
 
 The screens and their states live in `TranslatedScreensSnapshotTest`; one subclass
 per language names its resource qualifier and the sample texts a user would have
-written in it, so every language is checked on the same ten screens. Re-record
+written in it, so every language is checked on the same eleven screens. Re-record
 with `./gradlew :app:recordRoborazziFullDebug --tests '*ScreensSnapshotTest*'`,
 look at the PNGs, and commit them with the change that caused them. A change to a
 catalog component or to a translated string can need both modules re-recorded.
@@ -1013,8 +1021,16 @@ field of `OpenAIModels.Chat`, `AnthropicModels`, `GoogleModels` and
 `DeepSeekModels`, not Koog's own `models` lists, which are kept by hand and mix in
 embedding and audio models — and fails when:
 
-- an offered model is not one of those constants for its provider: a hand-built
-  `LLModel` loses the capabilities Koog routes by;
+- an offered model is neither one of those constants for its provider nor an
+  entry of `ProviderPageModel`: an `LLModel` built by hand loses the capabilities
+  Koog routes by;
+- an entry of `ProviderPageModel` — a model the provider serves and Koog does not
+  name yet, copied from the closest constant — has the id of a constant Koog
+  declares, is not offered, belongs to another provider than it says, or names a
+  page that is not on the provider's documentation site. The first is how a Koog
+  upgrade replaces the app's copy: the build fails until Koog's constant is
+  offered instead;
+- a provider's list holds a model twice;
 - a constant is neither offered nor in the guard's `notOffered` list with a
   reason — so a Koog upgrade that adds a model fails the build until the model
   is offered or left out on purpose;
@@ -1027,8 +1043,13 @@ shutdown date is announced before it is first offered, or falls within a week
 of a release or before the next planned release; or when no request to it has
 been measured on a path the app has not run before.
 
-**What it cannot see:** whether a model still answers. A retired model stays on
+**What it cannot see:** whether a model still answers, or whether a copied model
+has the capabilities of the constant it was copied from. A retired model stays on
 offer until someone checks; the list is checked again at each release.
+`OfferedCloudModelsEndToEndTest` asks every offered model through the client a run
+uses, against a local server: the request leaves under the model's own id. Koog's
+Anthropic client refuses a model outside its own id table before it sends
+anything, and `AnthropicClients` adds the app's entries to that table.
 
 ### Observed failing
 
@@ -1037,6 +1058,16 @@ constant is sorted reports `google: gemini-3.7-flash`. With an embedding model a
 an offered model added to the OpenAI exclusions, the test of the exclusions
 reports `text-embedding-3-small is not a chat constant of it` and `gpt-5.4 is
 offered and left out at once`.
+
+With Gemini Helium's entry given the id of a constant Koog has, GPT-6 Luna's taken
+off the list and DeepSeek's pointed at another site, the test of the entries
+reports `Koog declares it now: offer Koog's constant and delete the entry`, `it is
+not offered: delete the entry` and `https://example.com/pricing is not a page of
+the provider`. With Gemini Neon's copied from an OpenAI constant, it reports `it is
+sent to openai, not to google`. A model built by hand in the list is reported as
+`openai: by-hand`, and one listed twice as `anthropic offers a model twice`. Without
+the app's entries in Koog's id table, `OfferedCloudModelsEndToEndTest` reports
+`claude-haiku-5-5 was not asked: Unsupported model`.
 
 ---
 
@@ -2311,12 +2342,12 @@ classes.
 AppFunctions rules naming `androidx.appfunctions.AppFunctionInventory`,
 `…AppFunctionInvoker` and `@androidx.appfunctions.AppFunction` (the library ships
 them under `…internal`, `…service.internal` and `…service`), and
-`org.tensorflow.lite.**`, a package no dependency has. Every other name in the
+`org.tensorflow.lite.**`, a package no dependency had. Every other name in the
 file resolved.
 
 ### Pinned NDK (`verify<Variant>PinnedNdk`)
 
-The app packages five prebuilt native libraries, and AGP strips them with the
+The app packages eight prebuilt native libraries, and AGP strips them with the
 NDK of `android.ndkVersion`. When that NDK is not installed, AGP neither
 downloads it nor fails — it logs *"Unable to strip the following libraries,
 packaging them as they are"* and ships them unstripped, so the artefact follows
@@ -2483,7 +2514,7 @@ nothing but the repository.
 is not.**
 
 - **Signed artifacts are verified against the publisher's key**, trusted for a
-  group rather than a version (`<trusted-keys>`, 119 keys). A version bump of a
+  group rather than a version (`<trusted-keys>`, 129 keys). A version bump of a
   dependency whose publisher is already trusted needs no change here. That is
   deliberate: a review of a short list of publisher keys is one a person can
   actually do, whereas thousands of checksums nobody can check by eye would be
@@ -2503,7 +2534,7 @@ is not.**
   plugins, and the instrumented suite failed verification on CI. The census now
   comes from a bootstrap dry run, which resolves every resolvable configuration,
   and each configuration was then resolved in strict mode.
-- **Unsigned artifacts are pinned by SHA-256**, per version (155 files) — part of
+- **Unsigned artifacts are pinned by SHA-256**, per version (172 files) — part of
   Firebase's transitive graph and older `androidx` releases, for example, are
   published without a signature.
 - **The keys are committed** (`gradle/verification-keyring.keys`, armored) **and
@@ -2542,6 +2573,10 @@ changes. Otherwise the build fails naming what it cannot verify; record it with
 and read the diff. A new trusted key is a decision to trust a publisher: check its
 fingerprint against one the project publishes itself before accepting it. A new
 checksum is trust on first use — nothing but that download vouches for it.
+A publisher whose new key is published nowhere stays on its last version signed by
+the old one, as the Markdown renderer does at 0.45.0. When a widened entry is narrowed by
+hand, every group the key signed has to stay: one that also signs the publisher's other
+libraries fails in the task that loads them, here ktlint.
 **A checksum mismatch on an existing entry is never fixed by regenerating**: it is
 the substitution the file exists to catch. Gradle never removes an entry that is
 no longer used; to prune, move the file aside, regenerate, and compare.
@@ -2737,7 +2772,7 @@ requests are measured by. `release.yml` adds the checks that only make sense on
 a release build — the tag ↔ `versionName` agreement, the pinned NDK installed and
 checked, `verify<Variant>KeepRuleTargets` and `verify<Variant>KeepRules` on both
 flavours, a check that the `foss` APK carries no Firebase configuration,
-a check that both APKs ship the native libraries the app loads (LiteRT-LM and
+a check that both APKs ship the native libraries the app loads (LiteRT-LM, LiteRT and
 MediaPipe Tasks) and not the MediaPipe text-generation library the build
 excludes, and a signature check of every published artefact against the
 expected certificate fingerprint and for both APK signature schemes, v2 and v3.

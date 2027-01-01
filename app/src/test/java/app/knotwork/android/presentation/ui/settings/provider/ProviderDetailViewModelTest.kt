@@ -1,6 +1,7 @@
 package app.knotwork.android.presentation.ui.settings.provider
 
 import app.knotwork.android.data.engine.KoogCloudModelCatalog
+import app.knotwork.android.data.network.FakeLocalNetworkAccess
 import app.knotwork.android.domain.connection.AddressRefusal
 import app.knotwork.android.domain.connection.ConnectionCheckResult
 import app.knotwork.android.domain.connection.ConnectionRefusal
@@ -32,6 +33,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -59,6 +61,7 @@ class ProviderDetailViewModelTest {
     private lateinit var apiKeyRepository: ApiKeyRepository
     private lateinit var settingsRepository: SettingsRepository
     private lateinit var viewModel: ProviderDetailViewModel
+    private val localNetwork = FakeLocalNetworkAccess()
 
     @Before
     fun setup() {
@@ -78,6 +81,7 @@ class ProviderDetailViewModelTest {
         settingsRepository,
         mockk(relaxed = true),
         KoogCloudModelCatalog(),
+        localNetwork,
         TestTimeSource(),
     )
 
@@ -137,7 +141,7 @@ class ProviderDetailViewModelTest {
     @Test
     fun `given a hosted provider when bind then no server address is read`() = runTest {
         every { apiKeyRepository.getApiKey(CloudProvider.OPENAI) } returns flowOf("sk-openai")
-        every { apiKeyRepository.getModel(CloudProvider.OPENAI) } returns flowOf("gpt-4o")
+        every { apiKeyRepository.getModel(CloudProvider.OPENAI) } returns flowOf("gpt-5.4-mini")
 
         viewModel.bind(ProviderId.OpenAi)
         advanceUntilIdle()
@@ -294,6 +298,7 @@ class ProviderDetailViewModelTest {
             settingsRepository,
             checker,
             KoogCloudModelCatalog(),
+            localNetwork,
             TestTimeSource(),
         )
     }
@@ -345,6 +350,45 @@ class ProviderDetailViewModelTest {
     }
 
     @Test
+    fun `given a server on the local network when Test is pressed then the check waits for the question`() = runTest {
+        localNetwork.missing = true
+        val checker = ollamaChecker()
+        val vm = boundOllama(checker)
+
+        vm.startConnectionTest()
+        advanceUntilIdle()
+        assertEquals(listOf(ollamaUrl), localNetwork.asked)
+        assertNotNull(vm.localNetworkPrompt.question.value)
+        coVerify(exactly = 0) { checker.check(any(), any()) }
+        vm.localNetworkPrompt.onAnswered()
+        advanceUntilIdle()
+
+        assertTrue(vm.connectionTestState.value is ConnectionTestState.Finished)
+        vm.onLeaveForAppSettings()
+        assertEquals(ConnectionTestState.Idle, vm.connectionTestState.value)
+    }
+
+    @Test
+    fun `given a hosted provider when Test is pressed then the local network is not asked about`() = runTest {
+        localNetwork.missing = true
+        every { apiKeyRepository.getApiKey(CloudProvider.OPENAI) } returns flowOf("sk-test")
+        every { apiKeyRepository.getModel(CloudProvider.OPENAI) } returns flowOf(null)
+        val checker = mockk<ProviderConnectionChecker> {
+            every { destination(any(), any()) } returns "api.openai.com"
+            coEvery { check(any(), any()) } returns ConnectionCheckResult.Reachable(listOf("gpt"))
+        }
+        val vm = testRowViewModel(checker)
+        vm.bind(ProviderId.OpenAi)
+        advanceUntilIdle()
+
+        vm.startConnectionTest()
+        advanceUntilIdle()
+
+        assertEquals(emptyList<String>(), localNetwork.asked)
+        coVerify(exactly = 1) { checker.check(any(), any()) }
+    }
+
+    @Test
     fun `given a result when the address is edited then it is dropped and the new address is judged`() = runTest {
         val vm = boundOllama(ollamaChecker())
         vm.startConnectionTest()
@@ -390,6 +434,7 @@ class ProviderDetailViewModelTest {
                 settingsRepository,
                 mockk(relaxed = true),
                 KoogCloudModelCatalog(),
+                localNetwork,
                 TestTimeSource(),
             )
         vm.bind(ProviderId.OpenAiCompatible)

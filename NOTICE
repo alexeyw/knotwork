@@ -29,6 +29,7 @@ required for their redistribution beyond this acknowledgment:
   * Kotlin Coroutines — JetBrains s.r.o. and Kotlin Programming Language contributors
   * Kotlin Serialization — JetBrains s.r.o. and Kotlin Programming Language contributors
   * Hilt / Dagger — Google LLC
+  * LiteRT — Google LLC
   * LiteRT-LM — Google LLC
   * MediaPipe — Google LLC
   * Koog — JetBrains s.r.o.
@@ -96,13 +97,17 @@ This license is available with a FAQ at http://scripts.sil.org/OFL
 Bundled machine-learning model — Apache License 2.0
 --------------------------------------------------------------------------------
 
-The on-device long-term-memory embedding model is bundled as a TensorFlow Lite
-asset (app/src/main/assets/universal_sentence_encoder.tflite) and ships in the
+The on-device long-term-memory embedding model is bundled as a MediaPipe model
+bundle (app/src/main/assets/multilingual_sentence_encoder.task) and ships in the
 released APK/AAB:
 
-  * Universal Sentence Encoder — Copyright Google LLC — Apache License 2.0
-    (the MediaPipe Text Embedder model, https://storage.googleapis.com/mediapipe-models/text_embedder/universal_sentence_encoder/float32/latest/universal_sentence_encoder.tflite;
-    model family: https://www.kaggle.com/models/google/universal-sentence-encoder)
+  * Universal Sentence Encoder Multilingual — Copyright Google LLC — Apache
+    License 2.0
+    (https://www.kaggle.com/models/google/universal-sentence-encoder/tensorFlow2/multilingual/2)
+
+The bundled file is not the published one. It was converted from it to TensorFlow
+Lite with weights of 8 bits by config/memory-model/build_multilingual_encoder.py,
+which lists the changes.
 
 ================================================================================
 Development-time tooling (not distributed in the application)

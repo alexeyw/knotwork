@@ -19,6 +19,7 @@ import app.knotwork.android.domain.models.OnboardingJourney
 import app.knotwork.android.domain.models.PipelineRunStatus
 import app.knotwork.android.domain.models.UsageRetention
 import app.knotwork.android.domain.models.UsageTelemetrySummary
+import app.knotwork.android.presentation.ui.common.ContentResolverPickedDocument
 import app.knotwork.design.components.dialogs.ConfirmDialog
 import app.knotwork.design.components.dialogs.ConfirmDialogUi
 import app.knotwork.design.screens.settings.UsageStatRow
@@ -53,8 +54,7 @@ fun UsageTelemetryScreen(onBack: () -> Unit, viewModel: UsageTelemetryViewModel 
         contract = ActivityResultContracts.CreateDocument(MIME_JSON),
     ) { uri: Uri? ->
         uri ?: return@rememberLauncherForActivityResult
-        val stream = runCatching { context.contentResolver.openOutputStream(uri) }.getOrNull()
-        if (stream != null) viewModel.writeJsonExport(stream)
+        viewModel.writeJsonExport(ContentResolverPickedDocument(context.contentResolver, uri))
     }
 
     androidx.compose.runtime.LaunchedEffect(viewModel) {

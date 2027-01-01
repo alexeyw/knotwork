@@ -5,10 +5,12 @@ import app.knotwork.android.domain.repositories.MemoryRepository
 import app.knotwork.android.domain.repositories.SettingsRepository
 import app.knotwork.android.domain.services.EmbeddingProvider
 import app.knotwork.android.domain.services.EmbeddingProviderResolver
+import app.knotwork.android.domain.services.EmbeddingSimilarityScale
 import app.knotwork.android.domain.services.MemoryReranker
 import app.knotwork.android.domain.services.MemorySearchStatsTracker
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
@@ -56,8 +58,10 @@ class RetrieveRelevantMemoryUseCaseTest {
         )
 
         coEvery { embeddingProviderResolver.resolve() } returns provider
+        every { provider.similarityScale } returns EmbeddingSimilarityScale.UNMEASURED
         coEvery { settingsRepository.memorySearchTopK } returns flowOf(settingsTopK)
-        coEvery { settingsRepository.memorySearchThreshold } returns flowOf(settingsThreshold)
+        every { provider.id } returns EmbeddingProvider.ID_OPENAI_3_SMALL
+        every { settingsRepository.memorySearchThreshold(any()) } returns flowOf(settingsThreshold)
         coEvery { settingsRepository.memoryRecencyHalfLifeDays } returns flowOf(settingsHalfLifeDays)
     }
 
@@ -102,6 +106,40 @@ class RetrieveRelevantMemoryUseCaseTest {
 
         coVerify(exactly = 1) { embeddingProviderResolver.resolve() }
         coVerify(exactly = 1) { provider.embed(query) }
+    }
+
+    @Test
+    fun `given a threshold the user set for a provider when invoked then the search of that provider applies it`() =
+        runTest {
+            every { provider.id } returns EmbeddingProvider.ID_MUSE
+            every { provider.similarityScale } returns EmbeddingSimilarityScale.MULTILINGUAL_SENTENCE_ENCODER
+            every { settingsRepository.memorySearchThreshold(EmbeddingProvider.ID_MUSE) } returns flowOf(0.3f)
+
+            assertEquals(listOf(0.31f), similaritiesFound(0.29f, 0.31f))
+        }
+
+    @Test
+    fun `given no threshold of the user's when invoked then the default of the provider's scale applies`() = runTest {
+        every { settingsRepository.memorySearchThreshold(any()) } returns flowOf(null)
+
+        every { provider.similarityScale } returns EmbeddingSimilarityScale.MULTILINGUAL_SENTENCE_ENCODER
+        assertEquals(listOf(0.11f, 0.56f), similaritiesFound(0.09f, 0.11f, 0.56f))
+
+        every { provider.similarityScale } returns EmbeddingSimilarityScale.UNMEASURED
+        assertEquals(listOf(0.56f), similaritiesFound(0.09f, 0.11f, 0.56f))
+    }
+
+    /** Which of [similarities] a search returns, lowest first. */
+    private suspend fun similaritiesFound(vararg similarities: Float): List<Float> {
+        coEvery { provider.embed("q") } returns floatArrayOf(1f)
+        // Unrelated to each other, so that none is collapsed as a restatement.
+        val pool = similarities.mapIndexed { index, similarity ->
+            chunk(index + 1L, "fact $index", FloatArray(similarities.size) { if (it == index) 1f else 0f }) to
+                similarity
+        }
+        coEvery { memoryRepository.findSimilarMemories(any(), limit = null) } returns pool
+        val found = useCase("q").map { it.id }
+        return pool.filter { (chunk, _) -> chunk.id in found }.map { it.second }
     }
 
     @Test
@@ -222,6 +260,25 @@ class RetrieveRelevantMemoryUseCaseTest {
         val result = useCase(query, limit = 2)
 
         assertEquals(listOf(fact, distinct), result)
+    }
+
+    @Test
+    fun `given a provider with its own scale when invoked then it decides which facts are one`() = runTest {
+        val query = "when is the appointment?"
+        val queryEmbedding = floatArrayOf(1f, 0f)
+        coEvery { provider.embed(query) } returns queryEmbedding
+        // A cosine of 0.9: two facts on the scale of the other tests (0.92), one on the bundled encoder's (0.85).
+        every { provider.similarityScale } returns
+            EmbeddingSimilarityScale.MULTILINGUAL_SENTENCE_ENCODER
+        val fact = chunk(1, "has a dentist appointment on Monday", floatArrayOf(1f, 0f))
+        val restatement = chunk(2, "is seeing the dentist on Monday", floatArrayOf(0.9f, 0.436f))
+        coEvery {
+            memoryRepository.findSimilarMemories(queryEmbedding, limit = null)
+        } returns listOf(fact to 0.93f, restatement to 0.90f)
+
+        val result = useCase(query)
+
+        assertEquals(listOf(fact), result)
     }
 
     private companion object {

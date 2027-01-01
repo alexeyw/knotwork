@@ -96,6 +96,7 @@
     <string name="settings_test_label">Test connection</string>
     <string name="settings_test_run">Test</string>
     <string name="settings_test_cancel">Cancel</string>
+    <string name="settings_test_open_settings">Open settings</string>
     <string name="settings_test_again">Test again</string>
     <string name="settings_test_idle_provider">Asks for the model list. Sends no prompt and spends no tokens.</string>
     <string name="settings_test_idle_mcp">Connects with the values above and lists the tools. Saves nothing.</string>
@@ -133,6 +134,7 @@
     <string name="settings_test_failed_dns">Can’t find %1$s. Check the spelling of the address.</string>
     <string name="settings_test_failed_offline">Can’t reach %1$s. Check that this phone is online, then test again.</string>
     <string name="settings_test_failed_conn_refused">%1$s refused the connection. Check that the server is running and listening on that port.</string>
+    <string name="settings_test_failed_local_network">No connection to %1$s: it is on your local network, and Android has not allowed Knotwork to reach it. Allow “Nearby devices” in the app’s settings, then try again.</string>
     <string name="settings_test_failed_timeout">No answer from %1$s in %2$d s. Check that it is running and reachable from this phone.</string>
     <string name="settings_test_failed_silence">%1$s connected, then sent nothing for %2$d s. Restart the server, then test again.</string>
     <string name="settings_test_failed_other">Unexpected answer (%1$d): “%2$s”. Check that the address is the API, not a web page — or type the model id below.</string>
@@ -151,6 +153,8 @@
     <string name="settings_memory_stat_avg_score">Avg score</string>
     <string name="settings_memory_stat_dash">—</string>
     <string name="settings_memory_auto_extract_title">Auto-extract from conversations</string>
+    <string name="settings_memory_unfit_model_banner">%1$s can\'t tell facts about you from ordinary questions, so nothing is saved from your chats. Choose another model, or save facts by hand.</string>
+    <string name="settings_memory_choose_model">Choose a model</string>
 
     <!-- Memory tuning sliders. -->
     <string name="settings_memory_param_top_k_title">Search results (top-K)</string>
@@ -217,6 +221,7 @@
     <string name="settings_memory_import_not_saved">Import failed — nothing was saved.</string>
     <string name="settings_memory_import_failed_generic">Import failed.</string>
     <string name="settings_memory_import_too_large">This file is larger than %1$s, the most this device can import at once.</string>
+    <string name="settings_memory_import_unreadable">Selected file could not be read.</string>
 
     <!-- Restart-required banner -->
     <string name="settings_restart_required_message">This change needs a restart to take effect.</string>
@@ -345,6 +350,7 @@
     <string name="settings_usage_duration_none">—</string>
     <string name="settings_usage_export_filename">knotwork-usage.json</string>
     <string name="settings_usage_share_title">Knotwork usage statistics</string>
+    <string name="settings_usage_export_failed">Couldn\'t save the statistics</string>
     <string name="settings_usage_reset_title">Reset usage statistics?</string>
     <string name="settings_usage_reset_body">This permanently clears every on-device usage count. It does not change the recording setting.</string>
     <string name="settings_usage_reset_confirm">Reset</string>
@@ -416,7 +422,7 @@
     <string name="settings_unit_megabytes">%1$d MB</string>
     <string name="settings_unit_kilobytes">%1$d KB</string>
     <string name="settings_unit_hours">%1$d h</string>
-    <string name="settings_memory_embedding_on_device">On-device (Universal Sentence Encoder)</string>
+    <string name="settings_memory_embedding_on_device">On-device (multilingual)</string>
     <!-- Why the last backend probe failed, when the app words it. -->
     <string name="settings_test_backend_failure_no_model">No active model selected.</string>
     <string name="settings_test_backend_failure_file_missing">The model file is not on the device. Download it again.</string>

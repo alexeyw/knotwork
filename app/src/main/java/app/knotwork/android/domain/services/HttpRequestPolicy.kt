@@ -61,6 +61,9 @@ object HttpRequestPolicy {
     /** Number of dotted octets in an IPv4 literal. */
     private const val IPV4_OCTET_COUNT = 4
 
+    /** Present in every IPv6 literal and in no IPv4 literal or host name. */
+    private const val IPV6_SEPARATOR = ':'
+
     /** First octet of the loopback range `127.0.0.0/8`. */
     private const val LOOPBACK_FIRST_OCTET = 127
 
@@ -166,23 +169,34 @@ object HttpRequestPolicy {
     }
 
     /**
-     * Whether [host] is a loopback or private-LAN address for which cleartext
+     * Whether [host] is this device or a private-network address, for which cleartext
      * (`http://`) is tolerated. The single definition of "the user's own
      * network": [CleartextPolicy] uses it for Ollama and MCP addresses and
      * [LocalOnlyPolicy] for the "Block network from local model" restriction.
      * Public hosts must use `https://`.
      *
-     * An octet with a leading zero (`010`) is refused: `inet_aton`-style
+     * An IPv4 octet with a leading zero (`010`) is refused: `inet_aton`-style
      * resolvers read it as octal, so `010.0.0.1` can reach the public `8.0.0.1`
-     * while reading as `10.0.0.1` here.
+     * while reading as `10.0.0.1` here. An IPv6 address is read by
+     * [Ipv6Literal], which says why its reading is strict and which ranges
+     * count.
      *
-     * @param host The request target host.
-     * @return `true` for `localhost` and RFC-1918 / loopback IPv4 literals
-     *   written in plain decimal.
+     * @param host The request target host; an IPv6 address comes without brackets.
+     * @return `true` for `localhost`, for RFC-1918 / loopback IPv4 literals
+     *   written in plain decimal, and for the IPv6 literals `::1`, `fc00::/7`
+     *   (unique local) and `200::/7` (Yggdrasil).
      */
     fun isLoopbackOrPrivateHost(host: String): Boolean {
         val h = host.trim().lowercase()
-        if (h == "localhost") return true
+        return when {
+            h == "localhost" -> true
+            IPV6_SEPARATOR in h -> Ipv6Literal.isLoopbackOrPrivate(h)
+            else -> isLoopbackOrPrivateIpv4(h)
+        }
+    }
+
+    /** The IPv4 half of [isLoopbackOrPrivateHost]: loopback and RFC-1918 literals in plain decimal. */
+    private fun isLoopbackOrPrivateIpv4(h: String): Boolean {
         val octets = h.split('.')
         if (octets.size != IPV4_OCTET_COUNT || octets.any { it.toIntOrNull() == null }) return false
         if (octets.any { it.length > 1 && it.startsWith('0') }) return false

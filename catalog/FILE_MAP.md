@@ -468,6 +468,7 @@ matters.
     - `ChatMessageReaderTest.kt` - What the chat's message reader shows and does while a message is prepared and once it is.
     - `ChatReaderItemTest.kt` - How the message reader cuts a message into list items, and which keys the items carry.
     - `ChatReaderScrollThumbTest.kt` - How the reader's scroll thumb maps onto its items, and when it shows.
+    - `HitlConfirmationCardArgumentsSpokenTest.kt` - What a screen reader is given for the arguments of a `HitlConfirmationCard`: the host's text, every character of it.
     - `HitlConfirmationCardArgumentsWrapTest.kt` - How `HitlConfirmationCard` wraps a line of its arguments that is wider than the card.
     - `HitlConfirmationCardRequestTest.kt` - Behaviour of the request block of `HitlConfirmationCard`: one TalkBack node that says whose words these are and what they were, a Show all / Show less action only when there is more to show, the request as literal text, and the call described as what the agent wants to do.
     - `HitlConfirmationCardSnapshotTest.kt` - Roborazzi baselines for the request block of `HitlConfirmationCard` — what the run was asked to do, above the call — in every state the design draws: each source, a long request collapsed and expanded, the destructive card with its typed confirmation, a trigger that can no longer be named, an image with and without text, right-to-left and mixed scripts, and the card without a request.
@@ -502,6 +503,7 @@ matters.
     - `FullHashLayoutTest.kt` - `FullHash` keeps every group of eight whole: when four groups do not fit on a line, fewer go on it, and no group breaks across lines character by character.
     - `RunHeaderAffordanceTest.kt` - What the run strip, the hash chips and the check's sheet do when used: the line toggles, each copy button hands over the whole value, a disabled action does nothing yet stays readable, and a mismatch's button names where it is fixed.
   - `controls/` - Behaviour tests for the input controls.
+    - `KnotworkCompactSliderTest.kt` - Behaviour of `KnotworkCompactSlider`: the caller owns the value, the slider only reports what the finger asks for.
     - `KnotworkPasswordFieldTest.kt` - `KnotworkPasswordField`: TalkBack hears what the eye does, and a password manager hears a password — a new one where the caller says one is being chosen.
     - `KnotworkSegmentedControlLayoutTest.kt` - The segmented control keeps its options in one row while each fits its share of the width, and stacks them when they do not — so a larger font never cuts an option's label.
   - `dialogs/` - the shared dialog shapes, currently the outcome family.
@@ -611,6 +613,7 @@ matters.
       - `BackupSnapshotTest.kt` - Roborazzi baseline for Settings → Privacy → *Backup & restore* and its *Back up* route: the screen, the password form (empty, flagged, ready, 200 %), the work (key derivation, files), the saved result (also at 200 %, where the counts fall into one column) and two failures — light, and dark for every state the user reads a result in.
       - `RestoreSnapshotTest.kt` - Roborazzi baseline for the *Restore* route of Settings → Privacy → *Backup & restore* and the sheet over the chat after a restore: the password (also refused, and at 200 %), the check (both steps), every problem the user is told, the summary (also with nothing on the phone, and at 200 %), *Restoring…*, and the sheet (also with a download running, and at 200 %) — light, and dark for the states read most.
     - `HeroSnapshotTest.kt` - Roborazzi baseline for the README "Settings" hero shot at the canonical 1080 × 2400 resolution.
+    - `MemoryUnfitModelBannerTest.kt` - The memory screen's warning that the active model cannot tell facts from questions: its button opens the model list, and without a warning there is neither.
     - `ModelPickerSheetTest.kt` - Behaviour of `ModelPickerSheetContent`: what a server's list becomes, and what a pick returns.
     - `ProviderDetailSnapshotTest.kt` - Roborazzi baselines for the provider detail screen.
     - `ProviderPreview.kt` - Preview fixtures of the external providers: the Models list with all eight rows, the *Add provider* picker, each provider form in its states, and the model list.

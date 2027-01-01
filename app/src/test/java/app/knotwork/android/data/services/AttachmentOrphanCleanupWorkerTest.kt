@@ -5,6 +5,7 @@ import androidx.work.ListenableWorker
 import androidx.work.WorkerFactory
 import androidx.work.WorkerParameters
 import androidx.work.testing.TestListenableWorkerBuilder
+import app.knotwork.android.data.engine.LiteRtModelCache
 import app.knotwork.android.domain.services.TransientCacheSweeper
 import app.knotwork.android.domain.usecases.CleanupOrphanAttachmentsUseCase
 import io.mockk.coEvery
@@ -20,7 +21,7 @@ import org.robolectric.RuntimeEnvironment
 
 /**
  * Robolectric coverage for the daily file-maintenance [AttachmentOrphanCleanupWorker]:
- * both passes run, and a failure asks WorkManager to retry. Hilt's assisted
+ * every pass runs, and a failure asks WorkManager to retry. Hilt's assisted
  * injection only fires in a real application, so the mocks arrive through a
  * manual [WorkerFactory], as in [RunRetentionWorkerTest].
  */
@@ -30,12 +31,15 @@ class AttachmentOrphanCleanupWorkerTest {
     private lateinit var context: Context
     private lateinit var orphanCleanup: CleanupOrphanAttachmentsUseCase
     private lateinit var sweeper: TransientCacheSweeper
+    private lateinit var modelCache: LiteRtModelCache
 
     @Before
     fun setup() {
         context = RuntimeEnvironment.getApplication()
         orphanCleanup = mockk()
         sweeper = mockk()
+        modelCache = mockk()
+        coEvery { modelCache.sweepOrphans() } returns 0
     }
 
     private fun buildWorker(): AttachmentOrphanCleanupWorker =
@@ -46,14 +50,19 @@ class AttachmentOrphanCleanupWorkerTest {
                         appContext: Context,
                         workerClassName: String,
                         workerParameters: WorkerParameters,
-                    ): ListenableWorker =
-                        AttachmentOrphanCleanupWorker(appContext, workerParameters, orphanCleanup, sweeper)
+                    ): ListenableWorker = AttachmentOrphanCleanupWorker(
+                        appContext,
+                        workerParameters,
+                        orphanCleanup,
+                        sweeper,
+                        modelCache,
+                    )
                 },
             )
             .build()
 
     @Test
-    fun `given both passes complete when doWork runs then both ran and it succeeds`() = runTest {
+    fun `given every pass completes when doWork runs then all ran and it succeeds`() = runTest {
         coEvery { orphanCleanup() } returns 2
         coEvery { sweeper.sweepExpired() } returns 5
 
@@ -62,6 +71,7 @@ class AttachmentOrphanCleanupWorkerTest {
         assertEquals(ListenableWorker.Result.success(), result)
         coVerify(exactly = 1) { orphanCleanup() }
         coVerify(exactly = 1) { sweeper.sweepExpired() }
+        coVerify(exactly = 1) { modelCache.sweepOrphans() }
     }
 
     @Test
@@ -81,6 +91,16 @@ class AttachmentOrphanCleanupWorkerTest {
     fun `given the sweep throws when doWork runs then it asks to retry`() = runTest {
         coEvery { orphanCleanup() } returns 0
         coEvery { sweeper.sweepExpired() } throws IllegalStateException("cache unavailable")
+
+        assertEquals(ListenableWorker.Result.retry(), buildWorker().doWork())
+        coVerify(exactly = 1) { modelCache.sweepOrphans() }
+    }
+
+    @Test
+    fun `given the model cache pass throws when doWork runs then it asks to retry`() = runTest {
+        coEvery { orphanCleanup() } returns 0
+        coEvery { sweeper.sweepExpired() } returns 0
+        coEvery { modelCache.sweepOrphans() } throws IllegalStateException("cache unavailable")
 
         assertEquals(ListenableWorker.Result.retry(), buildWorker().doWork())
     }

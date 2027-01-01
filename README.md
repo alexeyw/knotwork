@@ -3,7 +3,7 @@
 [![Check](https://github.com/alexeyw/knotwork/actions/workflows/check.yml/badge.svg)](https://github.com/alexeyw/knotwork/actions/workflows/check.yml)
 [![Instrumented](https://github.com/alexeyw/knotwork/actions/workflows/instrumented.yml/badge.svg?branch=main)](https://github.com/alexeyw/knotwork/actions/workflows/instrumented.yml)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
-![Version](https://img.shields.io/badge/version-0.15.0-orange.svg)
+![Version](https://img.shields.io/badge/version-0.16.0-orange.svg)
 ![Android API](https://img.shields.io/badge/Android-API%2034%2B-3DDC84.svg?logo=android)
 [![Google Play](https://img.shields.io/badge/Google%20Play-available-3DDC84.svg?logo=googleplay&logoColor=white)](https://play.google.com/store/apps/details?id=app.knotwork.android)
 [![F-Droid](https://img.shields.io/f-droid/v/app.knotwork.android.svg?logo=fdroid&logoColor=white)](https://f-droid.org/packages/app.knotwork.android/)
@@ -128,7 +128,8 @@ https://github.com/user-attachments/assets/2ea06de5-6832-4e0c-ad48-430f375d8b72
   signed.
 - Long-term memory: facts extracted from conversations or saved by hand, found
   by meaning when a step reads memory, with a manager for search, provenance,
-  compaction and JSON export and import. Memory search works in English — see
+  compaction and JSON export and import. A question finds facts written in other
+  languages too; English, Russian and Spanish have been measured — see
   [Known limitations](docs/faq.md#known-limitations).
 - A chat exports as one JSON file, to the share sheet or saved straight to a
   folder you pick, and imports back as a new chat. Archiving a chat takes it out
@@ -217,9 +218,12 @@ browser's `prefers-color-scheme`.
 - Optional: **location permission**, requested only if you scope a Wi-Fi
   trigger to specific network names (Android ties the Wi-Fi name to location).
   Nothing else uses it, and the name never leaves the device.
-- To build from source: **JDK 21** and the Android SDK (the Android Studio
-  bundled JBR already ships JDK 21). See [CONTRIBUTING.md](CONTRIBUTING.md) for
-  the full dev setup.
+- Optional: **"Nearby devices" permission** on Android 17 and later, requested
+  only when you connect to a server on your own network — an MCP server, Ollama
+  or an OpenAI-compatible server. The app never searches the network.
+- To build from source: **JDK 21** (Gradle downloads one if the machine has
+  none) and the Android SDK. See [CONTRIBUTING.md](CONTRIBUTING.md) for the full
+  dev setup.
 
 ## Install
 
@@ -386,7 +390,7 @@ open in a browser.
 
 ## Pre-release notice
 
-This project is currently at **version 0.15.0** and is published for review and
+This project is currently at **version 0.16.0** and is published for review and
 experimentation. Expect rough edges:
 
 - There are no stability guarantees for the public surface (Kotlin APIs,

@@ -320,10 +320,10 @@ private val ConsoleFullTop = 76.dp
 /**
  * The chat with the console drawn at its Full snap, as the design's frames show it.
  *
- * The console's `ModalBottomSheet` stays at its first anchor under Robolectric, which
- * would leave an open header's actions below the frame; the frames are about the
- * strip, so the pane is drawn in place of the sheet — the same `ConsolePane`, slot
- * and strip the sheet hosts.
+ * The frames are about the strip, so the pane is drawn in place of the sheet — the same
+ * `ConsolePane`, slot and strip the sheet hosts. Before Material 3 1.5.0 there was no
+ * other way: under Robolectric the console's `ModalBottomSheet` stayed at its first
+ * anchor, which left an open header's actions below the frame.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

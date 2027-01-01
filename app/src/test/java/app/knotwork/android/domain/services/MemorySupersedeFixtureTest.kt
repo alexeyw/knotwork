@@ -17,7 +17,7 @@ class MemorySupersedeFixtureTest {
     @Test
     fun `given the bundled embedder when the fixture is read then its vectors were recorded from that model`() {
         // Given
-        val model = File("src/main/assets/universal_sentence_encoder.tflite")
+        val model = File("src/main/assets/multilingual_sentence_encoder.task")
 
         // When
         val sha256 = MessageDigest.getInstance("SHA-256").digest(model.readBytes())
@@ -67,7 +67,7 @@ class MemorySupersedeFixtureTest {
     fun `given same-shape different facts when compared then they score like paraphrases`() {
         // Given
         val byClass = MemorySupersedeFixture.pairs.groupBy { it.pairClass }
-        val threshold = MemoryVectorSimilarity.NEAR_DUPLICATE_THRESHOLD
+        val threshold = EmbeddingSimilarityScale.MULTILINGUAL_SENTENCE_ENCODER.supersedeCandidate
 
         // When
         val distinctAbove = byClass.getValue(PairClass.DISTINCT).count { it.cosine >= threshold }

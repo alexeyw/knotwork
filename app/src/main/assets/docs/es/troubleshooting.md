@@ -1,4 +1,4 @@
-<!-- translation of docs/troubleshooting.md, sha256 b0f6df384e9e9b7d4967d3b674103bb633bf0b5264d966b3a14241405002f161 -->
+<!-- translation of docs/troubleshooting.md, sha256 ccc4e33dab1ba32a9903d643e4adab9b4a6c87fa40d3c527162cbe7345cdcfb9 -->
 <!-- en: troubleshooting -->
 # Solución de problemas
 
@@ -27,6 +27,7 @@ secciones se citan con el nombre del original.
 - [La app se congela mientras el modelo responde](#the-app-freezes-while-the-model-is-answering)
 - [Una herramienta dice que no está disponible](#a-tool-says-it-is-unavailable)
 - [Un servidor MCP está conectado, pero falta una herramienta que esperaba](#an-mcp-server-is-connected-but-a-tool-i-expect-isnt-there)
+- [Un servidor de mi propia red no responde](#a-server-on-my-own-network-does-not-answer)
 - [La misma pregunta va a la nube una vez y se queda en el dispositivo la siguiente](#the-same-question-goes-to-the-cloud-one-time-and-stays-local-the-next)
 - [Una ejecución en segundo plano muere en cuanto salgo de la app](#a-background-run-dies-the-moment-i-leave-the-app)
 - [Desapareció un pipeline](#a-pipeline-went-missing)
@@ -117,6 +118,26 @@ Si la herramienta aparece bajo el servidor pero marcada con *No se ofrece al
 agente*, otra herramienta tiene el mismo nombre: una del dispositivo o la misma
 herramienta en un servidor que aparece más arriba. Consulta [When two tools share
 a name](user-guide.md#when-two-tools-share-a-name).
+
+<!-- en: a-server-on-my-own-network-does-not-answer -->
+## Un servidor de mi propia red no responde
+
+Si el servidor funciona desde otros dispositivos, o desde otra app en el mismo
+teléfono, y tu teléfono tiene **Android 17 o posterior**, probablemente a la app
+le falta el permiso para acceder a tu red. En ese caso Android descarta la
+conexión sin avisar, y la app solo ve un servidor que nunca responde. Afecta a los
+servidores MCP, a Ollama, a los servidores compatibles con OpenAI y a las
+direcciones locales que permitiste para `http_request`.
+
+Abre el servidor en la app y, en la fila **Probar la conexión**, toca **Probar**:
+Android pedirá el acceso; permítelo. Si no aparece ninguna pregunta, es que antes
+lo rechazaste. Toca **Abrir configuración** en el resultado de la prueba, o abre la página de la app en
+la configuración de Android, y permite **Dispositivos cercanos** entre sus
+permisos.
+
+Si la prueba sigue fallando, indica la causa. *No respondió* significa que nada
+escucha en esa dirección o que un cortafuegos descarta la conexión. Consulta
+[Servers on your local network](user-guide.md#servers-on-your-local-network).
 
 <!-- en: the-same-question-goes-to-the-cloud-one-time-and-stays-local-the-next -->
 ## La misma pregunta va a la nube una vez y se queda en el dispositivo la siguiente
@@ -245,14 +266,13 @@ búsqueda de la pantalla Memoria), recorre esta lista:
   con otro mejor clasificado se funden con él, así que un duplicado con otras
   palabras no ocupa un segundo puesto. La copia que queda es la fijada, si la
   hay; si no, la mejor clasificada, y con relevancia y antigüedad parecidas, una
-  que guardaste a mano va por delante de una extraída. Con el modelo de
-  embeddings local esto también afecta a recuerdos sin relación escritos en
-  ruso, que el modelo no distingue entre sí: consulta [Limitaciones
-  conocidas](faq.md#known-limitations).
+  que guardaste a mano va por delante de una extraída.
 - **El recuerdo está en cola para recalcular su vector.** Un fragmento importado
   con otro proveedor de embeddings no se puede encontrar hasta que termine el
-  recálculo en segundo plano (mientras tanto puntúa cerca de 0). Dale un momento
-  o fuérzalo con **Configuración → Memoria → Recalcular**.
+  recálculo en segundo plano (mientras tanto puntúa cerca de 0). Lo mismo ocurre
+  una vez con todos los recuerdos al actualizar desde la versión 0.15.0 o una
+  anterior, porque el modelo de embeddings local ha cambiado. Dale un momento o
+  fuérzalo con **Configuración → Memoria → Recalcular**.
 - **Cambió el proveedor.** Cambiar el **Modelo de embeddings** deja los
   fragmentos existentes en el espacio vectorial anterior; usa **Recalcular** para
   que todo el almacén vuelva a compartir el espacio del proveedor activo. La
@@ -271,6 +291,12 @@ búsqueda de la pantalla Memoria), recorre esta lista:
   en vez de agregar otro, o, si el recuerdo está fijado, el cambio espera a su
   lado. Si un dato no pasó el filtro, agrégalo a mano con **Guardar en memoria**
   o con el botón **Nuevo recuerdo**.
+- **El modelo no distingue los datos de las preguntas.** Un modelo local pequeño
+  puede tomar preguntas corrientes por datos sobre ti, o no notar ningún dato.
+  Mientras ese modelo esté activo, la app no guarda nada de los chats. En
+  **Configuración → Memoria** aparece entonces una advertencia debajo de
+  **Extraer automáticamente de las conversaciones**. Elige allí otro modelo o
+  agrega los datos a mano.
 
 <!-- en: your-data-cant-be-unlocked-appears-at-startup -->
 ## Al iniciar aparece «No se pueden desbloquear tus datos»

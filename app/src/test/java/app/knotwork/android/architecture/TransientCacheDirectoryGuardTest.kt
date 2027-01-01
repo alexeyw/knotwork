@@ -110,8 +110,10 @@ class TransientCacheDirectoryGuardTest {
          */
         val NOT_A_HANDOFF = mapOf(
             "/data/engine/LiteRTLlmEngine.kt" to
-                "LiteRT-LM's own compilation cache: the runtime owns it, and deleting it only costs a " +
-                "recompile — it holds no user content",
+                "hands LiteRT-LM the directory LiteRtModelCache owns; `cacheDir` there is the library's parameter",
+            "/data/engine/LiteRtModelCache.kt" to
+                "LiteRT-LM's own compilation cache: it holds no user content, belongs to a model rather than " +
+                "to a handoff, and goes with that model — an hour's retention would rebuild it every day",
         )
     }
 }

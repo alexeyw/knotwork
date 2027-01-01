@@ -18,6 +18,7 @@ import app.knotwork.android.domain.connection.ConnectionRefusal
 import app.knotwork.android.domain.connection.ProviderConnectionChecker
 import app.knotwork.android.domain.connection.ProviderConnectionDraft
 import app.knotwork.android.domain.models.CloudProvider
+import app.knotwork.android.domain.repositories.LocalNetworkAccess
 import app.knotwork.android.domain.repositories.NetworkActivityTracker
 import app.knotwork.android.domain.services.CleartextPolicy
 import kotlinx.coroutines.CancellationException
@@ -56,12 +57,14 @@ import kotlin.time.Duration.Companion.milliseconds
  * @property clientFactory Builds the provider's client, exactly as for a run.
  * @property modelNetworkGate The rules of the moment, applied before sending and on every hop.
  * @property networkActivityTracker The privacy indicator, told of every check that sends.
+ * @param localNetwork Whether Android lets the app reach the local network, for the transport.
  */
 @Singleton
 class KoogProviderConnectionChecker @Inject constructor(
     private val clientFactory: KoogClientFactory,
     private val modelNetworkGate: ModelNetworkGate,
     private val networkActivityTracker: NetworkActivityTracker,
+    localNetwork: LocalNetworkAccess,
 ) : ProviderConnectionChecker {
 
     private val httpFactory = KtorKoogHttpClient.Factory()
@@ -73,7 +76,7 @@ class KoogProviderConnectionChecker @Inject constructor(
      */
     @VisibleForTesting
     internal var transportFor: (RetryAfterSlot, ModelHopRule) -> KoogHttpClient.Factory =
-        { retryAfter, rule -> KoogTransportFactory(httpFactory, retryAfter, rule) }
+        { retryAfter, rule -> KoogTransportFactory(httpFactory, retryAfter, rule, localNetwork) }
 
     override fun destination(provider: CloudProvider, baseUrl: String?): String? =
         listingUrl(provider, baseUrl.usable())?.let(CleartextPolicy::hostOf)

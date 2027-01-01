@@ -57,7 +57,7 @@ class ReembedAllMemoriesUseCase @Inject constructor(
                 // diverge and the background worker would re-embed these rows
                 // again. The text is unchanged by a re-embed, so only the
                 // vector needs writing.
-                memoryRepository.markMemoryReembedded(memory.id, embedding)
+                memoryRepository.markMemoryReembedded(memory.id, memory.text, embedding)
             } catch (e: CancellationException) {
                 // A cancelled re-embed must actually halt instead of silently
                 // grinding through the rest of the corpus.

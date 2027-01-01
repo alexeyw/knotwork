@@ -29,6 +29,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.HorizontalDivider
@@ -1160,6 +1161,9 @@ const val MEMORY_VALIDATION_ERROR_TAG: String = "settings_memory_validation_erro
 /** Test tag for the embedding-provider-mismatch "re-embed recommended" banner. */
 const val MEMORY_REEMBED_BANNER_TAG: String = "settings_memory_reembed_banner"
 
+/** Test tag of the warning that the active model cannot tell facts from questions. */
+const val MEMORY_UNFIT_MODEL_BANNER_TAG: String = "settings_memory_unfit_model_banner"
+
 /** Test-tag prefix for the eight hub category navigation rows. */
 const val HUB_CATEGORY_ROW_TAG_PREFIX: String = "settings_hub_category_"
 
@@ -1170,7 +1174,6 @@ private const val SETTINGS_LOADING_ROWS = 6
 private const val SYSTEM_INSTRUCTIONS_MIN_LINES = 5
 private const val SYSTEM_INSTRUCTIONS_MAX_LINES = 12
 internal const val ACTIVE_PILL_ALPHA = 0.18f
-private const val REEMBED_BANNER_TINT_ALPHA = 0.12f
 private const val PERCENT_DENOMINATOR = 100f
 private const val CHEVRON_EXPANDED_ROTATION = 180f
 

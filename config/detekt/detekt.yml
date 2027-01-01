@@ -15,9 +15,8 @@
 # implements `dev.detekt.api.RequiresAnalysisApi` is skipped by it in total
 # silence — no error, no warning, no report entry. Four rules sat here inert
 # for exactly that reason (`LongParameterList`, `UnusedImport`,
-# `UnusedPrivateFunction`, `UnusedPrivateProperty`); the first three are now
-# declared in `config/detekt/detekt-type-resolution.yml`, which is run under
-# type resolution, and the fourth is parked there with the reason.
+# `UnusedPrivateFunction`, `UnusedPrivateProperty`); all four are now declared in
+# `config/detekt/detekt-type-resolution.yml`, which is run under type resolution.
 #
 # Removing them from here does not switch them off — two of the four are
 # `active: true` in the bundled defaults this file layers on, so they stay
@@ -149,6 +148,11 @@ style:
   # and `UnusedImport` are handled in `detekt-type-resolution.yml`.)
   UnusedPrivateClass:
     active: true
+  # On by default since detekt 2.0.0-alpha.7. Off here: the strings it names are SQL,
+  # prompts and JSON whose exact characters matter, and a raw string changes how `$`,
+  # line ends and indentation are read. An escape is a matter of taste, not a defect.
+  StringShouldBeRawString:
+    active: false
   # Pipeline / graph traversal loops legitimately use multiple `break` /
   # `continue` for early-exit cascades; the rule produces false positives on
   # otherwise straightforward control flow.

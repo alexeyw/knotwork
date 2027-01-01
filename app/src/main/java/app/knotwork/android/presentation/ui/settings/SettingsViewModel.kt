@@ -18,6 +18,8 @@ import app.knotwork.android.domain.repositories.MemoryRepository
 import app.knotwork.android.domain.repositories.PipelineRepository
 import app.knotwork.android.domain.repositories.SettingsRepository
 import app.knotwork.android.domain.services.EmbeddingProvider
+import app.knotwork.android.domain.services.MemoryModelCheck
+import app.knotwork.android.domain.services.MemoryReembedScheduler
 import app.knotwork.android.domain.services.MemorySearchStatsTracker
 import app.knotwork.android.domain.settings.SettingEntry
 import app.knotwork.android.domain.settings.SettingTier
@@ -26,14 +28,16 @@ import app.knotwork.android.domain.settings.SettingsRegistry
 import app.knotwork.android.domain.settings.SettingsSearchEngine
 import app.knotwork.android.domain.settings.anchorKey
 import app.knotwork.android.domain.usecases.ClearAllMemoryUseCase
-import app.knotwork.android.domain.usecases.ExportMemoryBaseUseCase
 import app.knotwork.android.domain.usecases.GetSystemPromptVariableCatalogUseCase
 import app.knotwork.android.domain.usecases.MemoryImportUseCase
+import app.knotwork.android.domain.usecases.ObserveEmbeddingProviderUseCase
 import app.knotwork.android.domain.usecases.ReembedAllMemoriesUseCase
 import app.knotwork.android.domain.usecases.ResetSamplingDefaultsUseCase
 import app.knotwork.android.domain.usecases.ResetToRecommendedDefaultsUseCase
 import app.knotwork.android.domain.usecases.SetSurfacePipelineUseCase
 import app.knotwork.android.domain.usecases.TestBackendUseCase
+import app.knotwork.android.presentation.ui.common.PickedDocument
+import app.knotwork.android.presentation.ui.memory.MemoryExporter
 import app.knotwork.design.R
 import app.knotwork.design.components.dialogs.typedConfirmMatches
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -43,7 +47,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import java.io.InputStream
-import java.io.OutputStream
 import javax.inject.Inject
 
 /**
@@ -76,10 +79,13 @@ class SettingsViewModel @Inject constructor(
     testBackendUseCase: TestBackendUseCase,
     resetSamplingDefaultsUseCase: ResetSamplingDefaultsUseCase,
     resetToRecommendedDefaultsUseCase: ResetToRecommendedDefaultsUseCase,
+    memoryModelCheck: MemoryModelCheck,
     clearAllMemoryUseCase: ClearAllMemoryUseCase,
-    exportMemoryBaseUseCase: ExportMemoryBaseUseCase,
+    memoryExporter: MemoryExporter,
     memoryImportUseCase: MemoryImportUseCase,
     reembedAllMemoriesUseCase: ReembedAllMemoriesUseCase,
+    observeEmbeddingProvider: ObserveEmbeddingProviderUseCase,
+    memoryReembedScheduler: MemoryReembedScheduler,
     getSystemPromptVariableCatalogUseCase: GetSystemPromptVariableCatalogUseCase,
     embeddingProviders: Map<String, @JvmSuppressWildcards EmbeddingProvider>,
     memorySearchStatsTracker: MemorySearchStatsTracker,
@@ -119,10 +125,13 @@ class SettingsViewModel @Inject constructor(
         memoryRepository = memoryRepository,
         memorySearchStatsTracker = memorySearchStatsTracker,
         embeddingProviders = embeddingProviders,
+        memoryModelCheck = memoryModelCheck,
         clearAllMemoryUseCase = clearAllMemoryUseCase,
-        exportMemoryBaseUseCase = exportMemoryBaseUseCase,
+        memoryExporter = memoryExporter,
         memoryImportUseCase = memoryImportUseCase,
         reembedAllMemoriesUseCase = reembedAllMemoriesUseCase,
+        observeEmbeddingProvider = observeEmbeddingProvider,
+        memoryReembedScheduler = memoryReembedScheduler,
     )
 
     private val pipelines = PipelinesSettingsDelegate(viewModelScope, _uiState, settingsRepository)
@@ -244,8 +253,8 @@ class SettingsViewModel @Inject constructor(
     fun setActiveEmbeddingProviderId(id: String) = memory.setActiveEmbeddingProviderId(id)
     fun setMemorySummaryDefaultLimit(limit: Int) = memory.setMemorySummaryDefaultLimit(limit)
     fun clearMemoryValidationError() = memory.clearMemoryValidationError()
-    fun exportMemoryBase(target: OutputStream) = memory.exportMemoryBase(target)
-    fun importMemory(source: InputStream) = memory.importMemory(source)
+    fun exportMemoryBase(picked: PickedDocument) = memory.exportMemoryBase(picked)
+    fun importMemory(openSource: () -> InputStream?) = memory.importMemory(openSource)
     fun confirmImport(strategy: MemoryImportStrategy) = memory.confirmImport(strategy)
     fun cancelImport() = memory.cancelImport()
     fun runReembed() = memory.runReembed()

@@ -20,7 +20,10 @@ import app.knotwork.android.domain.repositories.MetricsRepository
 import app.knotwork.android.domain.repositories.SettingsRepository
 import app.knotwork.android.domain.services.EmbeddingProvider
 import app.knotwork.android.domain.services.EmbeddingProviderResolver
+import app.knotwork.android.domain.services.EmbeddingSimilarityScale
+import app.knotwork.android.domain.services.MemoryExtractionProgress
 import app.knotwork.android.domain.services.MemorySearchStatsTracker
+import app.knotwork.android.domain.services.PersonalMessageFinder
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
@@ -81,6 +84,7 @@ class MemoryExtractionIntegrationTest {
         coEvery { loadModelUseCase.invoke(any()) } returns Result.Success(Unit)
         coEvery { promptTemplateEngine.render(any(), any()) } answers { firstArg() }
         coEvery { embeddingProviderResolver.resolve() } returns embeddingProvider
+        every { embeddingProvider.similarityScale } returns EmbeddingSimilarityScale.UNMEASURED
         every { settingsRepository.structuredOutputMaxRepairs } returns flowOf(2)
         every { llmInferenceEngine.generateResponseStream(any(), any(), any()) } returns
             flowOf("""[{"type": "preference", "text": "Prefers dark mode"}]""")
@@ -99,6 +103,11 @@ class MemoryExtractionIntegrationTest {
             // Strict: these scenarios write a new fact or one identical to a stored
             // one, neither of which asks the judge.
             supersedeJudge = mockk(),
+            personalMessageFinder = PersonalMessageFinder(
+                extractionProgress = MemoryExtractionProgress(),
+                memoryModelCheck = mockk { coEvery { tellsFactsApart() } returns true },
+                personalStatementCheck = mockk { coEvery { saysSomethingPersonal(any()) } returns true },
+            ),
             memoryHistoryRepository = MemoryHistoryRepositoryImpl(
                 database.memoryDao(),
                 database.memoryHistoryDao(),

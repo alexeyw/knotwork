@@ -8,15 +8,20 @@ import app.knotwork.android.domain.models.LocalSampling
 import app.knotwork.android.domain.models.Result
 import app.knotwork.android.domain.models.RunSampler
 import app.knotwork.android.domain.repositories.SettingsRepository
+import com.google.ai.edge.litertlm.Backend
 import com.google.ai.edge.litertlm.Contents
 import com.google.ai.edge.litertlm.Conversation
 import com.google.ai.edge.litertlm.ConversationConfig
 import com.google.ai.edge.litertlm.Engine
+import com.google.ai.edge.litertlm.EngineConfig
 import com.google.ai.edge.litertlm.LiteRtLmJniException
 import com.google.ai.edge.litertlm.Message
 import com.google.ai.edge.litertlm.MessageCallback
+import io.mockk.FunctionMatcher
 import io.mockk.Runs
+import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.coVerifyOrder
 import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
@@ -26,15 +31,19 @@ import io.mockk.unmockkAll
 import io.mockk.verify
 import io.mockk.verifyOrder
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -42,6 +51,8 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -54,6 +65,7 @@ class LiteRTLlmEngineTest {
 
     private lateinit var context: Context
     private lateinit var settingsRepository: SettingsRepository
+    private lateinit var modelCache: LiteRtModelCache
     private lateinit var engine: LiteRTLlmEngine
 
     // Drives the engine's fire-and-forget unload path (close / onTrimMemory).
@@ -65,7 +77,6 @@ class LiteRTLlmEngineTest {
     @Before
     fun setup() {
         context = mockk(relaxed = true)
-        every { context.cacheDir } returns File(System.getProperty("java.io.tmpdir") ?: "/tmp")
         settingsRepository = mockk(relaxed = true)
         every { settingsRepository.maxContextLength } returns flowOf(4096)
         every { settingsRepository.localModelBackend } returns flowOf("CPU")
@@ -79,7 +90,11 @@ class LiteRTLlmEngineTest {
         every { anyConstructed<Engine>().initialize() } returns Unit
         every { anyConstructed<Engine>().close() } returns Unit
 
-        engine = LiteRTLlmEngine(context, settingsRepository, appScope, Dispatchers.IO)
+        modelCache = mockk()
+        every { modelCache.directory } returns File("/cache")
+        coEvery { modelCache.deleteFor(any()) } returns 0
+
+        engine = LiteRTLlmEngine(context, settingsRepository, appScope, Dispatchers.IO, modelCache)
     }
 
     @After
@@ -151,6 +166,89 @@ class LiteRTLlmEngineTest {
         assertTrue(result is Result.Success)
         assertTrue(engine.isAudioEnabled)
     }
+
+    @Test
+    fun `given the model runs on the GPU when it is loaded for audio then only the audio encoder is on the CPU`() =
+        runTest {
+            every { settingsRepository.localModelBackend } returns flowOf("GPU")
+
+            val config = configOfLoad(enableVision = true, enableAudio = true)
+
+            // A Gemma 4 file from before 14 December 2026 allows its audio encoder on
+            // the CPU only, and the engine refuses the whole load over it.
+            assertTrue(config.audioBackend is Backend.CPU)
+            assertTrue(config.backend is Backend.GPU)
+            assertTrue(config.visionBackend is Backend.GPU)
+            assertEquals(LocalBackend.GPU, engine.activeBackend)
+        }
+
+    @Test
+    fun `given a load without audio when the engine is built then it has no audio backend`() = runTest {
+        every { settingsRepository.localModelBackend } returns flowOf("GPU")
+
+        val config = configOfLoad(enableVision = false, enableAudio = false)
+
+        assertNull(config.audioBackend)
+        assertTrue(config.backend is Backend.GPU)
+    }
+
+    @Test
+    fun `given a load for a voice clip in progress when another load needs only text then audio stays on`() = runTest {
+        val subject = engineOn(UnconfinedTestDispatcher(testScheduler))
+        val model = modelFile()
+        subject.initialize(model)
+
+        duringLoad(load = { subject.initialize(model, enableAudio = true) }) {
+            // The second caller sees no audio yet, so it asks for none. Memory extraction
+            // does this 30 seconds after an answer, and the clip was then sent to an
+            // engine without an audio encoder.
+            assertFalse(subject.isAudioEnabled)
+            subject.initialize(model)
+        }
+
+        assertTrue(subject.isAudioEnabled)
+        verify(exactly = 2) { anyConstructed<Engine>().initialize() }
+    }
+
+    @Test
+    fun `given a load for an image in progress when another load needs only text then vision stays on`() = runTest {
+        val subject = engineOn(UnconfinedTestDispatcher(testScheduler))
+        val model = modelFile()
+        subject.initialize(model)
+
+        duringLoad(load = { subject.initialize(model, enableVision = true) }) {
+            assertFalse(subject.isVisionEnabled)
+            subject.initialize(model)
+        }
+
+        assertTrue(subject.isVisionEnabled)
+        verify(exactly = 2) { anyConstructed<Engine>().initialize() }
+    }
+
+    @Test
+    fun `given a load for a voice clip in progress when an image needs the model then it gets both modes`() = runTest {
+        val subject = engineOn(UnconfinedTestDispatcher(testScheduler))
+        val model = modelFile()
+
+        duringLoad(load = { subject.initialize(model, enableAudio = true) }) {
+            subject.initialize(model, enableVision = true)
+        }
+
+        assertTrue(subject.isAudioEnabled)
+        assertTrue(subject.isVisionEnabled)
+    }
+
+    @Test
+    fun `given a model loaded with audio and vision when another model is loaded then neither mode carries over`() =
+        runTest {
+            val subject = engineOn(UnconfinedTestDispatcher(testScheduler))
+            subject.initialize(modelFile(), enableVision = true, enableAudio = true)
+
+            subject.initialize(modelFile())
+
+            assertFalse(subject.isAudioEnabled)
+            assertFalse(subject.isVisionEnabled)
+        }
 
     @Test
     fun `an ordinary generation carries the user's sampling settings`() = runTest {
@@ -280,7 +378,7 @@ class LiteRTLlmEngineTest {
             every { context.unregisterComponentCallbacks(any()) } answers {
                 registered -= firstArg<ComponentCallbacks>()
             }
-            val subject = LiteRTLlmEngine(context, settingsRepository, appScope, Dispatchers.IO)
+            val subject = LiteRTLlmEngine(context, settingsRepository, appScope, Dispatchers.IO, modelCache)
             val model = File.createTempFile("model", ".tflite").apply { deleteOnExit() }
 
             // First service life: a model is loaded, then the service's onDestroy closes the engine.
@@ -304,7 +402,7 @@ class LiteRTLlmEngineTest {
         // order: trim first, reload second, unload delivered last.
         val queued = StandardTestDispatcher(testScheduler)
         val deferredScope = CoroutineScope(queued)
-        val subject = LiteRTLlmEngine(context, settingsRepository, deferredScope, Dispatchers.IO)
+        val subject = LiteRTLlmEngine(context, settingsRepository, deferredScope, Dispatchers.IO, modelCache)
 
         subject.initialize(tempFile.absolutePath)
         subject.onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_BACKGROUND)
@@ -480,7 +578,7 @@ class LiteRTLlmEngineTest {
     fun `given a generation that ends normally when it completes then the conversation is closed without a cancel`() =
         runTest {
             val native = NativeStub()
-            every { native.conversation.sendMessageAsync(any<String>(), any<MessageCallback>()) } answers {
+            every { native.conversation.sendMessageStream(any<String>(), any<MessageCallback>()) } answers {
                 val callback = secondArg<MessageCallback>()
                 callback.onMessage(Message.model("Hi"))
                 callback.onDone()
@@ -495,10 +593,29 @@ class LiteRTLlmEngineTest {
         }
 
     @Test
+    fun `given the turn ends with a message without text when streaming then no empty chunk is emitted`() = runTest {
+        val native = NativeStub()
+        every { native.conversation.sendMessageStream(any<String>(), any<MessageCallback>()) } answers {
+            val callback = secondArg<MessageCallback>()
+            callback.onMessage(Message.model("Hi"))
+            // LiteRT-LM ends every turn that did not fail with a message that has no
+            // content and only says why the turn ended.
+            callback.onMessage(Message.model())
+            callback.onDone()
+        }
+        val subject = loadedSubject(native, StandardTestDispatcher(testScheduler))
+
+        val chunks = subject.generateResponseStream("Hello").toList()
+
+        assertEquals(listOf("Hi"), chunks)
+        verify(exactly = 1) { native.conversation.close() }
+    }
+
+    @Test
     fun `given the message is refused synchronously when streaming then the conversation is closed at once`() =
         runTest {
             val native = NativeStub()
-            every { native.conversation.sendMessageAsync(any<String>(), any<MessageCallback>()) } throws
+            every { native.conversation.sendMessageStream(any<String>(), any<MessageCallback>()) } throws
                 LiteRtLmJniException("Failed to start nativeSendMessageAsync")
             val subject = loadedSubject(native, StandardTestDispatcher(testScheduler))
 
@@ -515,7 +632,7 @@ class LiteRTLlmEngineTest {
     fun `given the native side reports an error mid-stream when collecting then the error reaches the caller`() =
         runTest {
             val native = NativeStub()
-            every { native.conversation.sendMessageAsync(any<String>(), any<MessageCallback>()) } answers {
+            every { native.conversation.sendMessageStream(any<String>(), any<MessageCallback>()) } answers {
                 secondArg<MessageCallback>().onError(LiteRtLmJniException("Native error 13: decode failed"))
             }
             val subject = loadedSubject(native, StandardTestDispatcher(testScheduler))
@@ -556,6 +673,127 @@ class LiteRTLlmEngineTest {
             }
         }
 
+    @Test
+    fun `given a loaded model when its file is deleted then the engine is released and the cache goes with it`() =
+        runTest {
+            val subject = engineOn(UnconfinedTestDispatcher(testScheduler))
+            val model = modelFile()
+            subject.initialize(model)
+
+            File(model).delete()
+            subject.onModelFileChanged(model)
+
+            assertFalse(subject.isInitialized)
+            assertNull(subject.currentModelPath)
+            verify(exactly = 1) { anyConstructed<Engine>().close() }
+            coVerify { modelCache.deleteFor(model) }
+        }
+
+    @Test
+    fun `given a loaded model when its file is replaced then the next load reads the new file`() = runTest {
+        val subject = engineOn(UnconfinedTestDispatcher(testScheduler))
+        val model = modelFile()
+        subject.initialize(model)
+
+        File(model).writeText("other weights")
+        subject.onModelFileChanged(model)
+
+        assertFalse("the old file must not go on answering", subject.isInitialized)
+        subject.initialize(model)
+        verify(exactly = 2) { anyConstructed<Engine>().initialize() }
+    }
+
+    @Test
+    fun `given a loaded model when the file of another one is deleted then it stays loaded`() = runTest {
+        val subject = engineOn(UnconfinedTestDispatcher(testScheduler))
+        val model = modelFile()
+        val other = modelFile()
+        subject.initialize(model)
+
+        File(other).delete()
+        subject.onModelFileChanged(other)
+
+        assertEquals(model, subject.currentModelPath)
+        verify(exactly = 0) { anyConstructed<Engine>().close() }
+        coVerify(exactly = 1) { modelCache.deleteFor(other) }
+        coVerify(exactly = 0) { modelCache.deleteFor(model) }
+    }
+
+    @Test
+    fun `given the new file is already loaded when the release of the old one runs then the new one stays`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val subject = LiteRTLlmEngine(
+            context,
+            settingsRepository,
+            CoroutineScope(dispatcher),
+            UnconfinedTestDispatcher(testScheduler),
+            modelCache,
+        )
+        val model = modelFile()
+
+        // An install ends, and the model is loaded before the release gets its turn.
+        subject.onModelFileChanged(model)
+        subject.initialize(model)
+        advanceUntilIdle()
+
+        assertEquals(model, subject.currentModelPath)
+        verify(exactly = 0) { anyConstructed<Engine>().close() }
+        // A second deletion would take the cache the new file has just built.
+        coVerify(exactly = 1) { modelCache.deleteFor(model) }
+    }
+
+    @Test
+    fun `given a generation in flight when the model is deleted then the caller goes on and the release waits`() =
+        runTest {
+            val native = NativeStub()
+            val dispatcher = StandardTestDispatcher(testScheduler)
+            val subject = loadedSubject(native, dispatcher, CoroutineScope(dispatcher))
+            val model = checkNotNull(subject.currentModelPath)
+            native.endingAfter {
+                launch { subject.generateResponseStream("Hello").collect {} }
+                runCurrent()
+
+                File(model).delete()
+                val caller = launch { subject.onModelFileChanged(model) }
+                runCurrent()
+
+                assertTrue("deleting a model must not wait for its answer", caller.isCompleted)
+                coVerify(exactly = 1) { modelCache.deleteFor(model) }
+                verify(exactly = 0) { native.conversation.cancelProcess() }
+                verify(exactly = 0) { anyConstructed<Engine>().close() }
+
+                native.end()
+                advanceUntilIdle()
+
+                assertFalse(subject.isInitialized)
+                // Once more after the release: the old engine may have written files meanwhile.
+                coVerifyOrder {
+                    modelCache.deleteFor(model)
+                    anyConstructed<Engine>().close()
+                    modelCache.deleteFor(model)
+                }
+            }
+        }
+
+    @Test
+    fun `given a model being released when a run asks what is loaded then it no longer counts as loaded`() = runTest {
+        val subject = engineOn(UnconfinedTestDispatcher(testScheduler))
+        subject.initialize(modelFile())
+        var loadedWhileClosing: String? = "never closed"
+        var initializedWhileClosing = true
+        every { anyConstructed<Engine>().close() } answers {
+            loadedWhileClosing = subject.currentModelPath
+            initializedWhileClosing = subject.isInitialized
+        }
+
+        subject.unload()
+
+        // Read as loaded, the model would not be loaded again, and the next step of the run
+        // would wait for the release only to find no engine.
+        assertNull(loadedWhileClosing)
+        assertFalse(initializedWhileClosing)
+    }
+
     /** Reflective handle on the engine's private in-flight generation job. */
     private fun activeGenerationJob() = LiteRTLlmEngine::class.java.getDeclaredField("activeGenerationJob")
         .apply { isAccessible = true }
@@ -594,7 +832,7 @@ class LiteRTLlmEngineTest {
      * @param text The single response chunk.
      */
     private fun answersContentsWith(conversation: Conversation, text: String) {
-        every { conversation.sendMessageAsync(any<Contents>(), any<MessageCallback>()) } answers {
+        every { conversation.sendMessageStream(any<Contents>(), any<MessageCallback>()) } answers {
             val callback = secondArg<MessageCallback>()
             callback.onMessage(Message.model(text))
             callback.onDone()
@@ -616,7 +854,7 @@ class LiteRTLlmEngineTest {
 
     /** Stubs [conversation] so every message ends at once with `onDone`. */
     private fun completesAtOnce(conversation: Conversation) {
-        every { conversation.sendMessageAsync(any<String>(), any<MessageCallback>()) } answers {
+        every { conversation.sendMessageStream(any<String>(), any<MessageCallback>()) } answers {
             secondArg<MessageCallback>().onDone()
         }
     }
@@ -641,7 +879,7 @@ class LiteRTLlmEngineTest {
         every { settingsRepository.topK } returns flowOf(40)
         every { settingsRepository.topP } returns flowOf(0.9f)
         every { anyConstructed<Engine>().createConversation(any()) } returns native.conversation
-        return LiteRTLlmEngine(context, settingsRepository, scope, dispatcher).also {
+        return LiteRTLlmEngine(context, settingsRepository, scope, dispatcher, modelCache).also {
             it.initialize(tempFile.absolutePath)
         }
     }
@@ -658,13 +896,13 @@ class LiteRTLlmEngineTest {
         private val captured = slot<MessageCallback>()
 
         init {
-            every { conversation.sendMessageAsync(any<String>(), capture(captured)) } just Runs
+            every { conversation.sendMessageStream(any<String>(), capture(captured)) } just Runs
             // The Flow overloads cannot report that native work ended once the
             // collector is gone, and a discarded Flow never sends the message at
             // all. Using one is the regression, so it fails loudly here instead
             // of leaving the engine waiting for a callback that never comes.
-            every { conversation.sendMessageAsync(any<String>()) } throws AssertionError(FLOW_OVERLOAD_USED)
-            every { conversation.sendMessageAsync(any<Contents>()) } throws AssertionError(FLOW_OVERLOAD_USED)
+            every { conversation.sendMessageStream(any<String>()) } throws AssertionError(FLOW_OVERLOAD_USED)
+            every { conversation.sendMessageStream(any<Contents>()) } throws AssertionError(FLOW_OVERLOAD_USED)
         }
 
         /**
@@ -694,6 +932,60 @@ class LiteRTLlmEngineTest {
         }
     }
 
+    /** An engine whose loads run on [dispatcher], so a test decides where they stop. */
+    private fun engineOn(dispatcher: CoroutineDispatcher) =
+        LiteRTLlmEngine(context, settingsRepository, appScope, dispatcher, modelCache)
+
+    /** The path of a new, empty model file. */
+    private fun modelFile(): String = File.createTempFile("model", ".tflite").apply { deleteOnExit() }.absolutePath
+
+    /**
+     * Stops [load] halfway — the old engine gone, the new one not built, the engine's lock
+     * held — starts [meanwhile] there, then lets both finish.
+     *
+     * The load stops at the first setting it reads after it took the engine down.
+     */
+    private suspend fun TestScope.duringLoad(load: suspend () -> Unit, meanwhile: suspend () -> Unit) {
+        val release = CompletableDeferred<Unit>()
+        every { settingsRepository.maxContextLength } returns flow {
+            release.await()
+            emit(4096)
+        }
+        val first = launch { load() }
+        runCurrent()
+        assertTrue("the load must be stopped halfway", first.isActive)
+        val second = launch { meanwhile() }
+        runCurrent()
+        assertTrue("the second load must wait for the first", second.isActive)
+
+        release.complete(Unit)
+        joinAll(first, second)
+    }
+
+    /**
+     * Loads a model file and returns the configuration the native engine was built with.
+     *
+     * @param enableVision Passed to [LiteRTLlmEngine.initialize].
+     * @param enableAudio Passed to [LiteRTLlmEngine.initialize].
+     */
+    private suspend fun configOfLoad(enableVision: Boolean, enableAudio: Boolean): EngineConfig {
+        val tempFile = File.createTempFile("model", ".tflite")
+        tempFile.deleteOnExit()
+        var config: EngineConfig? = null
+        // A mocked constructor keeps no properties, so the argument is read as it is passed.
+        val readConfig = FunctionMatcher<EngineConfig>({
+            config = it
+            true
+        }, EngineConfig::class)
+        every { constructedWith<Engine>(readConfig).initialize() } returns Unit
+        every { constructedWith<Engine>(readConfig).close() } returns Unit
+
+        val result = engine.initialize(tempFile.absolutePath, enableVision = enableVision, enableAudio = enableAudio)
+
+        assertTrue(result is Result.Success)
+        return checkNotNull(config) { "the native engine was never built" }
+    }
+
     private companion object {
         /** Float-to-double widening slack for the sampler assertions. */
         const val TOLERANCE = 1e-6
@@ -705,6 +997,6 @@ class LiteRTLlmEngineTest {
         const val ONE_SECOND_MS = 1_000L
 
         /** Failure raised when the engine sends through a Flow overload. */
-        const val FLOW_OVERLOAD_USED = "sendMessageAsync must use the MessageCallback overload"
+        const val FLOW_OVERLOAD_USED = "sendMessageStream must use the MessageCallback overload"
     }
 }

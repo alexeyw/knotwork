@@ -81,7 +81,9 @@ import app.knotwork.android.domain.repositories.ToolRepository
 import app.knotwork.android.domain.services.ApprovalNotifier
 import app.knotwork.android.domain.services.CeilingNotifier
 import app.knotwork.android.domain.services.ClarificationNotifier
+import app.knotwork.android.domain.services.MemoryExtractionProgress
 import app.knotwork.android.domain.services.NativeMemorySampler
+import app.knotwork.android.domain.services.PersonalMessageFinder
 import app.knotwork.android.domain.usecases.ApprovalRequestContextFixtures
 import app.knotwork.android.domain.usecases.EvaluateIfConditionUseCase
 import app.knotwork.android.domain.usecases.GetContextWindowUseCase
@@ -234,6 +236,7 @@ class GraphExecutionEngineTest {
             koogClientFactory,
             cloudLlmModelResolver,
             networkActivityTracker,
+            mockk(relaxed = true),
         )
 
         val systemNodeExecutor = SystemNodeExecutor(
@@ -1597,6 +1600,7 @@ class GraphExecutionEngineTest {
                 koogClientFactory,
                 cloudLlmModelResolver,
                 networkActivityTracker,
+                mockk(relaxed = true),
             ),
             SystemNodeExecutor(
                 llmEngine,
@@ -1819,6 +1823,7 @@ class GraphExecutionEngineTest {
                     koogClientFactory,
                     cloudLlmModelResolver,
                     networkActivityTracker,
+                    mockk(relaxed = true),
                 ),
                 SystemNodeExecutor(
                     llmEngine,
@@ -2607,6 +2612,11 @@ class GraphExecutionEngineTest {
                 runSettings = extractorSettings,
                 metricsRepository = mockk(relaxed = true),
                 supersedeJudge = mockk(relaxed = true),
+                personalMessageFinder = PersonalMessageFinder(
+                    extractionProgress = MemoryExtractionProgress(),
+                    memoryModelCheck = mockk { coEvery { tellsFactsApart() } returns true },
+                    personalStatementCheck = mockk { coEvery { saysSomethingPersonal(any()) } returns true },
+                ),
                 memoryHistoryRepository = mockk(relaxed = true),
             )
             val ask = ChatMessage(sessionId = sessionId, role = Role.USER, content = "tallest peak?", timestamp = 1L)

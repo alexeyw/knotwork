@@ -4,9 +4,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -15,6 +19,7 @@ import app.knotwork.design.components.unbrokenRunCuts
 import app.knotwork.design.theme.KnotworkTheme
 import app.knotwork.design.tokens.KnotworkTextStyles
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -111,6 +116,32 @@ class TextTest {
         val drawn = drawnTexts()
         assertEquals(text, drawn.joinToString(""))
         drawn.forEach { assertTrue(unbrokenRunCuts(it).isEmpty()) }
+    }
+
+    @Test
+    fun `given a spoken text when whole text is cut then each piece is read as its own part of it`() {
+        val drawn = blob(3_000) + " " + blob(3_000)
+        val spoken = drawn.replace(' ', '\n')
+
+        show { WholeText(text = AnnotatedString(drawn), spokenText = spoken, style = KnotworkTextStyles.MonoBase) }
+
+        val read = drawnTexts()
+        assertTrue("one text holds the whole run", read.size > 2)
+        assertEquals(spoken, read.joinToString(""))
+    }
+
+    @Test
+    fun `given a spoken text when shown in one piece then the caller's modifier still applies`() {
+        show { WholeText(text = AnnotatedString("a b"), spokenText = "a\nb", modifier = Modifier.testTag("text")) }
+
+        rule.onNodeWithTag("text").assertTextEquals("a\nb")
+    }
+
+    @Test
+    fun `given a spoken text of another length when shown then it is refused`() {
+        assertThrows(IllegalArgumentException::class.java) {
+            show { WholeText(text = AnnotatedString("two words"), spokenText = "two  words") }
+        }
     }
 
     @Test

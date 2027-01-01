@@ -13,7 +13,8 @@ plugins {
 android {
     namespace = "app.knotwork.design"
     compileSdk {
-        version = release(37)
+        // The minor release is Compose's own floor: ui 1.13 requires 37.1 to compile against.
+        version = release(37) { minorApiLevel = 1 }
     }
 
     defaultConfig {
@@ -93,7 +94,7 @@ detekt {
 
 // Type-resolution gate, as in :app (see its build file and docs/static-analysis.md): the plain
 // `detekt` task above runs in `light` mode, where a rule that needs resolved types is skipped
-// without a word. The debug variant's type-resolution task runs the four rules that need them —
+// without a word. The debug variant's type-resolution task runs the rules that need them —
 // `UnusedPrivateFunction` and `UnusedImport` among them, which is how dead code went unseen here —
 // with the catalog's two settings layered on top.
 val typeResolutionGateDetektTask = "detektDebug"

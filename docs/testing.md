@@ -128,6 +128,19 @@ change the test exists to catch.
   not: the privacy policy, the browser editor, the cookbook generator's sources
   and the screenshot baselines were each found that way.
 
+### Libraries compiled for a newer Java
+
+The unit tests run on JDK 21, which refuses a class compiled for a newer Java
+(`UnsupportedClassVersionError`), while the Android build accepts it: the APK
+builds and only the tests fail. LiteRT-LM is such a library
+([LiteRT-LM#5222](https://github.com/google-ai-edge/LiteRT-LM/issues/5222)).
+`:app:lowerLiteRtLmClassVersion` puts a copy of its classes with a lower class
+file version ahead of the original on the test classpath; the app itself is
+built from the untouched library. The copy is safe only while those classes call
+nothing newer than Java 21, and the tests that load them are the check. When a
+LiteRT-LM release or a newer JDK makes the copy unnecessary, the task fails and
+asks to be removed.
+
 ### Golden run traces
 
 `GoldenTraceTest` runs every bundled pipeline preset, every recipe in
@@ -357,7 +370,7 @@ until the action makes its unlock step optional.
 ### Two settings that are load-bearing, not decoration
 
 The AVD is given an explicit **10 GB disk**. `abiFilters` strips non-arm64
-only in `release`, so the **debug** APK carries all four ABIs at ~210 MB,
+only in `release`, so the **debug** APK carries all four ABIs at ~310 MB,
 and the default partition runs out while adb is still pushing it — *write
 failed: No space left on device*.
 

@@ -7,6 +7,7 @@ import app.knotwork.android.domain.repositories.ApiKeyRepository
 import app.knotwork.android.domain.repositories.NetworkActivityTracker
 import app.knotwork.android.domain.services.EmbeddingException
 import app.knotwork.android.domain.services.EmbeddingProvider
+import app.knotwork.android.domain.services.EmbeddingSimilarityScale
 import kotlinx.coroutines.flow.firstOrNull
 import timber.log.Timber
 import javax.inject.Inject
@@ -19,7 +20,7 @@ import kotlin.coroutines.cancellation.CancellationException
  *
  * This targets users who already run Ollama on their LAN (the same server the
  * app can use for chat completions) and want higher-quality embeddings than
- * the on-device USE model without sending data to a third-party cloud. It
+ * the on-device model without sending data to a third-party cloud. It
  * reuses the Ollama base URL configured for chat in [ApiKeyRepository].
  *
  * The address passes through [ModelNetworkGate] — the same decision the Ollama
@@ -53,6 +54,8 @@ class OllamaEmbeddingProvider @Inject constructor(
     override val displayName: String = "Ollama (nomic-embed-text)"
 
     override val dimension: Int = DIMENSION
+
+    override val similarityScale: EmbeddingSimilarityScale = EmbeddingSimilarityScale.UNMEASURED
 
     /** Available only when a non-blank Ollama base URL is configured and the network gate admits it. */
     override suspend fun isAvailable(): Boolean {

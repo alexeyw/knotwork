@@ -34,7 +34,7 @@ import javax.inject.Inject
  * is exactly what retrieval and auto-extraction embed with. Comparing against
  * the raw setting would, in that state, see an OpenAI-stamped file "match" the
  * OpenAI selection and skip re-embedding — leaving imported 1536-d vectors that
- * every USE-embedded query scores as a mismatch and never repairs.
+ * every query embedded on the device scores as a mismatch and never repairs.
  *
  * @property memoryRepository Backing store for the existing-id lookup, the
  *   transactional replace used by [MemoryImportStrategy.Replace], and the bulk
@@ -126,11 +126,13 @@ class MemoryImportUseCase @Inject constructor(
                 fresh
             }
         }
-        // Schedule the background repair only when chunks landed under a
-        // mismatched provider; nothing to do otherwise.
         val scheduledReembed = needsReembedding && toInsert.isNotEmpty()
         if (scheduledReembed) {
             reembedScheduler.schedule()
+        } else {
+            // A file exported right after an app update, before that install had recomputed its
+            // memories, names today's provider and carries vectors of the one before it.
+            reembedScheduler.rearmIfPending()
         }
         return Result.success(
             MemoryImportResult(

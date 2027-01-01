@@ -20,7 +20,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import app.knotwork.android.R
 import app.knotwork.android.domain.models.EntrySurface
@@ -29,6 +28,7 @@ import app.knotwork.android.domain.models.ProviderId
 import app.knotwork.android.domain.models.ToolApprovalPolicy
 import app.knotwork.android.domain.text.toDisplaySafe
 import app.knotwork.android.presentation.tile.requestAddDutyTile
+import app.knotwork.android.presentation.ui.common.ContentResolverPickedDocument
 import app.knotwork.android.presentation.ui.common.openDocumentation
 import app.knotwork.design.components.dialogs.SingleChoiceDialog
 import app.knotwork.design.components.dialogs.SingleChoiceDialogUi
@@ -494,15 +494,13 @@ private fun rememberSettingsCallbacks(
         contract = ActivityResultContracts.CreateDocument(MIME_JSON),
     ) { uri: Uri? ->
         uri ?: return@rememberLauncherForActivityResult
-        val stream = runCatching { context.contentResolver.openOutputStream(uri) }.getOrNull()
-        if (stream != null) viewModel.exportMemoryBase(stream)
+        viewModel.exportMemoryBase(ContentResolverPickedDocument(context.contentResolver, uri))
     }
     val importLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument(),
     ) { uri: Uri? ->
         uri ?: return@rememberLauncherForActivityResult
-        val stream = runCatching { context.contentResolver.openInputStream(uri) }.getOrNull()
-        if (stream != null) viewModel.importMemory(stream)
+        viewModel.importMemory { context.contentResolver.openInputStream(uri) }
     }
     return SettingsCallbacks(
         onBack = nav.onBack,
@@ -681,7 +679,6 @@ private fun MemoryImportDialog(
 }
 
 private const val MIME_JSON = "application/json"
-private val IMPORT_BUTTON_GAP = 8.dp
 
 /** Dwell before a settings-search deep-link highlight clears (covers the flash). */
 private const val HIGHLIGHT_CONSUME_MS = 1500L

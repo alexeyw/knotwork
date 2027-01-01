@@ -6,7 +6,7 @@ import java.io.File
  * Decides whether the NDK named by `android.ndkVersion` is installed where the
  * Android Gradle Plugin looks for it, with a strip tool inside.
  *
- * The app compiles no native code, but it packages five prebuilt libraries and
+ * The app compiles no native code, but it packages eight prebuilt libraries and
  * AGP strips their debug symbols with the NDK's `llvm-strip`. When that NDK is
  * missing, AGP does not download it and does not fail: it prints *"Unable to
  * strip the following libraries, packaging them as they are"* and ships them

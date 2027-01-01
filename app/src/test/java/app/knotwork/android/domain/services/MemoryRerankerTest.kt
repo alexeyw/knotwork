@@ -19,6 +19,7 @@ import kotlin.math.sin
 class MemoryRerankerTest {
 
     private val reranker = MemoryReranker()
+    private val scale = EmbeddingSimilarityScale.UNMEASURED
 
     /**
      * Anchor "now" at a round multiple of [DAY] so chunk ages are exact whole
@@ -64,6 +65,7 @@ class MemoryRerankerTest {
             nowMillis = now,
             halfLifeDays = 30,
             threshold = 0f,
+            scale = scale,
             limit = 5,
         )
 
@@ -82,6 +84,7 @@ class MemoryRerankerTest {
             nowMillis = now,
             halfLifeDays = 30,
             threshold = 0f,
+            scale = scale,
             limit = 5,
         )
 
@@ -100,6 +103,7 @@ class MemoryRerankerTest {
             nowMillis = now,
             halfLifeDays = 30,
             threshold = 0.55f,
+            scale = scale,
             limit = 5,
         )
 
@@ -121,6 +125,7 @@ class MemoryRerankerTest {
             nowMillis = now,
             halfLifeDays = 30,
             threshold = 0.55f,
+            scale = scale,
             limit = 5,
         )
 
@@ -137,6 +142,7 @@ class MemoryRerankerTest {
             nowMillis = now,
             halfLifeDays = 30,
             threshold = 0f,
+            scale = scale,
             limit = 5,
         )
 
@@ -158,6 +164,7 @@ class MemoryRerankerTest {
             nowMillis = now,
             halfLifeDays = 30,
             threshold = 0f,
+            scale = scale,
             limit = 5,
         )
 
@@ -179,6 +186,7 @@ class MemoryRerankerTest {
             nowMillis = now,
             halfLifeDays = 30,
             threshold = 0f,
+            scale = scale,
             limit = 5,
         )
 
@@ -196,6 +204,7 @@ class MemoryRerankerTest {
             nowMillis = now,
             halfLifeDays = 30,
             threshold = 0f,
+            scale = scale,
             limit = 5,
         )
 
@@ -214,6 +223,7 @@ class MemoryRerankerTest {
             nowMillis = now,
             halfLifeDays = 30,
             threshold = 0f,
+            scale = scale,
             limit = 5,
         )
 
@@ -232,6 +242,7 @@ class MemoryRerankerTest {
             nowMillis = now,
             halfLifeDays = 30,
             threshold = 0f,
+            scale = scale,
             limit = 5,
         )
 
@@ -247,6 +258,7 @@ class MemoryRerankerTest {
             nowMillis = now,
             halfLifeDays = 30,
             threshold = 0.55f,
+            scale = scale,
             limit = 5,
         )
 
@@ -266,6 +278,7 @@ class MemoryRerankerTest {
             nowMillis = now,
             halfLifeDays = 30,
             threshold = 0.55f,
+            scale = scale,
             limit = 5,
         )
 
@@ -283,6 +296,7 @@ class MemoryRerankerTest {
             nowMillis = now,
             halfLifeDays = 30,
             threshold = 0.55f,
+            scale = scale,
             limit = 5,
         )
 
@@ -299,6 +313,7 @@ class MemoryRerankerTest {
             nowMillis = now,
             halfLifeDays = 30,
             threshold = 0.55f,
+            scale = scale,
             limit = 5,
         )
 
@@ -322,6 +337,7 @@ class MemoryRerankerTest {
             nowMillis = now,
             halfLifeDays = 30,
             threshold = 0f,
+            scale = scale,
             limit = 5,
         )
 
@@ -349,12 +365,81 @@ class MemoryRerankerTest {
             nowMillis = now,
             halfLifeDays = 30,
             threshold = 0f,
+            scale = scale,
             limit = 5,
         )
 
         // cos(10°) = 0.985 >= 0.92 -> collapsed; at equal similarity the fresher
         // phrasing carries the larger recency bonus and therefore survives.
         assertEquals(listOf(2L), result.map { it.first.id })
+    }
+
+    @Test
+    fun `given two providers when the same similarity is reranked then each scale decides if the facts are one`() {
+        // Given - 25 degrees apart: cos(25) = 0.906.
+        val candidates = listOf(
+            chunk(id = 1, embedding = unit(0.0)) to 0.9f,
+            chunk(id = 2, embedding = unit(25.0)) to 0.8f,
+        )
+        val wideSpread = EmbeddingSimilarityScale.MULTILINGUAL_SENTENCE_ENCODER.copy(indistinguishable = 0.95f)
+
+        // When
+        val onNarrowScale = reranker.rerank(
+            candidates,
+            now,
+            halfLifeDays = 30,
+            threshold = 0f,
+            scale = scale,
+            limit = 5,
+        )
+        val onWideScale = reranker.rerank(
+            candidates,
+            now,
+            halfLifeDays = 30,
+            threshold = 0f,
+            scale = wideSpread,
+            limit = 5,
+        )
+
+        // Then
+        assertEquals(listOf(1L, 2L), onNarrowScale.map { it.first.id })
+        assertEquals(listOf(1L), onWideScale.map { it.first.id })
+    }
+
+    @Test
+    fun `given two providers when a summary nears a verbatim fact then each scale decides if it restates it`() {
+        // Given - the same 0.906, now between a fact and a summary with no link to it.
+        val candidates = listOf(
+            chunk(id = 1, embedding = unit(0.0)) to 0.8f,
+            chunk(
+                id = 2,
+                embedding = unit(25.0),
+                source = MemorySource.Compaction(originalChunkIds = listOf(41L)),
+            ) to 0.9f,
+        )
+        val wideSpread = EmbeddingSimilarityScale.MULTILINGUAL_SENTENCE_ENCODER.copy(indistinguishable = 0.95f)
+
+        // When
+        val onNarrowScale = reranker.rerank(
+            candidates,
+            now,
+            halfLifeDays = 30,
+            threshold = 0f,
+            scale = scale,
+            limit = 5,
+        )
+        val onWideScale = reranker.rerank(
+            candidates,
+            now,
+            halfLifeDays = 30,
+            threshold = 0f,
+            scale = wideSpread,
+            limit = 5,
+        )
+
+        // Then - the summary scored higher, and still gives way to the wording it restates.
+        assertEquals(listOf(2L, 1L), onNarrowScale.map { it.first.id })
+        assertEquals(listOf(1L), onWideScale.map { it.first.id })
     }
 
     @Test
@@ -374,6 +459,7 @@ class MemoryRerankerTest {
             nowMillis = now,
             halfLifeDays = 30,
             threshold = 0f,
+            scale = scale,
             limit = 5,
         )
 
@@ -393,6 +479,7 @@ class MemoryRerankerTest {
             nowMillis = now,
             halfLifeDays = 30,
             threshold = 0f,
+            scale = scale,
             limit = 5,
         )
 
@@ -420,6 +507,7 @@ class MemoryRerankerTest {
             nowMillis = now,
             halfLifeDays = 30,
             threshold = 0f,
+            scale = scale,
             limit = 5,
         )
 
@@ -444,6 +532,7 @@ class MemoryRerankerTest {
             nowMillis = now,
             halfLifeDays = 30,
             threshold = 0f,
+            scale = scale,
             limit = 5,
         )
 
@@ -467,6 +556,7 @@ class MemoryRerankerTest {
             nowMillis = now,
             halfLifeDays = 30,
             threshold = 0f,
+            scale = scale,
             limit = 5,
         )
 
@@ -490,6 +580,7 @@ class MemoryRerankerTest {
             nowMillis = now,
             halfLifeDays = 30,
             threshold = 0f,
+            scale = scale,
             limit = 5,
         )
 
@@ -516,6 +607,7 @@ class MemoryRerankerTest {
             nowMillis = now,
             halfLifeDays = 30,
             threshold = 0f,
+            scale = scale,
             limit = 5,
         )
 
@@ -535,9 +627,9 @@ class MemoryRerankerTest {
             chunk(id = 4, timestamp = now - 9 * DAY) to 0.83f,
         )
 
-        val ranked = reranker.rerank(candidates, now, halfLifeDays = 30, threshold = 0.55f, limit = 10)
+        val ranked = reranker.rerank(candidates, now, halfLifeDays = 30, threshold = 0.55f, scale = scale, limit = 10)
         val rankedFromReversed =
-            reranker.rerank(candidates.reversed(), now, halfLifeDays = 30, threshold = 0.55f, limit = 10)
+            reranker.rerank(candidates.reversed(), now, halfLifeDays = 30, threshold = 0.55f, scale = scale, limit = 10)
 
         assertEquals(listOf(3L, 1L, 4L, 2L), ranked.map { it.first.id })
         assertEquals(ranked.map { it.first.id }, rankedFromReversed.map { it.first.id })
@@ -549,8 +641,8 @@ class MemoryRerankerTest {
             chunk(id = id) to (0.9f - id * 0.05f)
         }
 
-        val capped = reranker.rerank(candidates, now, halfLifeDays = 30, threshold = 0f, limit = 2)
-        val uncapped = reranker.rerank(candidates, now, halfLifeDays = 30, threshold = 0f, limit = 100)
+        val capped = reranker.rerank(candidates, now, halfLifeDays = 30, threshold = 0f, scale = scale, limit = 2)
+        val uncapped = reranker.rerank(candidates, now, halfLifeDays = 30, threshold = 0f, scale = scale, limit = 100)
 
         // Early-exit collapse must return exactly the prefix of the full result.
         assertEquals(uncapped.take(2).map { it.first.id }, capped.map { it.first.id })
@@ -570,6 +662,7 @@ class MemoryRerankerTest {
             nowMillis = now,
             halfLifeDays = 30,
             threshold = 0f,
+            scale = scale,
             limit = 2,
         )
 
@@ -589,6 +682,7 @@ class MemoryRerankerTest {
             nowMillis = now,
             halfLifeDays = 0,
             threshold = 0f,
+            scale = scale,
             limit = 5,
         )
 
@@ -603,6 +697,7 @@ class MemoryRerankerTest {
             nowMillis = now,
             halfLifeDays = 30,
             threshold = 0f,
+            scale = scale,
             limit = 0,
         )
 
@@ -616,6 +711,7 @@ class MemoryRerankerTest {
             nowMillis = now,
             halfLifeDays = 30,
             threshold = 0.55f,
+            scale = scale,
             limit = 5,
         )
 

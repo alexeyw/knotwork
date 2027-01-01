@@ -4,6 +4,7 @@ import android.content.Context
 import app.knotwork.android.data.engine.KoogClientFactory
 import app.knotwork.android.data.engine.KoogCloudLlmModelResolver
 import app.knotwork.android.data.local.AgentWorkspaceImpl
+import app.knotwork.android.data.network.FakeLocalNetworkAccess
 import app.knotwork.android.data.tools.local.executors.DeleteFileExecutor
 import app.knotwork.android.data.tools.local.executors.HttpRequestExecutor
 import app.knotwork.android.data.tools.local.executors.WriteFileExecutor
@@ -166,7 +167,13 @@ class PipelineSecurityContourTest {
         // Allowlist contains a different domain so the test target is rejected as off-list.
         every { settingsRepository.allowedHttpDomains } returns flowOf(listOf("example.org"))
         httpRequestExecutor =
-            HttpRequestExecutor(OkHttpClient(), settingsRepository, apiKeyRepository, networkActivityTracker)
+            HttpRequestExecutor(
+                OkHttpClient(),
+                settingsRepository,
+                apiKeyRepository,
+                networkActivityTracker,
+                FakeLocalNetworkAccess(),
+            )
 
         val toolNodeExecutor = ToolNodeExecutor(
             llmEngine,
@@ -205,6 +212,7 @@ class PipelineSecurityContourTest {
                 koogClientFactory,
                 cloudLlmModelResolver,
                 networkActivityTracker,
+                mockk(relaxed = true),
             ),
             SystemNodeExecutor(
                 llmEngine,

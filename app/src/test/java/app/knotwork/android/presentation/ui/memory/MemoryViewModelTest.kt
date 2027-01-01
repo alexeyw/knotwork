@@ -14,11 +14,11 @@ import app.knotwork.android.domain.services.EmbeddingProvider
 import app.knotwork.android.domain.services.EmbeddingProviderResolver
 import app.knotwork.android.domain.usecases.CompactionEstimate
 import app.knotwork.android.domain.usecases.EstimateCompactionUseCase
-import app.knotwork.android.domain.usecases.ExportMemoryBaseUseCase
 import app.knotwork.android.domain.usecases.MemoryCompactionUseCase
 import app.knotwork.android.domain.usecases.RetrieveRelevantMemoryUseCase
 import app.knotwork.android.domain.usecases.SaveMessageToMemoryUseCase
 import app.knotwork.android.domain.usecases.SaveToMemoryOutcome
+import app.knotwork.android.presentation.ui.common.FakePickedDocument
 import app.knotwork.design.screens.memory.MemoryCategory
 import app.knotwork.design.screens.memory.MemoryDateFilter
 import app.knotwork.design.screens.memory.MemorySortMode
@@ -41,7 +41,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import java.io.ByteArrayOutputStream
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class MemoryViewModelTest {
@@ -51,7 +50,7 @@ class MemoryViewModelTest {
     private lateinit var settingsRepository: SettingsRepository
     private lateinit var embeddingProviderResolver: EmbeddingProviderResolver
     private lateinit var embeddingProvider: EmbeddingProvider
-    private lateinit var exportMemoryBaseUseCase: ExportMemoryBaseUseCase
+    private lateinit var memoryExporter: MemoryExporter
     private lateinit var saveMessageToMemoryUseCase: SaveMessageToMemoryUseCase
     private lateinit var memoryCompactionUseCase: MemoryCompactionUseCase
     private lateinit var estimateCompactionUseCase: EstimateCompactionUseCase
@@ -78,7 +77,7 @@ class MemoryViewModelTest {
         settingsRepository = mockk(relaxed = true)
         embeddingProviderResolver = mockk(relaxed = true)
         embeddingProvider = mockk(relaxed = true)
-        exportMemoryBaseUseCase = mockk(relaxed = true)
+        memoryExporter = mockk(relaxed = true)
         saveMessageToMemoryUseCase = mockk(relaxed = true)
         memoryCompactionUseCase = mockk(relaxed = true)
         estimateCompactionUseCase = mockk(relaxed = true)
@@ -103,7 +102,7 @@ class MemoryViewModelTest {
         memoryRepository,
         settingsRepository,
         embeddingProviderResolver,
-        exportMemoryBaseUseCase,
+        memoryExporter,
         saveMessageToMemoryUseCase,
         memoryCompactionUseCase,
         estimateCompactionUseCase,
@@ -426,7 +425,7 @@ class MemoryViewModelTest {
     }
 
     @Test
-    fun `requestExportAll emits and exportAllTo writes the full table`() = runTest {
+    fun `requestExportAll emits and exportAllTo exports into the picked document`() = runTest {
         viewModel = createViewModel()
         testDispatcher.scheduler.advanceUntilIdle()
 
@@ -437,9 +436,10 @@ class MemoryViewModelTest {
         viewModel.requestExportAll()
         assertEquals(1, events.size)
 
-        val stream = ByteArrayOutputStream()
-        viewModel.exportAllTo(stream)
+        val picked = FakePickedDocument()
+        viewModel.exportAllTo(picked)
         testDispatcher.scheduler.advanceUntilIdle()
-        coVerify(exactly = 1) { exportMemoryBaseUseCase(target = stream, ids = null, nowMillis = any()) }
+
+        coVerify(exactly = 1) { memoryExporter.exportTo(picked) }
     }
 }

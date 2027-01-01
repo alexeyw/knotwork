@@ -12,6 +12,7 @@ import app.knotwork.android.data.prompt.UserVariableProvider
 import app.knotwork.android.data.repositories.ClarificationRepositoryImpl
 import app.knotwork.android.domain.engine.ChatHistoryWindowPlanner
 import app.knotwork.android.domain.engine.GraphExecutionEngine
+import app.knotwork.android.domain.engine.LengthLimitNotice
 import app.knotwork.android.domain.engine.NodeContextBuilder
 import app.knotwork.android.domain.engine.RunHeaders
 import app.knotwork.android.domain.engine.TaskQueueManager
@@ -78,6 +79,7 @@ import app.knotwork.android.domain.repositories.TriggerRepository
 import app.knotwork.android.domain.services.ApprovalNotifier
 import app.knotwork.android.domain.services.CeilingNotifier
 import app.knotwork.android.domain.services.ClarificationNotifier
+import app.knotwork.android.domain.services.EnglishChatSystemRows
 import app.knotwork.android.domain.services.NativeMemorySampler
 import app.knotwork.android.domain.services.RunEnvironment
 import app.knotwork.android.domain.usecases.EvaluateIfConditionUseCase
@@ -611,6 +613,7 @@ internal class GoldenTraceHarness(
             model.cloudClientFactory,
             model.cloudModelResolver,
             network,
+            LengthLimitNotice(chatRepository, EnglishChatSystemRows),
         )
         val factory = NodeExecutorFactory(
             InputNodeExecutor(),

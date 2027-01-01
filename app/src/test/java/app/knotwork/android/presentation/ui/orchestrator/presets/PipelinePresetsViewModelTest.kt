@@ -1,5 +1,6 @@
 package app.knotwork.android.presentation.ui.orchestrator.presets
 
+import androidx.lifecycle.viewModelScope
 import app.knotwork.android.R
 import app.knotwork.android.domain.models.ConnectionModel
 import app.knotwork.android.domain.models.NodeContextConfig
@@ -10,7 +11,6 @@ import app.knotwork.android.domain.models.PipelinePreset
 import app.knotwork.android.domain.models.PresetCategory
 import app.knotwork.android.domain.repositories.PipelinePresetRepository
 import app.knotwork.android.domain.usecases.LoadPipelineFromPresetUseCase
-import app.knotwork.android.domain.usecases.SavePipelineAsPresetUseCase
 import app.knotwork.android.presentation.ui.common.FakePickedDocument
 import app.knotwork.android.presentation.ui.common.UiText
 import io.mockk.coEvery
@@ -18,6 +18,7 @@ import io.mockk.coVerify
 import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -39,7 +40,6 @@ class PipelinePresetsViewModelTest {
 
     private lateinit var pipelinePresetRepository: PipelinePresetRepository
     private lateinit var loadPipelineFromPresetUseCase: LoadPipelineFromPresetUseCase
-    private lateinit var savePipelineAsPresetUseCase: SavePipelineAsPresetUseCase
 
     private val testDispatcher = StandardTestDispatcher()
 
@@ -51,7 +51,6 @@ class PipelinePresetsViewModelTest {
         Dispatchers.setMain(testDispatcher)
         pipelinePresetRepository = mockk(relaxed = true)
         loadPipelineFromPresetUseCase = mockk()
-        savePipelineAsPresetUseCase = mockk()
         coEvery { pipelinePresetRepository.getBundledPresets() } returns bundledFlow
         coEvery { pipelinePresetRepository.getUserPresets() } returns userFlow
     }
@@ -71,7 +70,6 @@ class PipelinePresetsViewModelTest {
     private fun newVm(): PipelinePresetsViewModel = PipelinePresetsViewModel(
         pipelinePresetRepository,
         loadPipelineFromPresetUseCase,
-        savePipelineAsPresetUseCase,
         mockk(relaxed = true),
         ioDispatcher = testDispatcher,
     )
@@ -93,6 +91,20 @@ class PipelinePresetsViewModelTest {
     }
 
     @Test
+    fun `given the screen is left as the file opens when a preset is saved then it is written whole`() = runTest {
+        val vm = newVm()
+        val exported = preset("p1", isBundled = false, category = PresetCategory.LOCAL)
+        val picked = FakePickedDocument(onOpen = { vm.viewModelScope.cancel() })
+
+        vm.holdForExport(exported)
+        vm.exportTo(picked)
+        advanceUntilIdle()
+
+        assertEquals(vm.exportPresetToJson(exported), picked.bytes.toString(Charsets.UTF_8))
+        assertTrue(picked.stream.closed)
+    }
+
+    @Test
     fun `given no held preset when the document arrives then the empty file is removed and the failure said`() =
         runTest {
             // A process death while the picker was open: the new view model holds nothing.
@@ -106,6 +118,22 @@ class PipelinePresetsViewModelTest {
             assertEquals(0, picked.openCount)
             assertEquals(UiText(R.string.orchestrator_preset_export_failed), vm.uiState.value.errorMessage)
         }
+
+    @Test
+    fun `given no held preset and an existing file when it arrives then it stays and the failure is said`() = runTest {
+        val vm = newVm()
+        val picked = FakePickedDocument(size = 512)
+
+        vm.exportTo(picked)
+        advanceUntilIdle()
+
+        assertFalse(picked.deleteAsked)
+        assertEquals(
+            "the user must not be told to delete it",
+            UiText(R.string.orchestrator_preset_export_failed),
+            vm.uiState.value.errorMessage,
+        )
+    }
 
     @Test
     fun `given no held preset and a file that cannot be deleted when it arrives then its name is said`() = runTest {

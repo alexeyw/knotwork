@@ -6,10 +6,11 @@ import org.junit.Test
 
 /**
  * Census of the code that turns a cloud model's stream into an answer — every caller of
- * `executeStreaming` — and the rule that each asks `CloudStreamEnd` whether the stream was cut off.
+ * `executeStreaming` — and the rule that each asks `CloudStreamEnd` how the answer ended.
  *
  * **Why.** An OpenAI-compatible client ends a stream whose connection dropped *normally*,
- * without a finish reason, so half an answer looks like a whole one. The Cloud node checked
+ * without a finish reason, and any provider ends an answer it stopped itself with a reason that
+ * says so, so part of an answer looks like a whole one. The Cloud node checked
  * for it; a delegated task and a structured step on a cloud model did not, and passed cut
  * answers on as complete ones. A new caller that reads text deltas and drops the end frame
  * repeats that, and this test fails until it asks the shared rule.
@@ -66,6 +67,8 @@ class CloudStreamEndCallersGuardTest {
         val FORWARDERS = setOf(
             // The retry wrapper around every cloud client.
             "RetryingCloudLlmClient.kt",
+            // Koog's Anthropic client with the model's answer limit added to the request.
+            "AnthropicClients.kt",
         )
 
         /** Every file that turns a cloud stream into an answer. */

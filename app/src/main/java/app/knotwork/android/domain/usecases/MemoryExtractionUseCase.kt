@@ -22,6 +22,7 @@ import app.knotwork.android.domain.services.EmbeddingProviderResolver
 import app.knotwork.android.domain.services.MemorySearchStatsTracker
 import app.knotwork.android.domain.services.MemorySupersedeJudge
 import app.knotwork.android.domain.services.MemoryVectorSimilarity
+import app.knotwork.android.domain.services.PersonalMessageFinder
 import app.knotwork.android.domain.services.SupersedeVerdict
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -43,18 +44,26 @@ import javax.inject.Inject
  *     something this device's user said, whatever role the file gave it; a
  *     [relayed][ChatMessage.relayed] AGENT row is not something the assistant
  *     said — an OUTPUT node in echo mode saved a tool's result as the reply.
- *  2. Render the conservative extraction system prompt
+ *  2. Ask the model about each of the user's messages in that slice that no pass
+ *     has read yet ([PersonalMessageFinder]), and stop when none says anything
+ *     about the user: asked for facts where there are none, a local model saves
+ *     the answer to the question or the request itself. A model found unable to
+ *     answer that question is not asked it, and the pass stops here.
+ *  3. Render the conservative extraction system prompt
  *     ([DefaultPrompts.MemoryExtraction.SYSTEM_FALLBACK]) — resolving `$DATE`
  *     for temporal grounding — and run it once through the local LiteRT model.
- *  3. Parse the model's reply as a JSON array of `{type, text}` facts.
- *  4. Embed every fact with the **active** provider. A fact within
- *     [MemoryVectorSimilarity.NEAR_DUPLICATE_THRESHOLD] of one accepted earlier
- *     in the same pass is skipped.
- *  5. Find the stored chunk nearest to each remaining fact (over the **full**
+ *  4. Parse the model's reply as a JSON array of `{type, text}` facts, and drop a
+ *     fact that is one of the prompt's own examples
+ *     ([DefaultPrompts.MemoryExtraction.EXAMPLE_FACTS]) unless the user said it.
+ *  5. Embed every fact with the **active** provider, whose
+ *     [EmbeddingSimilarityScale] says what a similarity means. A fact within
+ *     [EmbeddingSimilarityScale.sameFact] of one accepted earlier in the same pass
+ *     is skipped.
+ *  6. Find the stored chunk nearest to each remaining fact (over the **full**
  *     stored pool — an old fact must stay a candidate no matter its age). Below
- *     the threshold, the fact is new. At or above it the vector has only found
- *     a candidate: on the bundled embedder a rewording, a correction and a
- *     different fact of the same shape can all land there, so
+ *     [EmbeddingSimilarityScale.supersedeCandidate], the fact is new. At or above
+ *     it the vector has only found a candidate: on the bundled embedder a rewording,
+ *     a correction and a different fact of the same shape can all land there, so
  *     [MemorySupersedeJudge] reads the two texts (an identical text is the same
  *     fact without asking):
  *     - [SupersedeVerdict.SAME] — nothing is written;
@@ -63,7 +72,11 @@ import javax.inject.Inject
  *       replaced, so the update is stored beside it as its waiting update;
  *     - [SupersedeVerdict.DIFFERENT] or [SupersedeVerdict.UNDECIDED] — the fact
  *       is saved as a new chunk, so a judge that fails loses and hides nothing.
- *  6. New chunks are tagged with [MemorySource.ChatSession] and the fact type.
+ *  7. New chunks are tagged with [MemorySource.ChatSession] and the fact type.
+ *
+ * A message counts as read once it was found to say nothing, or once the facts were
+ * extracted and saved. A pass that is cancelled or fails on the way leaves it unread,
+ * so the next one asks about it again.
  *
  * **Which rows are read.** Only [Role.USER] and [Role.AGENT] — an allowlist, so
  * a role added later is excluded until someone decides otherwise. [Role.SYSTEM]
@@ -99,6 +112,8 @@ import javax.inject.Inject
  * @property metricsRepository Sink for the per-pass repair-attempt counter.
  * @property supersedeJudge Decides whether a fact close to a stored chunk
  *   restates it, updates it, or is a different fact.
+ * @property personalMessageFinder Decides, before anything is extracted, whether an
+ *   unread message says anything about the user.
  * @property memoryHistoryRepository Finds a fact's nearest stored chunk and
  *   replaces a chunk in place or stores a waiting update of a pinned one.
  */
@@ -114,6 +129,7 @@ class MemoryExtractionUseCase @Inject constructor(
     private val runSettings: RunSettings,
     private val metricsRepository: MetricsRepository,
     private val supersedeJudge: MemorySupersedeJudge,
+    private val personalMessageFinder: PersonalMessageFinder,
     private val memoryHistoryRepository: MemoryHistoryRepository,
 ) {
 
@@ -125,8 +141,8 @@ class MemoryExtractionUseCase @Inject constructor(
      * @param messages The conversation to mine. Only its [EXTRACTED_ROLES] rows
      *   written on this device are read (never an imported or a relayed row), and of those only
      *   the trailing [RECENT_MESSAGE_WINDOW]; passes
-     *   with fewer than [MIN_MESSAGES_TO_EXTRACT] such rows are skipped (too
-     *   little signal).
+     *   with fewer than [MIN_MESSAGES_TO_EXTRACT] such rows, or with no unread one
+     *   of the user's, are skipped.
      * @return A summary of how many facts were parsed, saved, and skipped as
      *   duplicates.
      */
@@ -134,7 +150,8 @@ class MemoryExtractionUseCase @Inject constructor(
         withContext(Dispatchers.Default) {
             val recent = messages.filter { it.writtenOnThisDevice && !it.relayed && it.role in EXTRACTED_ROLES }
                 .takeLast(RECENT_MESSAGE_WINDOW)
-            if (recent.size < MIN_MESSAGES_TO_EXTRACT) {
+            val unread = personalMessageFinder.unread(sessionId, recent.filter { it.role == Role.USER })
+            if (recent.size < MIN_MESSAGES_TO_EXTRACT || unread.isEmpty()) {
                 return@withContext MemoryExtractionOutcome.EMPTY
             }
 
@@ -146,13 +163,29 @@ class MemoryExtractionUseCase @Inject constructor(
                 return@withContext MemoryExtractionOutcome.EMPTY
             }
 
-            val facts = extractFacts(recent)
-            if (facts.isEmpty()) {
-                return@withContext MemoryExtractionOutcome(parsed = 0, saved = 0, skippedDuplicates = 0)
+            if (!personalMessageFinder.anyIsPersonal(sessionId, unread)) {
+                Timber.tag(TAG).d("Nothing new about the user in the conversation; skipping memory extraction")
+                return@withContext MemoryExtractionOutcome.EMPTY
             }
 
-            persistNovelFacts(sessionId, facts)
+            extractAndSave(sessionId, recent).also { outcome ->
+                if (!outcome.failed) personalMessageFinder.markRead(sessionId, unread)
+            }
         }
+
+    /**
+     * Extracts the facts from [recent] and writes those the user stated.
+     *
+     * @param sessionId Session recorded as the provenance of each written fact.
+     * @param recent The conversational turns the pass reads, oldest first.
+     * @return Outcome counters for the pass.
+     */
+    private suspend fun extractAndSave(sessionId: String, recent: List<ChatMessage>): MemoryExtractionOutcome {
+        val extracted = extractFacts(recent) ?: return MemoryExtractionOutcome.EMPTY.copy(failed = true)
+        val userMessages = recent.filter { it.role == Role.USER }.map { it.content }
+        val facts = extracted.filterNot { it.isCopiedExample(userMessages) }
+        return if (facts.isEmpty()) MemoryExtractionOutcome.EMPTY else persistNovelFacts(sessionId, facts)
+    }
 
     /**
      * Builds the extraction prompt, runs it through the structured-output gate,
@@ -164,16 +197,16 @@ class MemoryExtractionUseCase @Inject constructor(
      * re-inferences. Each repair attempt bumps the off-graph `MEMORY_EXTRACTION`
      * repair counter so the cost of a stumbling model is observable.
      *
-     * This pass is **best-effort**: a gate failure (repairs exhausted), a
-     * non-cancellation inference error, or a reply with no recognised facts all
-     * yield an empty list rather than throwing, so a background extraction can
-     * never break a conversation. Only elements with a non-blank `text` and a
-     * recognised `type` ([VALID_FACT_TYPES]) survive.
+     * This pass is **best-effort**: a gate failure (repairs exhausted) and a reply
+     * with no recognised facts yield an empty list, and a non-cancellation inference
+     * error yields `null`; none of them throws, so a background extraction can never
+     * break a conversation. Only elements with a non-blank `text` and a recognised
+     * `type` ([VALID_FACT_TYPES]) survive.
      *
      * @param messages Trailing slice of the conversation to embed in the prompt.
-     * @return The recognised facts (possibly empty).
+     * @return The recognised facts (possibly empty), or `null` when the model call failed.
      */
-    private suspend fun extractFacts(messages: List<ChatMessage>): List<ExtractedFact> {
+    private suspend fun extractFacts(messages: List<ChatMessage>): List<ExtractedFact>? {
         val systemPrompt = promptTemplateEngine.render(
             DefaultPrompts.MemoryExtraction.SYSTEM_FALLBACK,
             promptVariableProviders.toList(),
@@ -199,7 +232,7 @@ class MemoryExtractionUseCase @Inject constructor(
             throw e
         } catch (e: Exception) {
             Timber.tag(TAG).w(e, "Memory extraction inference failed")
-            return emptyList()
+            return null
         }
 
         return when (result) {
@@ -222,7 +255,7 @@ class MemoryExtractionUseCase @Inject constructor(
     /**
      * Embeds every fact and writes it according to what it is relative to the
      * nearest stored chunk: skipped, replacing that chunk, waiting on it when it is
-     * pinned, or new (see the class KDoc, steps 4–6).
+     * pinned, or new (see the class KDoc, steps 5–7).
      *
      * @param sessionId Session recorded as the provenance of each written fact.
      * @param facts Parsed candidate facts.
@@ -241,7 +274,7 @@ class MemoryExtractionUseCase @Inject constructor(
             throw e
         } catch (e: Exception) {
             Timber.tag(TAG).w(e, "Failed to embed extracted facts; skipping the pass")
-            return MemoryExtractionOutcome(parsed = facts.size, saved = 0, skippedDuplicates = 0)
+            return MemoryExtractionOutcome(parsed = facts.size, saved = 0, skippedDuplicates = 0, failed = true)
         }
         if (embeddings.size != facts.size) {
             // Defensive: a provider that breaks the index-alignment contract
@@ -252,9 +285,10 @@ class MemoryExtractionUseCase @Inject constructor(
                 embeddings.size,
                 facts.size,
             )
-            return MemoryExtractionOutcome(parsed = facts.size, saved = 0, skippedDuplicates = 0)
+            return MemoryExtractionOutcome(parsed = facts.size, saved = 0, skippedDuplicates = 0, failed = true)
         }
 
+        val scale = provider.similarityScale
         val source = MemorySource.ChatSession(sessionId)
         val acceptedEmbeddings = mutableListOf<FloatArray>()
         var counts = MemoryExtractionOutcome(parsed = facts.size, saved = 0, skippedDuplicates = 0)
@@ -262,7 +296,7 @@ class MemoryExtractionUseCase @Inject constructor(
         for (i in facts.indices) {
             val fact = facts[i]
             val embedding = embeddings[i]
-            if (acceptedEmbeddings.any { MemoryVectorSimilarity.cosine(embedding, it) >= NEAR_DUPLICATE }) {
+            if (acceptedEmbeddings.any { MemoryVectorSimilarity.cosine(embedding, it) >= scale.sameFact }) {
                 counts = counts.copy(skippedDuplicates = counts.skippedDuplicates + 1)
                 continue
             }
@@ -270,7 +304,7 @@ class MemoryExtractionUseCase @Inject constructor(
             val tags = listOf(fact.type)
             val candidate = memoryHistoryRepository.findSupersedeCandidate(embedding)
             memorySearchStatsTracker.record(listOfNotNull(candidate?.second))
-            val stored = candidate?.takeIf { it.second >= NEAR_DUPLICATE }?.first
+            val stored = candidate?.takeIf { it.second >= scale.supersedeCandidate }?.first
             when (if (stored == null) SupersedeVerdict.DIFFERENT else verdictFor(stored.text, fact.text)) {
                 SupersedeVerdict.SAME -> {
                     counts = counts.copy(skippedDuplicates = counts.skippedDuplicates + 1)
@@ -318,6 +352,20 @@ class MemoryExtractionUseCase @Inject constructor(
         } else {
             supersedeJudge.judge(stored = stored, incoming = incoming)
         }
+
+    /**
+     * Whether this fact is one of the extraction prompt's own examples, handed back
+     * by the model with nothing in [userMessages] to bear it out. An example the
+     * user did state is a fact like any other.
+     *
+     * @param userMessages The user's messages the fact was extracted from.
+     * @return `true` when the fact must not be saved.
+     */
+    private fun ExtractedFact.isCopiedExample(userMessages: List<String>): Boolean {
+        val example = DefaultPrompts.MemoryExtraction.EXAMPLE_FACTS
+            .firstOrNull { it.text.normalisedFact() == text.normalisedFact() }
+        return example != null && !example.isStatedIn(userMessages)
+    }
 
     /** Lower-cased, whitespace-collapsed text without a closing full stop. */
     private fun String.normalisedFact(): String = trim().trimEnd('.').trim().lowercase().split(WHITESPACE)
@@ -377,9 +425,6 @@ class MemoryExtractionUseCase @Inject constructor(
         /** Recognised fact categories emitted by the extraction prompt. */
         val VALID_FACT_TYPES = setOf("preference", "event", "relation")
 
-        /** The near-duplicate threshold, at which a stored chunk becomes a candidate. */
-        const val NEAR_DUPLICATE = MemoryVectorSimilarity.NEAR_DUPLICATE_THRESHOLD
-
         /** Separator of words when a fact's text is compared verbatim. */
         val WHITESPACE = Regex("\\s+")
     }
@@ -395,6 +440,8 @@ class MemoryExtractionUseCase @Inject constructor(
      *   the old text as an earlier version.
      * @property waitingOnPinned Number of facts stored as the waiting update of a
      *   pinned chunk.
+     * @property failed Whether the model or the embedding backend failed on the way.
+     *   Nothing was written then, and the next pass reads the same messages again.
      */
     data class MemoryExtractionOutcome(
         val parsed: Int,
@@ -402,6 +449,7 @@ class MemoryExtractionUseCase @Inject constructor(
         val skippedDuplicates: Int,
         val replaced: Int = 0,
         val waitingOnPinned: Int = 0,
+        val failed: Boolean = false,
     ) {
         /** Shared constants for [MemoryExtractionOutcome]. */
         companion object {

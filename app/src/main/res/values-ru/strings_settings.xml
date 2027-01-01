@@ -10,7 +10,7 @@
     <string name="settings_unit_megabytes">%1$d МБ</string>
     <string name="settings_unit_kilobytes">%1$d КБ</string>
     <string name="settings_unit_hours">%1$d ч</string>
-    <string name="settings_memory_embedding_on_device">На устройстве (Universal Sentence Encoder)</string>
+    <string name="settings_memory_embedding_on_device">На устройстве (многоязычная)</string>
     <!-- Why the last backend probe failed, when the app words it. -->
     <string name="settings_test_backend_failure_no_model">Активная модель не выбрана.</string>
     <string name="settings_test_backend_failure_file_missing">Файла модели нет на устройстве. Загрузите его заново.</string>
@@ -84,6 +84,7 @@
     <string name="settings_test_label">Проверка подключения</string>
     <string name="settings_test_run">Проверить</string>
     <string name="settings_test_cancel">Отменить</string>
+    <string name="settings_test_open_settings">Открыть настройки</string>
     <string name="settings_test_again">Проверить снова</string>
     <string name="settings_test_idle_provider">Запрашивает список моделей. Промпт не отправляется, токены не тратятся.</string>
     <string name="settings_test_idle_mcp">Подключается с указанными выше значениями и получает список инструментов. Ничего не сохраняет.</string>
@@ -125,6 +126,7 @@
     <string name="settings_test_failed_dns">Не удаётся найти %1$s. Проверьте написание адреса.</string>
     <string name="settings_test_failed_offline">Не удаётся связаться с %1$s. Убедитесь, что телефон в сети, и проверьте снова.</string>
     <string name="settings_test_failed_conn_refused">Сервер %1$s отклонил подключение. Убедитесь, что он запущен и слушает этот порт.</string>
+    <string name="settings_test_failed_local_network">Нет подключения к %1$s: адрес в локальной сети, а Android не разрешил Knotwork доступ к ней. Разрешите «Устройства поблизости» в настройках приложения и попробуйте снова.</string>
     <string name="settings_test_failed_timeout">Сервер %1$s не ответил за %2$d с. Убедитесь, что он запущен и доступен с этого телефона.</string>
     <string name="settings_test_failed_silence">Сервер %1$s подключился, но ничего не присылал %2$d с. Перезапустите сервер и проверьте снова.</string>
     <string name="settings_test_failed_other">Неожиданный ответ (%1$d): «%2$s». Убедитесь, что адрес ведёт к API, а не к веб-странице, — или введите id модели ниже.</string>
@@ -141,6 +143,8 @@
     <string name="settings_memory_stat_avg_score">Средняя оценка</string>
     <string name="settings_memory_stat_dash">—</string>
     <string name="settings_memory_auto_extract_title">Автоизвлечение из разговоров</string>
+    <string name="settings_memory_unfit_model_banner">%1$s не отличает факты о вас от обычных вопросов, поэтому из чатов ничего не сохраняется. Выберите другую модель или сохраняйте факты вручную.</string>
+    <string name="settings_memory_choose_model">Выбрать модель</string>
     <string name="settings_memory_param_top_k_title">Результаты поиска (top-K)</string>
     <string name="settings_memory_param_threshold_title">Порог сходства</string>
     <string name="settings_memory_param_half_life_title">Полураспад свежести</string>
@@ -185,6 +189,7 @@
     <string name="settings_memory_import_not_saved">Импорт не удался — ничего не сохранено.</string>
     <string name="settings_memory_import_failed_generic">Импорт не удался.</string>
     <string name="settings_memory_import_too_large">Файл больше %1$s — это наибольший размер, который это устройство импортирует за раз.</string>
+    <string name="settings_memory_import_unreadable">Не удалось прочитать выбранный файл.</string>
     <string name="settings_restart_required_message">Изменение вступит в силу после перезапуска.</string>
     <string name="settings_destructive_clear_memory_title">Очистить всю память?</string>
     <string name="settings_destructive_clear_memory_body">Будут удалены все фрагменты памяти на этом устройстве, включая закреплённые. Отменить это нельзя.</string>
@@ -280,6 +285,7 @@
     <string name="settings_usage_duration_none">—</string>
     <string name="settings_usage_export_filename">knotwork-usage.json</string>
     <string name="settings_usage_share_title">Статистика использования Knotwork</string>
+    <string name="settings_usage_export_failed">Не удалось сохранить статистику</string>
     <string name="settings_usage_reset_title">Сбросить статистику использования?</string>
     <string name="settings_usage_reset_body">Все счётчики использования на устройстве будут удалены навсегда. Настройка записи не изменится.</string>
     <string name="settings_usage_reset_confirm">Сбросить</string>

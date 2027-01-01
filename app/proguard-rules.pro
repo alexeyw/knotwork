@@ -97,8 +97,10 @@
 
 # ─── MediaPipe + LiteRT (native + reflection) ────────────────────────────────
 # JNI bindings reach into Java classes by name; R8 cannot follow native frame.
-# LiteRT-LM ships under `com.google.ai.edge`; no dependency has
-# `org.tensorflow.lite` classes, so no keep rule names that package.
+# LiteRT-LM ships under `com.google.ai.edge`. The LiteRT modules it brings also
+# carry the `org.tensorflow.lite` interpreter API. Neither LiteRT-LM nor the app
+# calls it, so no rule here names that package: R8 drops it but for two classes
+# the modules' own rules keep.
 -keep class com.google.mediapipe.** { *; }
 -keep class com.google.ai.edge.** { *; }
 -dontwarn com.google.mediapipe.**

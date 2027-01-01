@@ -40,11 +40,15 @@ interface LocalModelRepository {
     suspend fun updateModel(model: LocalModel)
 
     /**
-     * Deletes a model record by its ID.
+     * Deletes a model: its file, its performance history and its record.
+     *
+     * Whatever the runtime made from the file stays — the caller that deletes a model for
+     * the user is [app.knotwork.android.domain.usecases.DeleteModelUseCase].
      *
      * @param id The ID of the model to delete.
+     * @return The path the model's file was at, or `null` when no model has this ID.
      */
-    suspend fun deleteModelById(id: Long)
+    suspend fun deleteModelById(id: Long): String?
 
     /**
      * Sets a specific model as the active one, unsetting any previously active models.

@@ -12,11 +12,13 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
 
@@ -100,6 +102,30 @@ class MemoryAutoExtractionCoordinatorTest {
         advanceUntilIdle()
 
         coVerify(exactly = 1) { memoryExtractionUseCase.invoke(sessionId, messages) }
+    }
+
+    @Test
+    fun `given a pass still running when the next reply completes then it is cancelled and another starts`() = runTest {
+        coordinator.scope = this
+        var cancelled = 0
+        coEvery { memoryExtractionUseCase.invoke(any(), any()) } coAnswers {
+            try {
+                awaitCancellation()
+            } finally {
+                cancelled++
+            }
+        } andThen MemoryExtractionUseCase.MemoryExtractionOutcome.EMPTY
+
+        coordinator.onPipelineCompleted(sessionId)
+        advanceTimeBy(31_000)
+        coVerify(exactly = 1) { memoryExtractionUseCase.invoke(sessionId, messages) }
+        assertEquals(0, cancelled)
+
+        coordinator.onPipelineCompleted(sessionId)
+        advanceUntilIdle()
+
+        assertEquals(1, cancelled)
+        coVerify(exactly = 2) { memoryExtractionUseCase.invoke(sessionId, messages) }
     }
 
     @Test

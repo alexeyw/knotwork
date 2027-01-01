@@ -1,5 +1,7 @@
 package app.knotwork.android.data.tools.local.executors
 
+import app.knotwork.android.data.network.FakeLocalNetworkAccess
+import app.knotwork.android.data.network.UnansweredAddress
 import app.knotwork.android.data.repositories.NetworkActivityTrackerImpl
 import app.knotwork.android.domain.constants.SettingsDefaults
 import app.knotwork.android.domain.models.CloudProvider
@@ -28,6 +30,8 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.net.InetAddress
+import java.net.ServerSocket
 import java.util.concurrent.TimeUnit
 
 /**
@@ -45,6 +49,7 @@ class HttpRequestExecutorTest {
     private val apiKeys = mockk<ApiKeyRepository>(relaxed = true)
     private val client = OkHttpClient()
     private val networkActivity = NetworkActivityTrackerImpl()
+    private val localNetwork = FakeLocalNetworkAccess()
 
     private lateinit var executor: HttpRequestExecutor
 
@@ -56,7 +61,7 @@ class HttpRequestExecutorTest {
         every { apiKeys.getApiKey(any()) } returns flowOf(null)
         every { settings.httpToolMaxResponseBytes } returns
             flowOf(SettingsDefaults.HTTP_TOOL_MAX_RESPONSE_BYTES_DEFAULT)
-        executor = HttpRequestExecutor(client, settings, apiKeys, networkActivity)
+        executor = HttpRequestExecutor(client, settings, apiKeys, networkActivity, localNetwork)
     }
 
     @After
@@ -226,7 +231,9 @@ class HttpRequestExecutorTest {
         runBlocking {
             allow(server.hostName)
             server.enqueue(MockResponse.Builder().body("x".repeat(30)).throttleBody(1, 1, TimeUnit.SECONDS).build())
-            val deadlined = HttpRequestExecutor(client, settings, apiKeys, networkActivity, callDeadlineMs = 1_000L)
+            localNetwork.missing = true
+            val deadlined =
+                HttpRequestExecutor(client, settings, apiKeys, networkActivity, localNetwork, callDeadlineMs = 1_000L)
 
             val result = withTimeout(10_000) {
                 withContext(Dispatchers.IO) {
@@ -235,6 +242,50 @@ class HttpRequestExecutorTest {
             }
 
             assertTrue(result, result.startsWith("Error: request to"))
+            // The server answered, so whatever the permission says, it is not what stopped this.
+            assertFalse(result, result.contains("Android has not allowed"))
+        }
+
+    @Test
+    fun `given Android withholds the local network when an address never answers then the model is told why`() =
+        runBlocking {
+            UnansweredAddress().use { silent ->
+                allow("127.0.0.1")
+                localNetwork.missing = true
+                val blocked =
+                    HttpRequestExecutor(client, settings, apiKeys, networkActivity, localNetwork, callDeadlineMs = 500L)
+
+                val result = withContext(Dispatchers.IO) {
+                    blocked.execute(
+                        """{"method":"GET","url":"http://${silent.authority}/api"}""",
+                        ToolExecutionContext.EMPTY,
+                    )
+                }
+
+                assertTrue(result, result.contains("Android has not allowed Knotwork"))
+            }
+        }
+
+    @Test
+    fun `given a host that accepts and stalls the encryption when execute then it is not called the block`() =
+        runBlocking {
+            // A plain listener that never answers the TLS greeting: reached, so not withheld.
+            ServerSocket(0, 5, InetAddress.getByName("127.0.0.1")).use { listener ->
+                allow("127.0.0.1")
+                localNetwork.missing = true
+                val deadlined =
+                    HttpRequestExecutor(client, settings, apiKeys, networkActivity, localNetwork, callDeadlineMs = 500L)
+
+                val result = withContext(Dispatchers.IO) {
+                    deadlined.execute(
+                        """{"method":"GET","url":"https://127.0.0.1:${listener.localPort}/api"}""",
+                        ToolExecutionContext.EMPTY,
+                    )
+                }
+
+                assertTrue(result, result.startsWith("Error: request to"))
+                assertFalse(result, result.contains("Android has not allowed"))
+            }
         }
 
     @Test

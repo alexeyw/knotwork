@@ -43,10 +43,10 @@ import javax.inject.Inject
 @HiltViewModel
 class MoreViewModel @Inject constructor(
     memoryRepository: MemoryRepository,
-    private val localModelRepository: LocalModelRepository,
-    private val promptPresetRepository: PromptPresetRepository,
-    private val taskQueueManager: TaskQueueManager,
-    private val networkActivityTracker: NetworkActivityTracker,
+    localModelRepository: LocalModelRepository,
+    promptPresetRepository: PromptPresetRepository,
+    taskQueueManager: TaskQueueManager,
+    networkActivityTracker: NetworkActivityTracker,
     pipelinePresetRepository: PipelinePresetRepository,
     private val listWorkspaceUseCase: ListWorkspaceUseCase,
     chatRepository: ChatRepository,

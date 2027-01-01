@@ -690,12 +690,20 @@ ask the same catalog, so none of them can name a model a run would not use.
 A provider Koog lists gets an entry in
 [`KoogModelMapper`](../app/src/main/java/app/knotwork/android/data/engine/KoogModelMapper.kt):
 its default and the models it offers, as Koog's own constants — never an
-`LLModel` built by hand, since Koog's client routes by a constant's
+`LLModel` built there by hand, since Koog's client routes by a constant's
 capabilities. A provider whose model is typed needs no entry; give it a default
 in `KoogCloudModelCatalog` only if it has one. `CloudModelListGuardTest` then
 holds the list against Koog's catalogue: every chat constant Koog declares for
 the provider is offered or left out in the test with a reason, so a Koog upgrade
 fails the build until its new models are sorted.
+
+A model the provider serves and Koog does not name yet is an entry of
+[`ProviderPageModel`](../app/src/main/java/app/knotwork/android/data/engine/ProviderPageModel.kt):
+a copy of the closest Koog constant under the new id, with the limits the
+provider's page gives, the page's address and the day it was read. Read the
+page for the endpoints and the inputs as well, because the copy keeps the
+constant's. The same guard fails the build once Koog declares the model: offer
+Koog's constant then and delete the entry.
 
 ### 3.4. Store the API key securely
 
@@ -801,9 +809,12 @@ Return `false` when you have no evidence, and say why in the KDoc:
 - **A client that never emits a finish reason** (Koog's Ollama client) —
   returning `true` fails *every healthy run*, because absence carries no
   information.
-- **A client you could not test** (Anthropic, whose parser rejected the
-  crafted SSE fixture) — the existing entries record "excluded pending
-  measurement" rather than a guess, and so should yours.
+- **A client that raises on a cut** (Anthropic's) — there is nothing to
+  look for: `CloudStreamEnd.isCutOff` recognises the exception, and every
+  caller reports it in the same words.
+- **A server you could not test** (OpenRouter, Groq, a server the user
+  runs) — the existing entries record "excluded pending measurement" rather
+  than a guess, and so should yours.
 
 The answer can depend on the model, not only the provider: Koog's OpenAI
 client sends a model that supports only the Responses API through that API,
@@ -816,7 +827,12 @@ To measure it, point the client's `baseUrl` at a local socket stub from a
 JVM test and cut the socket mid-stream: the Koog clients accept `baseUrl`
 in their settings, so this exercises the real SSE branch on the same
 engine the device uses. Compare the terminal frame of a cut stream
-against a complete one. Whatever you conclude, write the evidence into
+against a complete one. Then look up the finish reasons the provider
+documents and check that `CloudStreamEnd` knows each of them: whole, length
+limit, refusal or interruption. One it does not know lets the answer through
+with a console line, so a refusal under a new name would pass as an answer.
+Add the provider to the lists of `CloudAnswerEndEndToEndTest`, which runs the
+three callers on them. Whatever you conclude, write the evidence into
 the KDoc entry — the table is only trustworthy while every row says what
 it is based on.
 
@@ -1462,9 +1478,12 @@ full memory lifecycle these vectors flow through is documented in
 > **Dimension warning.** Vectors from different providers are **not**
 > comparable — switching the active provider strands every chunk embedded
 > under the old one in a foreign space (cosine collapses to ~0) until they
-> are re-embedded. The app handles this with the `needsReembedding` flag
-> and the background re-embed worker (see §2.1 in `architecture.md`); your
-> provider just needs to report an honest `dimension`.
+> are re-embedded. After a switch that is the user's step: Settings → Memory
+> shows a banner with a **Re-embed** button. The app recomputes by itself, in
+> the background, only the chunks marked `needsReembedding`: imported from
+> another provider, or left by the on-device model before the multilingual one
+> (see §2.1 in `architecture.md`). Your provider just needs to report an honest
+> `dimension`.
 
 ### 6.1. Implement the `EmbeddingProvider` interface
 
@@ -1477,6 +1496,16 @@ implementing
   change it once shipped).
 - `displayName` — the label shown in the Settings → Memory picker.
 - `dimension` — the exact vector length the backend produces.
+- `similarityScale` — what a cosine similarity means between two of your
+  vectors ([`EmbeddingSimilarityScale`](../app/src/main/java/app/knotwork/android/domain/services/EmbeddingSimilarityScale.kt)):
+  from which score a stored fact is worth comparing with a new one, from which
+  two facts are taken for one without reading them, from which your model
+  cannot tell two facts apart, and from which a memory answers a question (the
+  default of **Similarity threshold** and the range of its slider). Embedders
+  differ widely here, so the property has no default. Measure it on labelled
+  pairs of facts (`app/src/test/resources/memory/supersede_pairs_source.json` has
+  some) and on questions with their answers. A scale that is too loose loses
+  facts: they are skipped as repeats of others.
 - `isAvailable()` — return `false` when required configuration is missing
   (no API key, no server URL). The resolver then falls back to the
   always-present on-device default instead of returning a provider that
@@ -1487,13 +1516,13 @@ implementing
 
 Cloud-shaped providers can reuse the `KoogEmbedderFactory` seam (see
 `CloudEmbeddingProvider` / `OllamaEmbeddingProvider`), which already maps
-`List<Double> → FloatArray` and falls back to on-device USE when
+`List<Double> → FloatArray` and falls back to the on-device model when
 unconfigured.
 
 ### 6.2. Add the id constant
 
 Add the new id as a `const val` in the `EmbeddingProvider` companion
-object (alongside `ID_USE` / `ID_OPENAI_3_SMALL` / `ID_OLLAMA`). This is
+object (alongside `ID_MUSE` / `ID_OPENAI_3_SMALL` / `ID_OLLAMA`). This is
 the single source of truth shared by the DI binding, the resolver
 fallback, and `SettingsDefaults`.
 
@@ -1530,7 +1559,7 @@ backend needs credentials (API key / base URL), add that field under
   `EmbeddingException`). Mock the transport / Koog client; do not hit a
   real network.
 - A `EmbeddingProviderResolver` test asserting your id resolves to your
-  provider when active and available, and falls back to `ID_USE` when it
+  provider when active and available, and falls back to `ID_MUSE` when it
   is not (the resolver's two fallback branches).
 
 ---

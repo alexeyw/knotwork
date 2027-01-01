@@ -10,9 +10,9 @@ import ai.koog.prompt.llm.LLModel
 import ai.koog.prompt.message.Message
 import ai.koog.prompt.message.ResponseMetaInfo
 import ai.koog.prompt.streaming.StreamFrame
+import app.knotwork.android.domain.engine.CloudAnswerRejectedException
 import app.knotwork.android.domain.engine.CloudLlmClientFactory
 import app.knotwork.android.domain.engine.CloudLlmModelResolver
-import app.knotwork.android.domain.engine.CloudStreamCutOffException
 import app.knotwork.android.domain.engine.structured.StructuredOutputGate
 import app.knotwork.android.domain.models.CloudProvider
 import app.knotwork.android.domain.repositories.NetworkActivityTracker
@@ -121,7 +121,7 @@ class KoogStructuredInferenceClientFactoryTest {
         val error = try {
             factory.create(CloudProvider.DEEPSEEK) { tokens.add(it) }!!.infer("prompt", temperature = null)
             null
-        } catch (e: CloudStreamCutOffException) {
+        } catch (e: CloudAnswerRejectedException) {
             e
         }
 

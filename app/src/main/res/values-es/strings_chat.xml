@@ -162,4 +162,5 @@
     <string name="chat_import_reason_unreadable">no se pudo leer el archivo</string>
     <string name="chat_system_tool_denied">El usuario rechazó la llamada a la herramienta «%1$s».</string>
     <string name="chat_system_clarification_reply_not_delivered">La respuesta no se entregó: la aclaración ya se había resuelto con una respuesta predeterminada.</string>
+    <string name="chat_system_answer_length_limit">La respuesta se detuvo al alcanzar su límite de longitud y puede estar incompleta (%1$s).</string>
 </resources>

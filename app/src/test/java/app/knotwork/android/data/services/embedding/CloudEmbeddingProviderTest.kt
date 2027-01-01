@@ -8,6 +8,7 @@ import app.knotwork.android.domain.repositories.ApiKeyRepository
 import app.knotwork.android.domain.repositories.SettingsRepository
 import app.knotwork.android.domain.services.EmbeddingException
 import app.knotwork.android.domain.services.EmbeddingProvider
+import app.knotwork.android.domain.services.EmbeddingSimilarityScale
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -60,6 +61,7 @@ class CloudEmbeddingProviderTest {
     fun `exposes the OpenAI identity and 1536 dimension`() {
         assertEquals(EmbeddingProvider.ID_OPENAI_3_SMALL, provider.id)
         assertEquals(1536, provider.dimension)
+        assertEquals(EmbeddingSimilarityScale.UNMEASURED, provider.similarityScale)
     }
 
     @Test

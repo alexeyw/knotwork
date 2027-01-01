@@ -10,6 +10,7 @@ import app.knotwork.android.domain.models.MemoryStats
 import app.knotwork.android.domain.models.ProviderSummary
 import app.knotwork.android.domain.models.TestProbeResult
 import app.knotwork.android.domain.models.ToolApprovalPolicy
+import app.knotwork.android.domain.services.EmbeddingSimilarityScale
 import app.knotwork.design.screens.settings.HubSearchResultRow
 
 /**
@@ -67,10 +68,15 @@ import app.knotwork.design.screens.settings.HubSearchResultRow
  * @property averageSimilarityScore Rolling average of recent similarity-search
  *   scores (session-scoped, from `MemorySearchStatsTracker`); `null` until a
  *   search has been recorded — the AVG SCORE cell then renders a dash.
+ * @property memoryUnfitModelName Name of the active model when it cannot tell facts
+ *   about the user from ordinary questions; `null` when nothing is known against it.
  * @property memorySearchTopK How many ranked chunks a single retrieval
  *   returns into a node's context block.
  * @property memorySearchThreshold Minimum cosine-similarity score a chunk
- *   must reach to be surfaced during retrieval.
+ *   must reach to be surfaced during retrieval, for the embedding provider in
+ *   use: the on-device one while the selected one cannot be reached.
+ * @property memorySearchThresholdRange Values that threshold can take with the
+ *   same provider.
  * @property memoryRecencyHalfLifeDays Recency half-life (days) used by the
  *   memory re-ranker.
  * @property memoryCompactionEnabled Whether the daily background compaction
@@ -178,8 +184,11 @@ data class SettingsUiState(
     val memoryStats: MemoryStats = MemoryStats.EMPTY,
     val averageSimilarityScore: Float? = null,
     val autoExtractEnabled: Boolean = SettingsDefaults.AUTO_EXTRACT_ENABLED_DEFAULT,
+    val memoryUnfitModelName: String? = null,
     val memorySearchTopK: Int = SettingsDefaults.MEMORY_SEARCH_TOP_K_DEFAULT,
-    val memorySearchThreshold: Float = SettingsDefaults.MEMORY_SEARCH_THRESHOLD_DEFAULT,
+    val memorySearchThreshold: Float = EmbeddingSimilarityScale.MULTILINGUAL_SENTENCE_ENCODER.searchDefault,
+    val memorySearchThresholdRange: ClosedFloatingPointRange<Float> =
+        EmbeddingSimilarityScale.MULTILINGUAL_SENTENCE_ENCODER.searchRange,
     val memoryRecencyHalfLifeDays: Int = SettingsDefaults.MEMORY_RECENCY_HALF_LIFE_DAYS_DEFAULT,
     val memoryCompactionEnabled: Boolean = SettingsDefaults.MEMORY_COMPACTION_ENABLED_DEFAULT,
     val memoryCompactionAgeDays: Int = SettingsDefaults.MEMORY_COMPACTION_AGE_DAYS_DEFAULT,
@@ -275,7 +284,7 @@ enum class MemoryImportWarning {
  *
  * @property id Stable wire id persisted via
  *   [app.knotwork.android.domain.repositories.MemorySettings.activeEmbeddingProviderId]
- *   (e.g. `"use"`).
+ *   (e.g. `"muse"`).
  * @property displayName Human-readable provider label rendered in the dropdown.
  */
 data class EmbeddingProviderOption(val id: String, val displayName: String)

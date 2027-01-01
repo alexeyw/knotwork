@@ -1,6 +1,7 @@
 package app.knotwork.android.data.engine
 
 import app.knotwork.android.data.engine.retry.CloudRetryWrapper
+import app.knotwork.android.data.network.FakeLocalNetworkAccess
 import app.knotwork.android.domain.engine.CloudClientUnavailability
 import app.knotwork.android.domain.models.CloudProvider
 import app.knotwork.android.domain.repositories.ApiKeyRepository
@@ -41,6 +42,7 @@ class KoogClientFactoryTest {
             apiKeyRepository,
             ModelNetworkGate(settingsRepository),
             CloudRetryWrapper(settingsRepository),
+            FakeLocalNetworkAccess(),
         )
     }
 

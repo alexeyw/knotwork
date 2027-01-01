@@ -195,7 +195,11 @@ class ModelDownloadWorkerTest {
             coEvery { downloader.download(any(), any(), any(), any()) } returns
                 ResumableFileDownloader.Outcome.Downloaded(part.absolutePath, target.absolutePath, sha256Of("weights"))
             installer =
-                DownloadedModelInstaller(StreamingModelFileHasher(Dispatchers.Unconfined), registerDownloadedModel)
+                DownloadedModelInstaller(
+                    StreamingModelFileHasher(Dispatchers.Unconfined),
+                    registerDownloadedModel,
+                    mockk(relaxed = true),
+                )
 
             val result = worker().doWork()
 
@@ -216,7 +220,11 @@ class ModelDownloadWorkerTest {
             coEvery { downloader.download(any(), any(), any(), any()) } returns
                 ResumableFileDownloader.Outcome.Downloaded(part.absolutePath, target.absolutePath, sha256Of("weights"))
             installer =
-                DownloadedModelInstaller(StreamingModelFileHasher(Dispatchers.Unconfined), registerDownloadedModel)
+                DownloadedModelInstaller(
+                    StreamingModelFileHasher(Dispatchers.Unconfined),
+                    registerDownloadedModel,
+                    mockk(relaxed = true),
+                )
 
             val result = worker().doWork()
 

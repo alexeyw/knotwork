@@ -19,11 +19,11 @@ import app.knotwork.android.domain.usecases.promptpack.ImportPromptPackUseCase
 import app.knotwork.android.domain.usecases.promptpack.PromptPackCollisionChoice
 import app.knotwork.android.domain.usecases.promptpack.PromptPackImportResult
 import app.knotwork.android.domain.usecases.promptpack.ResolvePromptPackCollisionUseCase
-import app.knotwork.android.presentation.ui.common.ExportDocumentHandOff
 import app.knotwork.android.presentation.ui.common.PickedDocument
+import app.knotwork.android.presentation.ui.common.PickedDocumentSave
 import app.knotwork.android.presentation.ui.common.UiText
-import app.knotwork.android.presentation.ui.common.UnwrittenDocument
-import app.knotwork.android.presentation.ui.common.discardUnwritten
+import app.knotwork.android.presentation.ui.common.messageOr
+import app.knotwork.android.presentation.ui.common.saveText
 import app.knotwork.android.presentation.ui.orchestrator.OrchestratorErrorText
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -35,7 +35,6 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 /**
@@ -246,12 +245,12 @@ class PromptLibraryViewModel @Inject constructor(
 
     /**
      * Writes the held export into [picked], the document the user picked, and confirms
-     * it ([onExported]) or reports the failure ([onExportFailed]).
+     * it ([onExported]) or reports the failure.
      *
-     * The picker has already created the document, so an export that cannot write a
-     * byte removes it again: the rendered prompt did not survive a process death while
-     * the picker was open, or the document would not open. When its provider will not
-     * delete it, the message names the empty file.
+     * The picker has already created the document, so an export that does not finish
+     * removes it again: the rendered prompt did not survive a process death while the
+     * picker was open, the document would not open, or the write failed. When the
+     * document is still there, the message names it.
      *
      * @param picked The document the picker created.
      */
@@ -259,24 +258,13 @@ class PromptLibraryViewModel @Inject constructor(
         val export = awaitingExport
         awaitingExport = null
         viewModelScope.launch {
-            val outputStream = if (export == null) null else withContext(ioDispatcher) { picked.openOutput() }
-            when {
-                export == null || outputStream == null -> when (val outcome = picked.discardUnwritten(ioDispatcher)) {
-                    UnwrittenDocument.Removed -> onExportFailed()
-                    is UnwrittenDocument.Left -> _uiState.update {
-                        it.copy(
-                            snackbar = PromptLibrarySnackbar(
-                                UiText.of(R.string.export_empty_file_left, outcome.fileName),
-                            ),
-                        )
-                    }
+            when (val outcome = picked.saveText(export?.content, ioDispatcher)) {
+                is PickedDocumentSave.Saved -> onExported(export?.displayName.orEmpty())
+                is PickedDocumentSave.Failed -> {
+                    // Its own words, not the import's "could not be read": the user asked to save a file.
+                    val message = outcome.messageOr(UiText(R.string.prompts_export_unwritable))
+                    _uiState.update { it.copy(snackbar = PromptLibrarySnackbar(message)) }
                 }
-                ExportDocumentHandOff.write(
-                    outputStream,
-                    export.content,
-                    ioDispatcher,
-                ) -> onExported(export.displayName)
-                else -> onExportFailed()
             }
         }
     }
@@ -295,17 +283,6 @@ class PromptLibraryViewModel @Inject constructor(
     /** Reports a document the platform would not let us read. */
     fun onFileUnreadable() {
         _uiState.update { it.copy(snackbar = PromptLibrarySnackbar(UiText(R.string.prompts_import_unreadable))) }
-    }
-
-    /**
-     * Reports a document that could not be written.
-     *
-     * Its own message rather than [onFileUnreadable]'s: the user just asked to
-     * save a file, and being told it "could not be read" describes an
-     * operation they did not perform.
-     */
-    fun onExportFailed() {
-        _uiState.update { it.copy(snackbar = PromptLibrarySnackbar(UiText(R.string.prompts_export_unwritable))) }
     }
 
     /** Dismisses whichever import dialog is open, deciding nothing. */

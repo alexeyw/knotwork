@@ -17,7 +17,7 @@ import javax.inject.Singleton
  *
  * @property providers All registered providers, keyed by [EmbeddingProvider.id]
  *   (supplied by Hilt multibinding). Always contains at least the on-device
- *   [EmbeddingProvider.ID_USE] entry.
+ *   [EmbeddingProvider.ID_MUSE] entry.
  * @property memorySettings Source of the active provider id.
  */
 @Singleton
@@ -30,7 +30,7 @@ class EmbeddingProviderResolver @Inject constructor(
      * Returns the provider that should serve the current request.
      *
      * Falls back to the always-present on-device default
-     * ([EmbeddingProvider.ID_USE]) — logging the reason — in two cases, so
+     * ([EmbeddingProvider.ID_MUSE]) — logging the reason — in two cases, so
      * memory operations degrade gracefully instead of crashing or returning
      * mis-dimensioned vectors:
      *  - the persisted id does not match any registered provider (e.g. a
@@ -51,17 +51,17 @@ class EmbeddingProviderResolver @Inject constructor(
             Timber.w(
                 "Unknown embedding provider id '%s'; falling back to '%s'",
                 activeId,
-                EmbeddingProvider.ID_USE,
+                EmbeddingProvider.ID_MUSE,
             )
-            return providers.getValue(EmbeddingProvider.ID_USE)
+            return providers.getValue(EmbeddingProvider.ID_MUSE)
         }
         if (!active.isAvailable()) {
             Timber.i(
                 "Embedding provider '%s' is unavailable; falling back to '%s'",
                 activeId,
-                EmbeddingProvider.ID_USE,
+                EmbeddingProvider.ID_MUSE,
             )
-            return providers.getValue(EmbeddingProvider.ID_USE)
+            return providers.getValue(EmbeddingProvider.ID_MUSE)
         }
         return active
     }

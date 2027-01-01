@@ -42,8 +42,7 @@ import kotlin.math.pow
  *     whose **raw similarity** (not their bonused score — a bonus must never
  *     buy admission) falls below the caller's threshold are dropped before
  *     anything else, and among the survivors any chunk whose embedding is
- *     within
- *     [MemoryVectorSimilarity.NEAR_DUPLICATE_THRESHOLD] of an already-kept,
+ *     within [EmbeddingSimilarityScale.sameFact] of an already-kept,
  *     better-ranked chunk is collapsed into it.
  *
  * **Why age must not scale relevance.** The previous model multiplied
@@ -71,7 +70,8 @@ import kotlin.math.pow
  * pipelines that write with a fixed preamble ("Journal entry for …") produced
  * identical prefixes for unrelated facts, while the same fact reworded kept two
  * slots. Comparing embeddings measures the thing that actually matters, and
- * reuses the exact threshold the write path uses to refuse a duplicate.
+ * reuses the exact threshold at which the write path takes two facts for one
+ * without reading them.
  *
  * The service is stateless and clock-free: the caller supplies `nowMillis` so
  * recency is reproducible in tests and the domain layer keeps a single
@@ -93,6 +93,9 @@ class MemoryReranker @Inject constructor() {
      *   Coerced to at least `1` to avoid division by zero.
      * @param threshold Minimum similarity a non-pinned chunk must reach to be
      *   retained. Pinned chunks bypass this filter entirely.
+     * @param scale What a similarity means for the provider that embedded the
+     *   candidates; its [EmbeddingSimilarityScale.sameFact] decides which chunks
+     *   restate each other.
      * @param limit Maximum number of chunks to return; values below `1` yield an
      *   empty list. Capping here rather than in the caller is what bounds the
      *   near-duplicate scan — see [collapseNearDuplicates].
@@ -103,6 +106,7 @@ class MemoryReranker @Inject constructor() {
         nowMillis: Long,
         halfLifeDays: Int,
         threshold: Float,
+        scale: EmbeddingSimilarityScale,
         limit: Int,
     ): List<Pair<MemoryChunk, Float>> {
         if (limit < 1) return emptyList()
@@ -116,7 +120,7 @@ class MemoryReranker @Inject constructor() {
                     .thenByDescending { it.second },
             )
 
-        return collapseNearDuplicates(suppressSupersededSummaries(ranked), limit)
+        return collapseNearDuplicates(suppressSupersededSummaries(ranked, scale.sameFact), scale.sameFact, limit)
     }
 
     /**
@@ -129,7 +133,7 @@ class MemoryReranker @Inject constructor() {
      *    is among the candidates, which is what makes those ids a live link
      *    rather than a historical note; or
      *  - **meaning** — some non-derived candidate restates it (embedding cosine
-     *    at or above [MemoryVectorSimilarity.NEAR_DUPLICATE_THRESHOLD]), which
+     *    at or above [sameFact]), which
      *    catches the common case where the summary's sources are long deleted
      *    but an equivalent fact was learned again since.
      *
@@ -151,9 +155,13 @@ class MemoryReranker @Inject constructor() {
      * kept set depend on where the two chunks fell relative to the cut-off.
      *
      * @param ranked Threshold survivors, already ordered best-first.
+     * @param sameFact Similarity at or above which one chunk restates another.
      * @return The same list minus the superseded summaries (order preserved).
      */
-    private fun suppressSupersededSummaries(ranked: List<Pair<MemoryChunk, Float>>): List<Pair<MemoryChunk, Float>> {
+    private fun suppressSupersededSummaries(
+        ranked: List<Pair<MemoryChunk, Float>>,
+        sameFact: Float,
+    ): List<Pair<MemoryChunk, Float>> {
         val verbatim = ranked.filter { it.first.source !is MemorySource.Compaction }
         // Nothing derived to drop, or nothing verbatim to prefer over it.
         if (verbatim.isEmpty() || verbatim.size == ranked.size) return ranked
@@ -166,8 +174,7 @@ class MemoryReranker @Inject constructor() {
                 (
                     source.originalChunkIds.any { it in verbatimIds } ||
                         verbatim.any { (candidate, _) ->
-                            MemoryVectorSimilarity.cosine(chunk.embedding, candidate.embedding) >=
-                                MemoryVectorSimilarity.NEAR_DUPLICATE_THRESHOLD
+                            MemoryVectorSimilarity.cosine(chunk.embedding, candidate.embedding) >= sameFact
                         }
                     )
         }
@@ -191,18 +198,19 @@ class MemoryReranker @Inject constructor() {
      * to at most [limit] vector comparisons per candidate.
      *
      * @param ranked Threshold survivors, already ordered best-first.
+     * @param sameFact Similarity at or above which one chunk restates another.
      * @param limit Maximum number of chunks to keep.
      * @return The kept chunks in input order (i.e. still best-first).
      */
     private fun collapseNearDuplicates(
         ranked: List<Pair<MemoryChunk, Float>>,
+        sameFact: Float,
         limit: Int,
     ): List<Pair<MemoryChunk, Float>> {
         val kept = ArrayList<Pair<MemoryChunk, Float>>(minOf(limit, ranked.size))
         for (candidate in ranked) {
             val isRestatement = kept.any { (keptChunk, _) ->
-                MemoryVectorSimilarity.cosine(candidate.first.embedding, keptChunk.embedding) >=
-                    MemoryVectorSimilarity.NEAR_DUPLICATE_THRESHOLD
+                MemoryVectorSimilarity.cosine(candidate.first.embedding, keptChunk.embedding) >= sameFact
             }
             if (isRestatement) continue
             kept += candidate
@@ -256,15 +264,18 @@ class MemoryReranker @Inject constructor() {
         /**
          * Bonus a brand-new chunk earns for freshness, halving every
          * `halfLifeDays`. Kept below [PINNED_BOOST]: pinning is a deliberate
-         * user act and must outweigh mere recency.
+         * user act and must outweigh mere recency. On the bundled on-device
+         * embedder it does not cost answers: with facts of random age (0 to 180
+         * days, half-life 30) the right one is among the first five for 27.4 of
+         * 30 questions on average, and for 27 with no bonus at all.
          */
         const val RECENCY_BONUS: Double = 0.15
 
         /**
-         * Flat bonus of a chunk the user saved by hand. The smallest bonus: on the
-         * bundled on-device embedder a related and an unrelated fact are only about
-         * 0.1–0.15 apart in similarity, so the source must break ties, not override
-         * relevance or freshness. A judgement, not a measurement.
+         * Flat bonus of a chunk the user saved by hand. The smallest bonus: the
+         * source must break ties, not override relevance or freshness. On the
+         * bundled on-device embedder the fact that answers a question scores 0.28
+         * at the median and an unrelated one 0.03. A judgement, not a measurement.
          */
         const val MANUAL_SOURCE_BONUS: Float = 0.03f
 

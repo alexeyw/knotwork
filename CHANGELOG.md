@@ -13,6 +13,186 @@ details.
 
 ## [Unreleased]
 
+## [0.16.0] - 2027-01-01
+
+### Changed
+
+- **Memory search understands more than English.** The on-device model behind it
+  is now multilingual. The old one took unrelated facts written in Russian for
+  copies of each other and often missed facts in Spanish. In our tests in English,
+  Russian and Spanish the right fact was among the first five for 27 of 30
+  questions; with the old model it was 15 of 30. A question also finds facts
+  written in another language, though less surely.
+  - **After the update your memories are recomputed once**, by themselves and on
+    the phone. Until that is done, usually within a minute of opening the app, a
+    search finds little. If OpenAI or Ollama is your **Embedding model** and
+    works, nothing changes for you.
+  - **Similarity threshold** starts anew for the on-device model, at 0.10 on a
+    scale of 0.05 to 0.50: the old numbers mean nothing for this model. The
+    threshold you set for OpenAI or Ollama is kept.
+  - A memory file exported by 0.15.0 or earlier imports as before, and its
+    memories are recomputed after the import. A new export is about five times
+    larger than before: some 11 MB per thousand memories.
+  - **The app grows by about 65 MB**, and memory search takes about 40 MB more RAM
+    while it runs.
+  - An embedding model file placed in the app's folder on shared storage is no
+    longer used in place of the bundled one.
+
+- **The on-device engine is LiteRT-LM 0.21.0** (was 0.19.0). It fixes the
+  crash Knotwork reported when a conversation was closed while the model was
+  still reading the prompt
+  ([LiteRT-LM#3771](https://github.com/google-ai-edge/LiteRT-LM/issues/3771));
+  the app has avoided that crash since 0.11.1 and keeps doing so. As after
+  every engine update, a run recorded with an earlier version cannot be
+  verified any more, and the run screen names both versions. The app grows by
+  about 0.6 MB.
+
+- **Dependencies updated in one pass**, among them the library behind memory
+  search (MediaPipe 1.5), the encrypted-database driver (SQLCipher 4.22), the
+  cloud-model client library (Koog 1.5), the crash reporter of the `full` build
+  (Firebase 35.3), the interface toolkit (Material 3 1.5) and the build tools
+  (Gradle 9.9, Android Gradle Plugin 9.5, Kotlin 2.5). The app grows by about
+  2 MB, most of it MediaPipe. The Markdown renderer stays at 0.45: its newer
+  versions are signed with a key we did not find published by its author, so
+  nothing vouches for them.
+
+- **The current cloud models are in the lists.** OpenAI: GPT-6.3 Astra, GPT-6.2
+  Sol, GPT-6.1 Terra and GPT-6 Luna. Anthropic: Claude Fable 5.2, Opus 5.6,
+  Opus 5.5, Sonnet 5.6 and Haiku 5.5. Google: Gemini Carbon, Gemini Neon and
+  Gemini Helium. DeepSeek: DeepSeek Flash, now the default there. Two terms are
+  the providers' own: Google serves Carbon and Neon only to paid accounts, and
+  Anthropic keeps what is sent to Opus 5.6 and to the Fable models for 30 days,
+  which Opus 5.5 does not require.
+
+- **Five cloud models their providers switch off in January 2027 are gone from
+  the lists.** OpenAI shuts down GPT-4o, GPT-4o mini, GPT-4.1 and GPT-4.1 mini on
+  14 January; Anthropic retires Claude Opus 4.5 on 22 January. A saved choice of
+  one of them runs on the provider's default, GPT-5.4 or Claude Sonnet 4.6, and
+  the provider's screen says so. If you had picked a mini model, choose a new one
+  yourself: per token GPT-5.4 costs 6 to 25 times as much, while GPT-6 Luna costs
+  less than either mini did. DeepSeek V4 Flash and its vision version left the
+  list too: DeepSeek serves both names with DeepSeek Flash, so a saved one runs
+  on it.
+
+- **A model that can't tell facts about you from questions no longer fills your
+  memory.** Some small models called most ordinary questions facts about you, and
+  the answers ended up in long-term memory; others never noticed a fact at all.
+  The app now tries a model on a few messages of its own once, before it reads
+  your chats for facts. If the model fails, nothing is saved from chats, and
+  **Settings → Memory** says so. Facts you save by hand work as before.
+
+- **The build now fails on a private property nothing uses.** The detekt rule for
+  it stayed off while it also reported live code; the detekt version in use tells
+  the two apart. Eight dead properties are gone, and 34 constructor parameters no
+  longer keep a field of their own. Nothing changes in the app.
+
+### Fixed
+
+- **A cloud answer the provider stopped is no longer passed off as whole.** When
+  a reply reached a length limit, the app went on with the part that arrived
+  and said nothing. You still get that part, and the chat and the console now say
+  that it may be incomplete. Steps that need a complete answer, such as a plan or
+  a tool's arguments, fail instead, and `delegate_task` returns the text marked as
+  partial. A reply the model declined, a content filter stopped or the provider
+  broke off is now an error that names the reason. Two cases stay out of reach:
+  Ollama does not tell the app why a reply ended, and a reply of OpenAI's Codex
+  and Pro models that reached the limit is reported as cut off.
+- **An export of memory or usage statistics that fails now says so.** When the
+  place you picked refused the file, nothing was said and an empty file stayed
+  there, looking like a saved export. A full disk went unmentioned too, except in
+  **Settings → Memory**. Now a message names the failure and the unfinished file is
+  deleted, or named for you to check. Importing a memory file that cannot be
+  opened is reported as well. Usage statistics saved after Android had closed the
+  app behind the file picker held only zeroes; they now hold your figures.
+- **Saving an export over an existing file is safe.** If the older file was longer,
+  its end could stay after the new content, and the file could not be imported.
+  This concerned every export. When the export of a chat, pipeline, preset, prompt,
+  journal or file failed before writing began, the app deleted the older file; it
+  now stays as it was. When one of these broke off midway, an incomplete file
+  stayed; it is now deleted, or named for you to check.
+- **TalkBack no longer runs the lines of a tool call's arguments together.** On the
+  approval card, once the arguments were expanded, a line break where the
+  indentation changes was missing from what a screen reader gets. In arguments
+  that are not JSON, the last word of one line could run into the first word of
+  the next. It now gets the arguments with every line break; the card looks the
+  same.
+- **Memory compaction keeps a fact it cannot compare with its summary.** After
+  you switch the embedding model, older memories keep their old vectors until you
+  run **Re-embed**. If compaction ran before that, it could delete a memory that
+  had little in common with the others in its group, although nothing showed that
+  the summary replacing the group contains it. Such a memory now stays.
+- **Claude's answers no longer stop at 2,048 tokens.** The app did not say how
+  long an answer may be, and the library it calls Claude with then asks for
+  2,048 tokens at most, the model's thinking included. A longer answer broke off
+  there and went on through the pipeline as if it were complete. Claude may now
+  write as much as the model can, 64,000 or 128,000 tokens; you pay for the
+  tokens it writes. A task handed over with `delegate_task` still has 60 seconds:
+  an answer that needs longer now ends with the timeout message instead of
+  arriving cut.
+- **Long-term memory no longer fills up with things you never said about
+  yourself.** After a chat that held only questions, the app saved the answers
+  or the questions as facts about you: "The capital of France is Paris". It now
+  asks the on-device model about each new message of yours first: does it say
+  anything about you? Facts are picked out only if one does. In our test on a
+  phone with Gemma 4 E2B, five longer chats without a fact left 59 such entries
+  before and about 6 now. Entries saved by earlier versions stay until you
+  delete them.
+- **Memory no longer picks up the examples from the app's own prompt.** A small
+  model could save "Has a brother named Alex" for someone who never mentioned a
+  brother.
+- **Servers on your local network work on Android 17.** Android 17 lets an app
+  reach devices on the local network only with a permission, and Knotwork did
+  not ask for it: every connection to an MCP server, Ollama or an
+  OpenAI-compatible server at home ended in a timeout, by address or by a name
+  that points to one. The app now asks when you test, save or refresh such a
+  server. If the access is refused, the test, the server's row, a model step and
+  `http_request` say so, and the test row opens the app's settings.
+  ([#649](https://github.com/alexeyw/knotwork/issues/649))
+- **An MCP address nothing answers at is reported as that, after 10 seconds.**
+  It took 30, and the message said that the server had accepted the connection
+  but did not finish the MCP handshake.
+  ([#649](https://github.com/alexeyw/knotwork/issues/649))
+- **A new conversation with an LFM model starts from a clean state.** It used to
+  go on from where the previous one had left the model, so an answer could depend
+  on what had been said before. LiteRT-LM 0.21.0 fixes this. We repeated one
+  question with the same seed on a phone, with LFM2.5 1.2B on the CPU and after
+  the model had already answered something: the answer was the same 3 times out of
+  3, and before the update 0 out of 3. LFM models on the GPU or with tools have
+  not been checked.
+  ([#634](https://github.com/alexeyw/knotwork/issues/634))
+- **Deleting a model now frees all of its space.** The files the engine caches
+  for a model stayed on the phone after the model was deleted: 721 MB for
+  LFM2.5 1.2B and 788 MB for Gemma 4 E2B when they ran on the CPU. They now go
+  with the model. What earlier versions left behind is removed by the daily
+  maintenance pass, which runs while the phone is charging and not in use. A
+  model that is loaded when it is deleted is now released from memory as well.
+- **A model file installed over an older one is used at once.** If the older
+  file had been loaded, the app went on answering with it, and then with the
+  weights it had cached for it, until the app was restarted.
+- **A voice clip no longer fails when it is sent about 30 seconds after an
+  answer.** That is when the app picks facts for its memory out of the
+  conversation. If the model was being reloaded for the clip at that moment, it
+  came back without audio, and the clip ended with *Couldn't process the
+  recording. Try again.*
+- **Voice input works when the model runs on the GPU.** The first recording
+  ended with *Couldn't process the recording. Try again.*, and the next load of
+  the model went to the CPU. The app put the model's audio part on the GPU
+  together with the text, which the Gemma 4 files published before 14 December
+  2026 do not allow. The audio part now always runs on the CPU; text and images
+  stay on the hardware you chose.
+- **A server at a private IPv6 address can be used over plain `http`.** An
+  Ollama, OpenAI-compatible or MCP server at `[::1]`, at a unique local
+  address (`fc00::/7`) or at a Yggdrasil address (`200::/7`) is now treated
+  like one at a private IPv4 address: the app asks once to approve the
+  unencrypted address, and *Block network from local model* lets it through.
+  Until now every IPv6 address was refused as public, with nothing to approve.
+  Link-local addresses (`fe80::/10`) and all other IPv6 addresses are still
+  refused over `http`. ([#639](https://github.com/alexeyw/knotwork/issues/639))
+- **Links in the issue forms are absolute.** The bug-report and feature-request
+  forms pointed at the FAQ, troubleshooting, extending and security documents
+  with relative links, which a reporter found dead
+  ([#639](https://github.com/alexeyw/knotwork/issues/639)).
+
 ## [0.15.0] - 2026-11-15
 
 ### Changed
@@ -7261,7 +7441,8 @@ that produced the initial 0.1.0 snapshot.
 - **Master key**: `EncryptedSharedPreferences` is rooted in the Android
   Keystore, so the master key is hardware-backed where available.
 
-[Unreleased]: https://github.com/alexeyw/knotwork/compare/v0.15.0...HEAD
+[Unreleased]: https://github.com/alexeyw/knotwork/compare/v0.16.0...HEAD
+[0.16.0]: https://github.com/alexeyw/knotwork/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/alexeyw/knotwork/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/alexeyw/knotwork/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/alexeyw/knotwork/compare/v0.12.2...v0.13.0

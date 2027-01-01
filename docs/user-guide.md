@@ -1862,7 +1862,7 @@ The app ships with the following tools:
 |------------------|---------------------------------------------------------------------------------------|
 | **search_tool**    | Looks up a topic on Wikipedia and returns a concise summary of the top article, under its title and the search term — the top result can be about something else. **This tool leaves the device**, and it is the only built-in that does so without asking: the search term the model wrote is sent to `https://<language>.wikipedia.org`, and the tool is read-only, so no confirmation card appears. It is on from the first launch and the seeded pipeline calls it — turn it off with its switch here, or with *Block network from local model*, which withholds it. |
 | **schedule_task**  | Schedules a task to run later in the background (one-off or recurring).             |
-| **delegate_task**  | Hands a hard subtask to a configured cloud LLM and returns its whole answer to the step that called it. When the model does not name a provider, the first one set up in Settings answers. The answer is not saved to memory. Only appears when at least one cloud provider has an API key configured. |
+| **delegate_task**  | Hands a hard subtask to a configured cloud LLM and returns its whole answer to the step that called it. An answer the provider stopped at its length limit is returned as partial. When the model does not name a provider, the first one set up in Settings answers. The answer is not saved to memory. Only appears when at least one cloud provider has an API key configured. |
 | **read_file**      | Reads a text file from the agent's private workspace, truncated to a token budget so a long file never overflows the model's context; supports byte `offset`/`limit` paging. |
 | **list_files**     | Lists files in the workspace (optionally under a sub-directory) with their size and last-modified time. |
 | **find_files**     | Finds workspace files whose path matches a glob pattern (`*.md`, `reports/**`).      |
@@ -2065,13 +2065,48 @@ connects with the values on the form, lists the server's tools and disconnects
 number of tools, or with what went wrong: credentials rejected, an address that
 answers but not as an MCP server (the path is often `/mcp` or `/sse`), a server
 that accepted the connection but did not finish the MCP handshake in 30 seconds,
-or a host or port that cannot be reached.
+an address where nothing answered in 10 seconds, a host or port that cannot be
+reached, or a local network Android has closed to the app (see *Servers on your
+local network*).
 
 MCP connections open lazily — the app only contacts the server when
 a tool from it is needed — and they are wrapped in error-handling
 so an unreachable server does not crash the chat. If a tool that
 relied on an MCP server stops responding, you will see an error
 event in the console rather than a silent failure.
+
+#### Servers on your local network
+
+From Android 17 on, an app needs your permission to reach devices on the network
+your phone is connected to. Android names it **Nearby devices**. Without it,
+Android drops the connection and tells the app nothing, so the server looks as if
+it never answered.
+
+Knotwork asks when you need it: when you press **Test connection**, save an MCP
+server or refresh its row, and the server's address is on your network. An
+address such as `192.168.1.42`, a name ending in `.local`, and an ordinary name
+that points to a machine at home all count. The question comes from Android, and
+the app connects only to the servers you entered; it does not search the network.
+
+If you refuse, the server is still saved, and the connection is still tried: a
+server you reach through a VPN does not need the permission. When it cannot get
+through, the test says that Android has not allowed the access, and its button
+becomes **Open settings**. There, allow **Nearby devices** under the app's
+permissions. Android stops showing the question after you refuse it twice, so
+from then on this is the only way.
+
+The same holds for every connection to your own network: Ollama, an
+OpenAI-compatible server and the addresses you allowed for `http_request`. A run
+never asks, because it may have no screen to ask on. A model or `http_request`
+step that is stopped this way names the reason in the console. An MCP server that
+cannot be reached is left out of the run, and its row on the **Tools** screen
+names the reason. If you use a local address only for `http_request`, or paste a
+**Custom Model URL** that points to a machine at home, allow **Nearby devices** in
+Android's settings yourself: the app does not ask there.
+
+One case the app does not recognise: a device you address by a public IPv6
+address of your own network. Android guards it too, but the app cannot tell it
+from a server on the internet and reports that nothing answered.
 
 #### When a server ends the session
 
@@ -2130,14 +2165,16 @@ on-device model gets less: at most the **Single read budget** of it.
 
 #### How long a server is given to answer
 
-Two deadlines apply, and neither is adjustable:
+Three deadlines apply, and none is adjustable:
 
+- **Opening the connection** — 10 seconds. An address nothing answers at fails
+  then.
 - **Connecting** — 30 seconds for the handshake. A server that accepts
   the connection and then goes quiet fails outright, instead of leaving
   its row stuck on *connecting…* forever.
 - **A tool call** — 60 seconds. Past that the call is abandoned.
 
-Either breach is reported as a **failed tool call**, not as a failed
+Any breach is reported as a **failed tool call**, not as a failed
 run: the console shows the error, the agent is told the tool did not
 answer, and the pipeline continues and can try something else. One
 unresponsive server also cannot hold up work in your other chats — a
@@ -2149,6 +2186,7 @@ queue behind it.
 | What you see | What it means |
 |---|---|
 | *…did not complete the handshake within 30s* | The address answered but never finished the MCP handshake. Usually a wrong URL path, or a server expecting the other transport. |
+| *Could not reach …: Android has not allowed Knotwork to connect to devices on the local network* | The server is on your own network and the **Nearby devices** permission is missing. See *Servers on your local network*. |
 | *MCP tool … did not respond within 60s* | The call hit the deadline above. The server may still be working on it; nothing was cancelled on its side. |
 | *Tool … not found across active providers* | No connected server publishes a tool by that name. Read the tool-count note above before concluding the server is broken. |
 | *MCP client is not connected; cannot execute …* | The connection dropped between planning the call and making it. This is deliberately worded differently from *not found*, because the tool does exist — trying again normally reconnects. |
@@ -2293,6 +2331,23 @@ conversation and distils the durable facts you stated — preferences,
 events, and relationships — into new memory chunks. Small talk, the
 assistant's own wording, and anything not explicitly stated are
 ignored.
+
+Before that, the on-device model answers one question about each new
+message of yours: does it say anything about you? If your new messages
+only ask or request something, nothing is extracted. The model can be
+wrong. It may miss a fact, and it does not come back to a message it has
+read, so save an important one by hand. It may also see a fact where
+there is none, so look through the Memory screen now and then.
+
+A small model may not be able to answer that question at all: it calls
+most ordinary questions facts about you, or never notices a fact. So
+before the app first reads your chats with a model, it tries the model on
+a few messages of its own. Until that is done, nothing is saved from your
+chats: a model that reasons before it answers can need several minutes. If
+the model fails, nothing is saved from your chats while it is the active
+one, not even real facts, and a warning under the switch in **Settings →
+Memory** names it. Choose another model there, or save facts by hand. To
+have the same model checked again, turn the switch off and on.
 
 When a new fact lands close to one you already have, the on-device model
 reads the two and decides what the new one is:
@@ -2464,8 +2519,8 @@ once the on-device model's summary has been checked to actually represent it,
 so facts a summary skipped stay in memory word-for-word, and a summary that
 turned out not to describe its group is discarded with the whole group left
 intact. The check works on the memories' embeddings, so an entry it cannot tell
-apart from another in its group — two facts of the same shape, or text the
-built-in embedder cannot read, such as Russian — is never merged. A run can
+apart from another in its group, such as a doctor's and a dentist's appointment
+on one day, is never merged. A run can
 therefore free less than it predicted — never more, and never at the cost of a
 fact whose only copy it was about to remove. If a merged
 summary and the original wording of one of its facts are both in memory (say
@@ -2477,8 +2532,13 @@ The overflow menu (⋮) on the Memory screen offers **Export memory**,
 which writes every chunk — text, embedding, tags, metadata, and the earlier
 versions it keeps after a correction — to a JSON file via the system file
 picker, for backup or migration. The same
-**Export** action lives under **Settings → Memory**, and the Memory
-screen's multi-select mode can export only the chosen entries.
+**Export** action lives under **Settings → Memory**.
+
+If the file cannot be written — no space left, or the place you picked refused
+it — a message says so, even if you have left the screen, and the unfinished file
+is deleted. When the app cannot delete it, or cannot tell what the file holds, the
+message names it for you to check. An existing file you chose to replace stays as
+it was if the export fails before writing begins.
 
 ### Moving memory to another device (export / import)
 
@@ -2502,6 +2562,8 @@ and import the file on the new one:
    Each entry's earlier versions come with it and stay its history: an earlier
    version never becomes an entry of its own.
 
+A file the app cannot open is reported, and nothing is imported.
+
 Two things are not taken from the file, whichever strategy you choose:
 
 - **Pins.** Every imported entry arrives unpinned. A pinned entry is
@@ -2513,10 +2575,13 @@ Two things are not taken from the file, whichever strategy you choose:
 
 A file holding more than 20,000 entries — the most memory can be set to keep —
 is refused whole. So is a file too large for the device to read in one go: the
-limit is a quarter of the memory the app may use, and the message names it.
+limit is a quarter of the memory the app may use, and the message names it. With
+the on-device embedding model a thousand memories take about 11 MB in the file.
 
 If the file was exported with a **different embedding provider** than the
-one the new device is using, the app shows a notice and re-computes the
+one the new device is using — a file from version 0.15.0 or earlier counts as
+one, because the on-device model has changed since — the app shows a notice and
+re-computes the
 affected embeddings automatically in the background after import — so the
 transferred entries become findable without any manual step (give it a
 moment to finish before searching). You can also force an immediate pass
@@ -2842,7 +2907,9 @@ screen.
   to do: a rejected key, nothing at the address (most often a missing `/v1`),
   a rate limit and how long the provider asked to wait, a server error, a host
   that does not resolve, a port nothing listens on, a server that did not
-  connect within 30 seconds or went silent for 60.
+  connect within 30 seconds or went silent for 60, or a local network Android has
+  closed to the app (see [Servers on your local
+  network](#servers-on-your-local-network)).
 
 The button is disabled, with the reason, until the test can run: no address,
 an address that is not one, no key for a hosted provider, an unencrypted
@@ -2910,13 +2977,39 @@ working setups:
 | **OpenAI**, **DeepSeek** | Yes — measured. |
 | **Google** | Yes — its client reports a broken stream as an error on its own. |
 | **Ollama** | **No.** Its client never sends the finishing marker at all, so its absence proves nothing; checking for it would fail every healthy run. |
-| **Anthropic** | **No.** We could not produce a trustworthy test either way, and guessing is exactly the failure this check exists to prevent. |
+| **Anthropic** | Yes — measured: its client reports a broken stream as an error on its own. |
 | **OpenRouter**, **Groq**, **OpenAI-compatible server** | **No — not yet measured.** Whether each server sends the marker is checked on a device before it is relied on. |
 
 For the rows marked **No**, a connection that drops mid-answer can still leave you
 with a reply that is shorter than it should be and looks finished. If an answer
 from one of those ends abruptly for no obvious reason, ask again before
 concluding the model had nothing more to say.
+
+#### An answer the provider stopped
+
+A provider can also end a reply itself, and it says why. The app goes by that
+reason:
+
+| Why the provider stopped | What happens |
+|---|---|
+| The reply reached a **length limit** — the model's own, or its context window | You get the text that arrived. A line in the chat, above the run's final answer, and one in the console say that the answer stopped at its length limit and may be incomplete. The line names the provider; one line covers all such replies of that provider in the run. |
+| The model **declined**, or a **content filter** stopped the reply | The step fails and names the provider's reason. The partial text is discarded. |
+| The provider **broke off** on its side, for example because it ran out of capacity | The step fails and names the reason. The partial text is discarded. |
+| A reason the app does not know | The answer is used as it came, and a Cloud node's console line names the reason. |
+
+Where part of an answer is of no use, a length limit is a failure too: in the
+steps that must answer in a fixed shape, and when the limit was reached before
+any text, because a model's thinking counts towards it. A condition on a cloud
+model takes the **False** branch in all these cases, as it does for a cut reply.
+`delegate_task` hands the text over marked as partial. To get the rest of a long
+answer, ask the model to go on, or split the task into smaller ones.
+
+Two cases the app cannot tell:
+
+- **Ollama.** Its client does not pass on why a reply ended, so a reply that
+  reached the limit looks whole.
+- **OpenAI's Codex and Pro models.** The reason is lost on the way as well. A
+  reply that reached the limit fails with the message that it was cut off.
 
 ### Memory
 
@@ -2938,7 +3031,11 @@ Basic:
 Advanced:
 
 - **Search results (top-K)** (1–20, default 5), **Similarity threshold**
-  (0.30–0.90, default 0.55), **Recency half-life** (7–180 days, default 30),
+  (0.05–0.50, default 0.10, with the on-device embedding model; 0.30–0.90,
+  default 0.55, with OpenAI or Ollama — each is kept apart, because the same
+  number means different things there; you see and set the one for the model that
+  answers searches now, which is the on-device one while the provider you chose
+  has no key or is blocked), **Recency half-life** (7–180 days, default 30),
   **Compaction age** (7–90 days, default 30) and **Max stored chunks**
   (1 000–20 000, default 5 000) — the retrieval and housekeeping parameters.
 - **Compression threshold** (500–32 000 tokens, default 3 500) and **Live
@@ -2947,7 +3044,9 @@ Advanced:
   still fit.
 - **Memory summary default limit** (1–50) — how many recent chunks the
   `$MEMORY_SUMMARY` prompt variable injects.
-- **Embedding model** — on-device Universal Sentence Encoder, OpenAI or Ollama.
+- **Embedding model** — on-device (Universal Sentence Encoder Multilingual),
+  OpenAI or Ollama. The on-device model finds a memory in another language than
+  the question's; it reads the first 2,000 characters of a memory.
   OpenAI is not used, and Ollama only at a local address, while **Block network
   from local model** is on — memory falls back to the on-device model instead.
   Switching applies on the next embed/retrieval; a persistent
@@ -3088,10 +3187,12 @@ Basic:
   - **A server you run** — Ollama or an OpenAI-compatible server — answers only
     when its address is `localhost` or a private IP
     address (`127.x.x.x`, `10.x.x.x`, `172.16.x.x`–`172.31.x.x`,
-    `192.168.x.x`), over `http` or `https`. A server on the internet is refused
+    `192.168.x.x`; in IPv6 `[::1]`, unique local `[fc00:…]`–`[fdff:…]` and
+    Yggdrasil `[200:…]`–`[3ff:…]`), over `http` or `https`. A server on the internet is refused
     even over `https`, and so is **any host name** — `ollama.lan`, `nas.local` —
     because a name says nothing about where it resolves; type the IP address
-    instead. Tailscale (`100.x.x.x`) and IPv6 addresses are refused too. A Cloud
+    instead. Tailscale (`100.x.x.x`), link-local IPv6 (`[fe80:…]`) and every
+    other IPv6 address are refused too. A Cloud
     step that hits the restriction fails and names the refused address.
   - **One tool is affected: `search_tool`.** The built-in Wikipedia lookup is
     withheld from the model while the restriction is on, and a pipeline step
@@ -3213,7 +3314,8 @@ Controls:
   figures are untouched).
 - **Share as text** / **Export JSON** — take a voluntary snapshot for your own
   analysis. The text goes through the system share sheet; the JSON is written to
-  a file you pick. Neither happens automatically.
+  a file you pick, and a message says so if it could not be saved. Neither
+  happens automatically.
 - **Reset statistics** — permanently clears every recorded count (it does not
   change the recording toggle).
 
@@ -3408,6 +3510,9 @@ LLMs.
   one of four states: `Get` (not downloaded), progress bar with
   cancel-X (downloading), a three-dot menu with `Activate` and `Delete`
   (on disk), or `ACTIVE` with a menu holding `Delete` (the active model).
+  `Delete` also removes the files the engine cached for the model, which can
+  take as much space as the model itself. If the model is answering at that
+  moment, the answer is finished first and the space is freed after it.
 
 ### Model performance & benchmark
 

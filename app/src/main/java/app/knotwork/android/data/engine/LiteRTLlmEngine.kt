@@ -54,6 +54,8 @@ import kotlin.random.Random
  * @property ioDispatcher Dispatcher for engine construction and for the native
  *   generation stream. Injected so a test can order a cancellation against the
  *   native callbacks deterministically.
+ * @property modelCache The files LiteRT-LM caches for the models it loads: where it is
+ *   told to keep them, and what deletes those of a model file that is gone.
  */
 @Singleton
 class LiteRTLlmEngine @Inject constructor(
@@ -61,12 +63,24 @@ class LiteRTLlmEngine @Inject constructor(
     private val generationSettings: GenerationSettings,
     @ApplicationScope private val appScope: CoroutineScope,
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
+    private val modelCache: LiteRtModelCache,
 ) : LlmInferenceEngine,
     ComponentCallbacks2 {
 
+    /** `@Volatile`, like [_currentModelPath]: written under [generationMutex], read without it. */
+    @Volatile
     private var engine: Engine? = null
     private var conversation: Conversation? = null
+
+    @Volatile
     private var _currentModelPath: String? = null
+
+    /**
+     * The model file the live engine was built from, as it was on disk then; `null` when no
+     * engine is loaded. Tells an engine that runs the file now at its path from one that
+     * still runs a deleted or replaced file (see [releaseIfFileChanged]).
+     */
+    private var loadedFile: LoadedModelFile? = null
     private var _isVisionEnabled: Boolean = false
     private var _isAudioEnabled: Boolean = false
 
@@ -177,7 +191,8 @@ class LiteRTLlmEngine @Inject constructor(
 
     /**
      * Initializes the LiteRT-LM engine by configuring its options with the
-     * specified model path.
+     * specified model path. A mode the engine already has on for the same model stays
+     * on, whatever this call asks for.
      *
      * @param modelPath The exact path to the locally downloaded model file.
      * @param enableVision When `true`, the engine is built with a vision backend
@@ -185,9 +200,9 @@ class LiteRTLlmEngine @Inject constructor(
      *   vision-capable model can read an attached image; when `false` the vision
      *   backend is left unset, keeping text-only runs lean. The flag is recorded
      *   in [isVisionEnabled] so the loader can detect a needed mode switch.
-     * @param enableAudio When `true`, the engine is built with an audio backend
-     *   (mirroring the compute [Backend]) so a multimodal model can transcribe an
-     *   audio clip; when `false` the audio backend is left unset. The flag is
+     * @param enableAudio When `true`, the engine is built with an audio backend —
+     *   always the CPU, whatever runs the text — so a multimodal model can transcribe
+     *   an audio clip; when `false` the audio backend is left unset. The flag is
      *   recorded in [isAudioEnabled] so the loader can detect a needed mode switch.
      * @return [Result.Success] on successful initialization, or [Result.Error] on failure.
      */
@@ -265,17 +280,15 @@ class LiteRTLlmEngine @Inject constructor(
             )
         }
 
-        // Atomic reuse check (runs under `generationMutex`, held by [initialize]):
-        // if the engine is already built for this exact model and modality set,
-        // a concurrent load that raced to here observes the finished result and
-        // skips a redundant teardown/rebuild. The caller (`LoadModelUseCase`)
-        // does an unlocked pre-check, so this is the race-safe confirmation.
-        if (
-            engine != null &&
-            _currentModelPath == modelPath &&
-            _isVisionEnabled == enableVision &&
-            _isAudioEnabled == enableAudio
-        ) {
+        // What the loaded engine already has on for this model stays on. Decided here,
+        // under `generationMutex` (held by [initialize]), because a caller cannot know:
+        // while another load is in progress it reads both modes as off. A text-only
+        // load that waited here for a voice clip's load used to rebuild the engine
+        // without audio, and the clip then failed.
+        val sameModel = engine != null && _currentModelPath == modelPath
+        val withVision = enableVision || (sameModel && _isVisionEnabled)
+        val withAudio = enableAudio || (sameModel && _isAudioEnabled)
+        if (sameModel && withVision == _isVisionEnabled && withAudio == _isAudioEnabled) {
             return Result.Success(Unit)
         }
 
@@ -345,13 +358,15 @@ class LiteRTLlmEngine @Inject constructor(
         // construction). A text-only init leaves it `null` so no vision encoder
         // is loaded. `maxNumImages` mirrors the one-attachment-per-message
         // contract of this phase.
-        val visionBackend = if (enableVision) newBackend(resolved) else null
+        val visionBackend = if (withVision) newBackend(resolved) else null
 
-        // The audio encoder, like vision, runs on a fresh backend instance of the
-        // same compute family and is fixed at engine construction (LiteRT-LM
-        // exposes no `maxNumAudio` budget — the audio backend's presence alone
-        // enables transcription). A non-audio init leaves it `null`.
-        val audioBackend = if (enableAudio) newBackend(resolved) else null
+        // The audio encoder runs on the CPU whatever the text runs on. The Gemma 4
+        // files published before 14 December 2026 allow it nowhere else, and LiteRT-LM
+        // refuses the whole load over the mismatch; with a newer file the GPU was no
+        // faster (Galaxy S25 Ultra). It is fixed at engine construction like vision
+        // (LiteRT-LM exposes no `maxNumAudio` budget — the audio backend's presence
+        // alone enables transcription). A non-audio init leaves it `null`.
+        val audioBackend = if (withAudio) Backend.CPU() else null
 
         // Initialize Engine Configuration
         val config = EngineConfig(
@@ -360,17 +375,20 @@ class LiteRTLlmEngine @Inject constructor(
             visionBackend = visionBackend,
             audioBackend = audioBackend,
             maxNumTokens = maxTokens,
-            maxNumImages = if (enableVision) MAX_NUM_IMAGES else null,
-            cacheDir = context.cacheDir.absolutePath,
+            maxNumImages = if (withVision) MAX_NUM_IMAGES else null,
+            cacheDir = modelCache.directory.absolutePath,
         )
 
-        // Create Engine from config and initialize
+        // Create Engine from config and initialize. The file is stamped first: replaced
+        // while the engine reads it, it must count as changed.
+        val fileBeforeLoad = LoadedModelFile.of(modelPath)
         engine = Engine(config).apply {
             initialize()
         }
+        loadedFile = fileBeforeLoad
         _currentModelPath = modelPath
-        _isVisionEnabled = enableVision
-        _isAudioEnabled = enableAudio
+        _isVisionEnabled = withVision
+        _isAudioEnabled = withAudio
         // Init succeeded — clear the crash-recovery breadcrumb so the
         // next launch trusts the persisted backend, and drop the failure
         // streak: whatever killed earlier attempts is evidently not fatal.
@@ -380,7 +398,7 @@ class LiteRTLlmEngine @Inject constructor(
         _activeContextLength = maxTokens
         Timber.i(
             "LiteRT-LM Engine successfully initialized with $modelPath " +
-                "(vision=$enableVision, audio=$enableAudio)",
+                "(vision=$withVision, audio=$withAudio)",
         )
 
         return Result.Success(Unit)
@@ -406,9 +424,12 @@ class LiteRTLlmEngine @Inject constructor(
         // without, the plain-string overload keeps the text path byte-identical.
         streamConversation(sampling) { conversation, callback ->
             if (imagePath == null) {
-                conversation.sendMessageAsync(prompt, callback)
+                conversation.sendMessageStream(prompt, callback)
             } else {
-                conversation.sendMessageAsync(Contents.of(Content.ImageFile(imagePath), Content.Text(prompt)), callback)
+                conversation.sendMessageStream(
+                    Contents.of(Content.ImageFile(imagePath), Content.Text(prompt)),
+                    callback,
+                )
             }
         }
 
@@ -428,7 +449,7 @@ class LiteRTLlmEngine @Inject constructor(
      */
     override fun transcribe(audioPath: String, prompt: String): Flow<String> =
         streamConversation(sampling = null) { conversation, callback ->
-            conversation.sendMessageAsync(Contents.of(Content.AudioFile(audioPath), Content.Text(prompt)), callback)
+            conversation.sendMessageStream(Contents.of(Content.AudioFile(audioPath), Content.Text(prompt)), callback)
         }
 
     /**
@@ -444,12 +465,14 @@ class LiteRTLlmEngine @Inject constructor(
      * **The conversation is closed only once its native work has ended.** A
      * stream that stops early — Stop, a cancelled run, a memory-pressure unload —
      * cancels the native work and waits for LiteRT-LM's terminal callback before
-     * closing (see [awaitNativeWorkEnded]). Closing any earlier crashes the
-     * process: the Conversation's native destructor clears its session and then
-     * waits for pending tasks, and a prefill finishing inside that wait calls
-     * into the cleared session. This is why the callback overload of
-     * `sendMessageAsync` is used — the Flow overload never reports that its
-     * native work has ended once the collector is gone.
+     * closing (see [awaitNativeWorkEnded]). `close()` does not stop the work: it
+     * blocks its thread until the model has generated the rest of the answer
+     * nobody reads, and [generationMutex] with it — 9 to 11 seconds for an
+     * answer capped at 200 tokens, measured on a Galaxy S25 Ultra with
+     * LiteRT-LM 0.21.0. Before 0.21.0 closing early crashed the process
+     * (LiteRT-LM#3771). This is why the callback overload of `sendMessageStream`
+     * is used — the Flow overload never reports that its native work has ended
+     * once the collector is gone.
      *
      * @param sampling The sampler and seed to use (see [generateResponseStream]);
      *   `null` uses the user's configured sampler and a fresh seed.
@@ -536,8 +559,8 @@ class LiteRTLlmEngine @Inject constructor(
      * cancel flag. A prefill that is already running is not interrupted either;
      * the terminal callback arrives when it ends.
      *
-     * There is deliberately no upper bound on the wait: closing before the
-     * native side ends is the crash this function exists to prevent, and how
+     * There is deliberately no upper bound on the wait: `close()` would itself
+     * block until the native side ends, on a thread nothing can cancel, and how
      * long a long prefill runs on a slow device is not known. The cost is that
      * native work that never ends would hold [generationMutex] until the process
      * restarts. A warning is logged every [STILL_WAITING_LOG_EVERY] attempts so
@@ -610,27 +633,81 @@ class LiteRTLlmEngine @Inject constructor(
     override suspend fun unload() = generationMutex.withLock { unloadInternal() }
 
     /**
+     * Deletes what LiteRT-LM cached for the file that was at [modelPath] and, on the
+     * application scope, releases the engine if it still runs that file.
+     *
+     * The cache goes first and at once, before a load of the new file can read it: for the
+     * life of the process LiteRT-LM names the cache after the first file it saw at a path,
+     * and it does not compare the cached weights with the model's.
+     *
+     * @param modelPath The absolute path the file is, or was, at.
+     */
+    override suspend fun onModelFileChanged(modelPath: String) {
+        withContext(NonCancellable) { modelCache.deleteFor(modelPath) }
+        appScope.launch { releaseIfFileChanged(modelPath) }
+    }
+
+    /**
+     * Unloads the engine **only if** it runs a file that is no longer the one at [modelPath].
+     *
+     * Asked under [generationMutex], like [unloadGeneration]: by the time the lock is free
+     * another model may be loaded, or the new file itself. The old engine may have cached
+     * files again since the first deletion, so they are deleted once more after it is gone.
+     *
+     * @param modelPath The absolute path the file is, or was, at.
+     */
+    private suspend fun releaseIfFileChanged(modelPath: String) = generationMutex.withLock {
+        val loaded = loadedFile
+        if (loaded == null || loaded.path != modelPath || loaded == LoadedModelFile.of(modelPath)) return@withLock
+        Timber.i("The loaded model's file was deleted or replaced, unloading the engine")
+        unloadInternal()
+        modelCache.deleteFor(modelPath)
+    }
+
+    /**
      * Performs the actual native teardown **without** acquiring [generationMutex].
      * Callers must already hold the mutex (the public [unload] and the
      * re-initialization path in [initializeInternal]). The mutex is not
      * reentrant, so this split is what lets `initialize` release-then-rebuild
      * under a single lock acquisition without self-deadlocking.
+     *
+     * The model stops counting as loaded before the native close, not after it: a caller
+     * that looks without the lock while the engine closes would skip its load, and then
+     * wait here for an engine that is gone.
      */
     private fun unloadInternal() {
+        val closingConversation = conversation
+        val closingEngine = engine
+        conversation = null
+        engine = null
+        loadedFile = null
+        _currentModelPath = null
+        _isVisionEnabled = false
+        _isAudioEnabled = false
+        _activeBackend = null
+        _activeContextLength = null
         try {
-            conversation?.close()
-            engine?.close()
+            closingConversation?.close()
+            closingEngine?.close()
             Timber.i("LiteRT-LM engine unloaded successfully")
         } catch (e: Exception) {
             Timber.e(e, "Error unloading LiteRT-LM engine")
-        } finally {
-            conversation = null
-            engine = null
-            _currentModelPath = null
-            _isVisionEnabled = false
-            _isAudioEnabled = false
-            _activeBackend = null
-            _activeContextLength = null
+        }
+    }
+
+    /**
+     * A model file as it was on disk at one moment. Two are equal when the path, the size and
+     * the modification time are — what a replaced file does not keep.
+     *
+     * @property path Absolute path of the file.
+     * @property sizeBytes Its length; `0` when there is no file.
+     * @property modifiedAtMs Its modification time; `0` when there is no file.
+     */
+    private data class LoadedModelFile(val path: String, val sizeBytes: Long, val modifiedAtMs: Long) {
+        companion object {
+            /** The file now at [path]. */
+            fun of(path: String): LoadedModelFile =
+                File(path).let { LoadedModelFile(path, sizeBytes = it.length(), modifiedAtMs = it.lastModified()) }
         }
     }
 

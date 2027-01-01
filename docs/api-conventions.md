@@ -25,11 +25,30 @@ layering rationale, see [`architecture.md`](architecture.md).
   access.
 - **Never close a `Conversation` while its native work is running.** On an
   early stop, call `cancelProcess()` and wait for `onDone` / `onError` from
-  the callback overload of `sendMessageAsync` before `close()`. Repeat the
+  the callback overload of `sendMessageStream` before `close()`. Repeat the
   cancel while waiting: a decode task started after the first cancel does
   not see it. The Flow overload cannot report that native work has ended
-  once its collector is gone. Closing earlier crashes the process inside
-  LiteRT-LM.
+  once its collector is gone. `close()` alone does not stop the work: it
+  blocks its thread until the model has generated the whole answer. Before
+  LiteRT-LM 0.21.0 it crashed the process.
+- **The audio encoder always runs on the CPU** (`audioBackend =
+  Backend.CPU()`), whatever backend runs the text and the images. A model file
+  can restrict the backend of each of its parts, and LiteRT-LM refuses the whole
+  load over a mismatch: the Gemma 4 files published before 14 December 2026 allow
+  the audio encoder on the CPU only.
+- **A load never turns off a mode of the model that is already loaded.** Vision and
+  audio are fixed when the engine is built, and `LiteRTLlmEngine.initialize` adds what is
+  already on for the same model, under the engine's lock. A caller passes only what it
+  needs: read outside the lock, the modes are off while another load is in progress.
+- **Whoever deletes or replaces a model file tells the engine**
+  (`LlmInferenceEngine.onModelFileChanged`), as `DeleteModelUseCase` and
+  `DownloadedModelInstaller` do. It deletes what LiteRT-LM cached for the file — as much
+  as the model itself on the CPU, and removed by the library only when a model of the same
+  name is loaded — and releases the engine if it still runs the old file. For the life of
+  the process LiteRT-LM names the cache after the first file it saw at a path, and it does
+  not compare the cached weights with the model's. `LiteRtModelCache` alone knows where
+  the cache is and which file belongs to which model; the daily maintenance pass has it
+  delete what no model on disk owns.
 - **Inside a pipeline run, reach the on-device model only through the node's
   `NodeInference`** (`scope.inference.local(engine, prompt)`), never
   `generateResponseStream` directly. It runs the call on the run header's sampler
@@ -186,12 +205,24 @@ interface Tool {
 - Every network round-trip carries an **explicit deadline applied in our own
   code**: `withTimeoutOrNull` around the call inside `KoogMcpClient` — 60 s for
   a tool call (matching the cloud-LLM budget below), 30 s for the connect
-  handshake. Ktor's `HttpTimeout` plugin is deliberately **not** used: it does
+  handshake. Ktor's `HttpTimeout` plugin is deliberately **not** used for them (it
+  only keeps the socket's read timeout above ours and gives up an unopened
+  connection after 10 s, well before the handshake deadline): it does
   not apply to MCP's SSE-framed response path, so installing it removes the
   engine's own socket timeout without supplying a replacement and leaves the
   call unbounded. `withTimeoutOrNull` rather than `withTimeout`, because a
   timeout surfacing as a `CancellationException` would propagate past the
   tool-error mapping and cancel the entire run.
+- **A connection that did not open is explained, never prevented.** From Android 17
+  on, the system silently drops an app's connections to the local network until the
+  user grants `ACCESS_LOCAL_NETWORK`. Every client the app builds for a server the
+  user names installs `localNetworkDiagnosis` (Ktor) or calls `explain` (OkHttp),
+  which turns such a failure into `LocalNetworkBlockedException`; a new client does
+  the same. The permission is requested only through `LocalNetworkPrompt`, from an
+  action the user started, and the action goes on whatever the answer: traffic
+  through a VPN is not guarded, and an address cannot tell. Ask
+  `LocalNetworkAccess`, never the permission itself — before Android 17 it does not
+  exist and reads as denied.
 - **One server per tool name.** Which server answers a name is decided by one
   rule, `McpToolRouting` in the domain layer, and read everywhere — the agent
   catalogue, `ToolRepository.getRisk`, `executeTool` and the Tools screen. A
@@ -230,7 +261,7 @@ interface Tool {
   built** — the chat clients in `KoogClientFactory` and the network embedding
   providers alike. The gate applies the *Block network from local model*
   restriction (hosted providers refused; a server the user runs — Ollama, an
-  OpenAI-compatible server — only at `localhost` or a private IPv4 literal,
+  OpenAI-compatible server — only at `localhost` or a private IPv4 or IPv6 literal,
   whatever the scheme — see [architecture.md](architecture.md) §4.4) and, for such a
   server, the cleartext rule. A model client that skips it breaks the
   restriction silently: the Ollama chat client and both embedding providers once
@@ -245,6 +276,22 @@ interface Tool {
   in `OpenAiCompatibleClients` — OpenRouter and Groq at fixed addresses, a server
   the user runs at the address they enter (with `/v1`; paths relative to it) and
   with no `Authorization` header when it has no key. No further Koog module.
+- **An offered cloud model is Koog's constant or a `ProviderPageModel`**
+  (`data/engine/`): a copy of the closest constant for a model Koog does not name
+  yet, with the provider's page and the day it was read. `AnthropicClients` adds the
+  Claude ones to Koog's id table, without which its client refuses them.
+  `CloudModelListGuardTest` fails once Koog declares the model
+  ([static-analysis.md](static-analysis.md#cloud-model-list-guard-cloudmodellistguardtest)).
+- **Claude is asked for an answer as long as the model can write.** Anthropic's
+  API has no default length — every request names `max_tokens` — and Koog's client
+  names 2048 when its caller names nothing. A model's thinking counts towards that
+  number, and an answer that reaches it ends normally, so the first part was taken
+  for the whole. `AnthropicClients` builds the client that sends the model's own
+  limit (`LLModel.maxOutputTokens`) unless the caller names one; build a Claude
+  client only there. `AnthropicAnswerLimitEndToEndTest` reads the number off the
+  request for every Claude model the app offers. The other providers accept a
+  request without the number and apply a default of theirs; neither Koog nor the
+  app names one for them.
 - **A connection check is a run's request without the run.**
   `KoogProviderConnectionChecker` asks for the model list once, on the transport
   and deadlines a run uses — no retry policy, no prompt. OpenAI, Anthropic, Google
@@ -301,6 +348,14 @@ interface Tool {
   the Responses API (the Codex and Pro lines) through that API, whose complete
   answers end without a finish reason, and fails a cut Responses stream itself.
   The check applies there to Chat Completions models only.
+- **A finish reason is read, not only looked for.** `CloudStreamEnd.of` says how
+  an answer ended. One the provider declined or broke off is a failure, like a
+  cut one. One that stopped at a length limit is delivered by the Cloud node with
+  a note in the chat (`LengthLimitNotice`) and the console, returned by
+  `delegate_task` as `Partial:`, and rejected where a whole answer is needed. A
+  reason the app does not know lets the answer through and is told. When a
+  provider documents a new reason, add it to the rule and to
+  `CloudAnswerEndEndToEndTest`.
 - **Provider error text is scrubbed before it is shown, logged or stored**
   (`CloudErrorSanitizer`). Google authenticates by query parameter, so its
   transport errors arrive carrying the API key; credentials must never reach the

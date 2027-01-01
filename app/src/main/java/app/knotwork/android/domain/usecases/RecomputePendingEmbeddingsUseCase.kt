@@ -10,11 +10,12 @@ import javax.inject.Inject
 
 /**
  * Re-embeds the memory chunks flagged `needsReembedding` (those imported under a
- * different embedding provider) with the active provider, so their stored
- * vectors re-enter the active embedding space and become retrievable.
+ * different embedding provider, and those [FlagOutdatedEmbeddingsUseCase] found)
+ * with the active provider, so their stored vectors re-enter the active embedding
+ * space and become retrievable.
  *
  * This runs **off the hot path**, driven by a background WorkManager job
- * ([app.knotwork.android.data.services.MemoryReembedWorker]) that an import schedules
+ * ([app.knotwork.android.data.services.MemoryReembedWorker]) scheduled
  * via [app.knotwork.android.domain.services.MemoryReembedScheduler]. Retrieval never
  * calls it directly, so a large or temporarily-failing repair can never stall a
  * pipeline run or a search keystroke.
@@ -75,8 +76,7 @@ class RecomputePendingEmbeddingsUseCase @Inject constructor(
             }
             batch.forEachIndexed { index, chunk ->
                 try {
-                    memoryRepository.markMemoryReembedded(chunk.id, embeddings[index])
-                    repaired++
+                    if (memoryRepository.markMemoryReembedded(chunk.id, chunk.text, embeddings[index])) repaired++
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {

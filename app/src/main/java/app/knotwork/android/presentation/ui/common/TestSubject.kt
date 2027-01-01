@@ -92,7 +92,16 @@ fun ConnectionTestState.toTestProbeUi(context: Context, subject: TestSubject, el
                 actionLabel = again,
             )
             is ConnectionCheckResult.Failed ->
-                TestProbeUi(label, TestProbeTone.Failed, failureText(context, found, subject), actionLabel = again)
+                TestProbeUi(
+                    label,
+                    TestProbeTone.Failed,
+                    failureText(context, found, subject),
+                    actionLabel = if (isLocalNetworkBlocked) {
+                        context.getString(R.string.settings_test_open_settings)
+                    } else {
+                        again
+                    },
+                )
         }
     }
 }
@@ -190,6 +199,8 @@ internal fun failureText(context: Context, failed: ConnectionCheckResult.Failed,
         ConnectionFailure.ConnectionRefused -> context.getString(R.string.settings_test_failed_conn_refused, host)
         is ConnectionFailure.ConnectTimeout ->
             context.getString(R.string.settings_test_failed_timeout, host, failure.after.inWholeSeconds.toInt())
+        ConnectionFailure.LocalNetworkBlocked ->
+            context.getString(R.string.settings_test_failed_local_network, host)
         is ConnectionFailure.Silence ->
             context.getString(R.string.settings_test_failed_silence, host, failure.after.inWholeSeconds.toInt())
         is ConnectionFailure.HandshakeTimeout ->

@@ -187,6 +187,10 @@ internal fun buildMemoryViewState(uiState: SettingsUiState, context: Context): M
         ),
         autoExtractEnabled = uiState.autoExtractEnabled,
         autoExtractLabel = stringResource(R.string.settings_memory_auto_extract_title),
+        unfitModelBanner = uiState.memoryUnfitModelName
+            ?.takeIf { uiState.autoExtractEnabled }
+            ?.let { stringResource(R.string.settings_memory_unfit_model_banner, it) },
+        chooseModelLabel = stringResource(R.string.settings_memory_choose_model),
         compactionEnabled = uiState.memoryCompactionEnabled,
         compactionLabel = stringResource(R.string.settings_memory_compaction_title),
         chatHistoryCompressionEnabled = uiState.chatHistoryCompressionEnabled,
@@ -202,7 +206,9 @@ internal fun buildMemoryViewState(uiState: SettingsUiState, context: Context): M
             .firstOrNull { it.id == uiState.activeEmbeddingProviderId }
             ?.let { embeddingName(it, context) }
             ?: uiState.activeEmbeddingProviderId,
-        validationError = uiState.memoryValidationError?.let { memoryValidationMessage(it, context) },
+        validationError = uiState.memoryValidationError?.let {
+            memoryValidationMessage(it, uiState.memorySearchThresholdRange, context)
+        },
         reembedBanner = stringResource(R.string.settings_memory_reembed_banner).takeIf {
             uiState.lastReembedProviderId != null &&
                 uiState.lastReembedProviderId != uiState.activeEmbeddingProviderId
@@ -467,7 +473,7 @@ private fun memoryAdvancedSliders(uiState: SettingsUiState, locale: Locale): Lis
         title = stringResource(R.string.settings_memory_param_threshold_title),
         valueLabel = String.format(locale, "%.2f", uiState.memorySearchThreshold),
         value = uiState.memorySearchThreshold,
-        valueRange = SettingsDefaults.MEMORY_SEARCH_THRESHOLD_MIN..SettingsDefaults.MEMORY_SEARCH_THRESHOLD_MAX,
+        valueRange = uiState.memorySearchThresholdRange,
     ),
     intSlider(
         SLIDER_MEMORY_RECENCY_HALF_LIFE,
@@ -620,7 +626,11 @@ internal fun destructiveActionFor(
     )
 }
 
-private fun memoryValidationMessage(error: MemoryValidationError, context: Context): String = when (error) {
+private fun memoryValidationMessage(
+    error: MemoryValidationError,
+    searchThresholdRange: ClosedFloatingPointRange<Float>,
+    context: Context,
+): String = when (error) {
     MemoryValidationError.SearchTopK -> context.getString(
         R.string.settings_memory_validation_top_k,
         SettingsDefaults.MEMORY_SEARCH_TOP_K_MIN,
@@ -628,8 +638,8 @@ private fun memoryValidationMessage(error: MemoryValidationError, context: Conte
     )
     MemoryValidationError.SearchThreshold -> context.getString(
         R.string.settings_memory_validation_threshold,
-        String.format(context.resources.configuration.locales[0], "%.2f", SettingsDefaults.MEMORY_SEARCH_THRESHOLD_MIN),
-        String.format(context.resources.configuration.locales[0], "%.2f", SettingsDefaults.MEMORY_SEARCH_THRESHOLD_MAX),
+        String.format(context.resources.configuration.locales[0], "%.2f", searchThresholdRange.start),
+        String.format(context.resources.configuration.locales[0], "%.2f", searchThresholdRange.endInclusive),
     )
     MemoryValidationError.RecencyHalfLife -> context.getString(
         R.string.settings_memory_validation_half_life,
@@ -705,7 +715,7 @@ private const val HOURS_MAX = 168f
  * every language, as the provider gives them.
  */
 private fun embeddingName(option: EmbeddingProviderOption, context: Context): String =
-    if (option.id == EmbeddingProvider.ID_USE) {
+    if (option.id == EmbeddingProvider.ID_MUSE) {
         context.getString(R.string.settings_memory_embedding_on_device)
     } else {
         option.displayName

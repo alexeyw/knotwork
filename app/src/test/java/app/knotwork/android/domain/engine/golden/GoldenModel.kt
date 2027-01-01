@@ -94,6 +94,9 @@ internal class GoldenModel(
         override fun close() = log.record("model.close")
 
         override suspend fun unload() = log.record("model.unload")
+
+        override suspend fun onModelFileChanged(modelPath: String): Unit =
+            log.violation("No golden scenario deletes or replaces a model file")
     }
 
     /** The cloud client factory a `CLOUD` node asks for its provider's client. */

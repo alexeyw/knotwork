@@ -17,7 +17,7 @@ app/src/main/java/app/knotwork/android/data/services/embedding/CloudEmbeddingPro
 app/src/main/java/app/knotwork/android/data/services/embedding/OllamaEmbeddingProvider.kt	Ollama (nomic-embed-text)	# product and model name
 app/src/main/java/app/knotwork/android/data/services/embedding/OllamaEmbeddingProvider.kt	Ollama base URL is not configured	# exception text: a run records it, a screen words the failure itself (decisions §113 R1)
 app/src/main/java/app/knotwork/android/data/services/embedding/OllamaEmbeddingProvider.kt	Ollama embedding request failed	# exception text: a run records it, a screen words the failure itself (decisions §113 R1)
-app/src/main/java/app/knotwork/android/data/services/embedding/UseEmbeddingProvider.kt	On-device (Universal Sentence Encoder)	# the provider's own name; settings show settings_memory_embedding_on_device
+app/src/main/java/app/knotwork/android/data/services/embedding/MuseEmbeddingProvider.kt	On-device (multilingual)	# the provider's own name; settings show settings_memory_embedding_on_device
 app/src/main/java/app/knotwork/android/presentation/startup/StartupMaintenance.kt	attachment orphan cleanup	# log label of a startup step, never shown
 app/src/main/java/app/knotwork/android/presentation/startup/StartupMaintenance.kt	launcher shortcuts	# log label of a startup step, never shown
 app/src/main/java/app/knotwork/android/presentation/startup/StartupMaintenance.kt	memory compaction	# log label of a startup step, never shown
@@ -41,7 +41,7 @@ app/src/main/java/app/knotwork/android/presentation/ui/about/AboutScreen.kt	Mult
 app/src/main/java/app/knotwork/android/presentation/ui/about/AboutScreen.kt	Room	# proper name of a library, font or licence
 app/src/main/java/app/knotwork/android/presentation/ui/about/AboutScreen.kt	SIL OFL 1.1	# proper name of a library, font or licence
 app/src/main/java/app/knotwork/android/presentation/ui/about/AboutScreen.kt	Timber	# proper name of a library, font or licence
-app/src/main/java/app/knotwork/android/presentation/ui/about/AboutScreen.kt	Universal Sentence Encoder	# proper name of a library, font or licence
+app/src/main/java/app/knotwork/android/presentation/ui/about/AboutScreen.kt	Universal Sentence Encoder Multilingual	# proper name of a library, font or licence
 app/src/main/java/app/knotwork/android/presentation/ui/chat/home/ChatHomeFixtures.kt	stub card 1	# test fixture, never shown
 app/src/main/java/app/knotwork/android/presentation/ui/chat/home/ChatHomeFixtures.kt	stub card 2	# test fixture, never shown
 app/src/main/java/app/knotwork/android/presentation/ui/chat/home/ChatHomeStateMapping.kt	Add a 30-minute meeting \"Rollout sync\" to your work calendar tomorrow at 10:00.	# sample row of the debug-build state picker, never in a release

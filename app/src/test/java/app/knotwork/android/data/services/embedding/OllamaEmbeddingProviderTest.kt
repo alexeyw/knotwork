@@ -8,6 +8,7 @@ import app.knotwork.android.domain.repositories.ApiKeyRepository
 import app.knotwork.android.domain.repositories.SettingsRepository
 import app.knotwork.android.domain.services.EmbeddingException
 import app.knotwork.android.domain.services.EmbeddingProvider
+import app.knotwork.android.domain.services.EmbeddingSimilarityScale
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -62,6 +63,7 @@ class OllamaEmbeddingProviderTest {
     fun `exposes the Ollama identity and 768 dimension`() {
         assertEquals(EmbeddingProvider.ID_OLLAMA, provider.id)
         assertEquals(768, provider.dimension)
+        assertEquals(EmbeddingSimilarityScale.UNMEASURED, provider.similarityScale)
     }
 
     @Test

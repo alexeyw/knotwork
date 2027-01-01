@@ -8,6 +8,7 @@ import app.knotwork.android.data.local.AppDatabase
 import app.knotwork.android.data.local.Converters
 import app.knotwork.android.data.repositories.MemoryHistoryRepositoryImpl
 import app.knotwork.android.data.repositories.MemoryRepositoryImpl
+import app.knotwork.android.domain.constants.DefaultPrompts
 import app.knotwork.android.domain.constants.TimeAndIdConstants
 import app.knotwork.android.domain.engine.LlmInferenceEngine
 import app.knotwork.android.domain.engine.NodeContextBuilder
@@ -25,9 +26,13 @@ import app.knotwork.android.domain.repositories.SettingsRepository
 import app.knotwork.android.domain.services.CompactionCoverageVerifier
 import app.knotwork.android.domain.services.EmbeddingProvider
 import app.knotwork.android.domain.services.EmbeddingProviderResolver
+import app.knotwork.android.domain.services.EmbeddingSimilarityScale
 import app.knotwork.android.domain.services.KMeansClusterer
+import app.knotwork.android.domain.services.MemoryExtractionProgress
 import app.knotwork.android.domain.services.MemoryReranker
 import app.knotwork.android.domain.services.MemorySearchStatsTracker
+import app.knotwork.android.domain.services.PersonalMessageFinder
+import app.knotwork.android.domain.services.PersonalStatementCheck
 import io.mockk.Runs
 import io.mockk.coEvery
 import io.mockk.every
@@ -114,9 +119,10 @@ class MemoryLifecycleIntegrationTest {
     )
 
     private val fakeEmbeddingProvider = object : EmbeddingProvider {
-        override val id: String = EmbeddingProvider.ID_USE
+        override val id: String = EmbeddingProvider.ID_MUSE
         override val displayName: String = "Fake on-device"
         override val dimension: Int = DARK_VEC.size
+        override val similarityScale: EmbeddingSimilarityScale = EmbeddingSimilarityScale.UNMEASURED
         override suspend fun isAvailable(): Boolean = true
         override suspend fun embed(text: String): FloatArray = vectorByText[text] ?: OTHER_VEC
         override suspend fun embed(texts: List<String>): List<FloatArray> = texts.map { embed(it) }
@@ -141,30 +147,31 @@ class MemoryLifecycleIntegrationTest {
         // Templating is exercised elsewhere; here the rendered prompt == template.
         coEvery { promptTemplateEngine.render(any(), any()) } answers { firstArg() }
 
-        // Single LLM fake that serves both passes: extraction returns the fact
-        // JSON, compaction returns a single consolidated fact. Two-arg matcher
+        // Single LLM fake that serves both passes: the question asked before an
+        // extraction is answered "personal", extraction returns the fact JSON,
+        // compaction returns a single consolidated fact. Two-arg matcher
         // covers both the one-arg compaction call (temperature defaulted) and the
         // gate's temperature-overridden extraction call.
         every { llmInferenceEngine.generateResponseStream(any(), any(), any()) } answers {
             val prompt = firstArg<String>()
-            if (prompt.contains("CONSOLIDATED FACT")) {
-                flowOf("Consolidated stale facts")
-            } else {
-                flowOf("""[{"type": "preference", "text": "Prefers dark mode"}]""")
+            when {
+                prompt.contains("CONSOLIDATED FACT") -> flowOf("Consolidated stale facts")
+                prompt.startsWith(DefaultPrompts.MemoryPersonalCheck.INSTRUCTION) -> flowOf("PERSONAL")
+                else -> flowOf("""[{"type": "preference", "text": "Prefers dark mode"}]""")
             }
         }
 
         every { settingsRepository.memorySearchTopK } returns flowOf(TOP_K)
-        every { settingsRepository.memorySearchThreshold } returns flowOf(THRESHOLD)
+        every { settingsRepository.memorySearchThreshold(any()) } returns flowOf(THRESHOLD)
         every { settingsRepository.memoryRecencyHalfLifeDays } returns flowOf(HALF_LIFE_DAYS)
         every { settingsRepository.memoryCompactionAgeDays } returns flowOf(COMPACTION_AGE_DAYS)
         every { settingsRepository.verboseMemoryLoggingEnabled } returns flowOf(false)
         every { settingsRepository.structuredOutputMaxRepairs } returns flowOf(2)
-        every { settingsRepository.activeEmbeddingProviderId } returns flowOf(EmbeddingProvider.ID_USE)
+        every { settingsRepository.activeEmbeddingProviderId } returns flowOf(EmbeddingProvider.ID_MUSE)
         coEvery { settingsRepository.setMemoryLastCompactedAt(any()) } just Runs
 
         embeddingProviderResolver = EmbeddingProviderResolver(
-            providers = mapOf(EmbeddingProvider.ID_USE to fakeEmbeddingProvider),
+            providers = mapOf(EmbeddingProvider.ID_MUSE to fakeEmbeddingProvider),
             memorySettings = settingsRepository,
         )
 
@@ -183,6 +190,16 @@ class MemoryLifecycleIntegrationTest {
             // Strict: these scenarios write a new fact or one identical to a stored
             // one, neither of which asks the judge.
             supersedeJudge = mockk(),
+            personalMessageFinder = PersonalMessageFinder(
+                extractionProgress = MemoryExtractionProgress(),
+                memoryModelCheck = mockk { coEvery { tellsFactsApart() } returns true },
+                personalStatementCheck = PersonalStatementCheck(
+                    llmInferenceEngine = llmInferenceEngine,
+                    structuredOutputGate = StructuredOutputGate(),
+                    runSettings = settingsRepository,
+                    metricsRepository = metricsRepository,
+                ),
+            ),
             memoryHistoryRepository = MemoryHistoryRepositoryImpl(
                 database.memoryDao(),
                 database.memoryHistoryDao(),

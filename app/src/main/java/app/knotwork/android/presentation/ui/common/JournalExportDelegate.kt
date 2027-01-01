@@ -9,7 +9,6 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import timber.log.Timber
 import java.util.Date
 
@@ -57,10 +56,9 @@ sealed interface JournalExportEvent {
     data object RenderFailed : JournalExportEvent
 
     /**
-     * Nothing could be written to the picked file — the journal could not be
-     * rendered, or the file would not open — and its provider would not delete it:
-     * an empty file is left where the user chose to save, and they are told its name.
-     * When the provider does delete it, the outcome is [RenderFailed] or [SaveFailed].
+     * The journal was not written, and the picked file is still there, empty or
+     * incomplete as far as the app can tell: the user is told its name. With nothing
+     * left to clean up the outcome is [RenderFailed] or [SaveFailed].
      *
      * @property fileName The left file's name.
      */
@@ -146,38 +144,28 @@ class JournalExportDelegate(
      * Renders the journal into [picked] — the document the user picked through the
      * Storage Access Framework — and reports the outcome.
      *
-     * The picker has already created the file, so a save that cannot write a byte
-     * removes it again: a journal read that threw despite its best-effort contract,
-     * or a document its provider would not open. A zero-byte file left behind would
-     * look like a saved journal. The stream, once opened, is closed on every path.
+     * The picker has already created the file, so a save that does not finish removes
+     * it again: a journal read that threw despite its best-effort contract, a document
+     * its provider would not open, or a write that failed. A zero-byte file left
+     * behind would look like a saved journal.
      *
      * @param picked The document the picker created.
      */
     fun saveTo(picked: PickedDocument) {
         scope.launch {
             val document = renderOrNull()
-            val outputStream = if (document == null) null else withContext(ioDispatcher) { picked.openOutput() }
-            val outcome = when {
-                document == null -> unwritten(picked, removed = JournalExportEvent.RenderFailed)
-                outputStream == null -> unwritten(picked, removed = JournalExportEvent.SaveFailed)
-                ExportDocumentHandOff.write(outputStream, document.json, ioDispatcher) ->
-                    JournalExportEvent.Saved(document.entryCount)
-                else -> JournalExportEvent.SaveFailed
-            }
-            _events.tryEmit(outcome)
+            val saved = picked.saveText(document?.json, ioDispatcher)
+            val left = (saved as? PickedDocumentSave.Failed)?.document
+            _events.tryEmit(
+                when {
+                    left is UnwrittenDocument.Left -> JournalExportEvent.FileLeft(left.fileName)
+                    document == null -> JournalExportEvent.RenderFailed
+                    left != null -> JournalExportEvent.SaveFailed
+                    else -> JournalExportEvent.Saved(document.entryCount)
+                },
+            )
         }
     }
-
-    /**
-     * Removes [picked], which holds nothing, and names the outcome.
-     *
-     * @param removed What to report when the file is gone.
-     */
-    private suspend fun unwritten(picked: PickedDocument, removed: JournalExportEvent): JournalExportEvent =
-        when (val outcome = picked.discardUnwritten(ioDispatcher)) {
-            UnwrittenDocument.Removed -> removed
-            is UnwrittenDocument.Left -> JournalExportEvent.FileLeft(outcome.fileName)
-        }
 
     /**
      * Renders the journal, absorbing a failure into `null`.

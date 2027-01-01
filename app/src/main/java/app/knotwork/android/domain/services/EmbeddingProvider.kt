@@ -21,17 +21,19 @@ package app.knotwork.android.domain.services
 interface EmbeddingProvider {
 
     /**
-     * Stable, machine-readable identifier for this provider (e.g. `"use"`).
+     * Stable, machine-readable identifier for this provider (e.g. `"muse"`).
      *
      * This is the Hilt multibinding map key and the value persisted in
      * settings. It must never change once shipped, otherwise a user's saved
-     * selection would silently fall back to the default.
+     * selection would silently fall back to the default. It also names the
+     * vector space in an exported file, so a provider whose vectors change —
+     * another model behind it — takes a new id.
      */
     val id: String
 
     /**
      * Human-readable name shown in the Settings → Memory provider picker
-     * (e.g. `"On-device (Universal Sentence Encoder)"`).
+     * (e.g. `"On-device (multilingual)"`).
      */
     val displayName: String
 
@@ -44,6 +46,15 @@ interface EmbeddingProvider {
      * memory tasks). Exposed here so callers can validate or branch on it.
      */
     val dimension: Int
+
+    /**
+     * What a cosine similarity between two of this provider's vectors means: the
+     * thresholds every stage of the long-term memory compares them against.
+     *
+     * Has no default on purpose. A new backend that borrowed another one's scale
+     * unnoticed would merge different facts, or store every wording of the same one.
+     */
+    val similarityScale: EmbeddingSimilarityScale
 
     /**
      * Whether this provider can currently serve embedding requests.
@@ -99,8 +110,13 @@ interface EmbeddingProvider {
      * fallback, and `SettingsDefaults` all reference these.
      */
     companion object {
-        /** On-device MediaPipe Universal Sentence Encoder (100-d). The default. */
-        const val ID_USE: String = "use"
+        /**
+         * On-device Universal Sentence Encoder Multilingual (512-d). The default.
+         *
+         * Before it the on-device provider was `"use"`, an English model whose vectors had 100
+         * numbers. That id is still in stored settings and exported files; no provider answers to it.
+         */
+        const val ID_MUSE: String = "muse"
 
         /** OpenAI `text-embedding-3-small` via Koog (1536-d). Requires an OpenAI key. */
         const val ID_OPENAI_3_SMALL: String = "openai_3_small"

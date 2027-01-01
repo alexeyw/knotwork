@@ -6,18 +6,21 @@ import ai.koog.prompt.executor.clients.google.GoogleModels
 import ai.koog.prompt.executor.clients.openai.OpenAIModels
 import ai.koog.prompt.llm.LLModel
 import app.knotwork.android.domain.models.CloudProvider
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.lang.reflect.Modifier
+import java.net.URI
 
 /**
  * The cloud model lists against Koog's own catalogue: every model the app offers is one of Koog's chat
- * constants, and every chat constant Koog declares for the four providers it lists is either offered or
- * left out here with a reason.
+ * constants or a [ProviderPageModel], and every chat constant Koog declares for the four providers it
+ * lists is either offered or left out here with a reason.
  *
  * The lists were written by hand and fell behind silently: a Koog upgrade added 22 chat models and the
  * app offered none of them, while models their providers had retired stayed on offer. With this guard, a
- * Koog upgrade that adds or drops a model fails the build until the list is sorted.
+ * Koog upgrade that adds or drops a model fails the build until the list is sorted, and one that names a
+ * model the app had taken from its provider's page fails it until Koog's constant is used instead.
  */
 class CloudModelListGuardTest {
 
@@ -54,6 +57,10 @@ class CloudModelListGuardTest {
             OpenAIModels.Chat.GPT5Mini to "shutdown announced for 2026-12-11 (OpenAI deprecations page)",
             OpenAIModels.Chat.GPT5Nano to "shutdown announced for 2026-12-11 (OpenAI deprecations page)",
             OpenAIModels.Chat.GPT5Pro to "shutdown announced for 2026-12-11",
+            OpenAIModels.Chat.GPT4o to "shutdown announced for 2027-01-14 (OpenAI deprecations page)",
+            OpenAIModels.Chat.GPT4oMini to "shutdown announced for 2027-01-14 (OpenAI deprecations page)",
+            OpenAIModels.Chat.GPT4_1 to "shutdown announced for 2027-01-14 (OpenAI deprecations page)",
+            OpenAIModels.Chat.GPT4_1Mini to "shutdown announced for 2027-01-14 (OpenAI deprecations page)",
             OpenAIModels.Chat.GPT5_4Nano to "shutdown announced for 2027-04-01",
             OpenAIModels.Chat.GPT5_5Pro to "Responses API only, and no request to it has been measured",
         ),
@@ -62,6 +69,7 @@ class CloudModelListGuardTest {
             AnthropicModels.Opus_4 to "retired 2026-06-15 (Anthropic model deprecations page)",
             AnthropicModels.Opus_4_1 to "retired 2026-08-05 (Anthropic model deprecations page)",
             AnthropicModels.Sonnet_4_5 to "shutdown announced for 2026-11-30 (Anthropic model deprecations page)",
+            AnthropicModels.Opus_4_5 to "shutdown announced for 2027-01-22 (Anthropic model deprecations page)",
         ),
         CloudProvider.GOOGLE to mapOf(
             GoogleModels.Gemini2_5Pro to "answers 404 to a key that had not used it (measured 2026-10-12)",
@@ -69,7 +77,10 @@ class CloudModelListGuardTest {
             GoogleModels.Gemini3_1FlashLite_Preview to "shutdown announced for 2026-05-25",
             GoogleModels.Gemini3_1FlashLite to "shutdown announced for 2027-05-07",
         ),
-        CloudProvider.DEEPSEEK to emptyMap(),
+        CloudProvider.DEEPSEEK to mapOf(
+            DeepSeekModels.DeepSeekV4Flash to "a legacy name of deepseek-flash (DeepSeek pricing page)",
+            DeepSeekModels.DeepSeekV4FlashVisionExp to "a legacy name of deepseek-flash (DeepSeek pricing page)",
+        ),
     )
 
     @Test
@@ -82,17 +93,45 @@ class CloudModelListGuardTest {
     }
 
     @Test
-    fun `given the app's lists then every offered model is one of Koog's chat constants for its provider`() {
+    fun `given the app's lists then every offered model is Koog's constant or taken from its provider's page`() {
         val strays = koogChatModels.flatMap { (provider, constants) ->
-            offeredOf(provider).filterNot { offered -> constants.any { it === offered } }
+            val known = constants + pageModelsOf(provider).map { it.model }
+            offeredOf(provider).filterNot { offered -> known.any { it === offered } }
                 .map { "${provider.id}: ${it.id}" }
         }
 
         assertTrue(
-            "Offered but not a Koog chat constant of the provider — a hand-built LLModel loses the " +
-                "capabilities Koog routes by: $strays",
+            "Offered but neither a Koog chat constant of the provider nor a ProviderPageModel — an LLModel " +
+                "built by hand loses the capabilities Koog routes by: $strays",
             strays.isEmpty(),
         )
+    }
+
+    @Test
+    fun `given the models taken from provider pages then each is offered, unknown to Koog and has its source`() {
+        val wrong = ProviderPageModel.entries.flatMap { entry ->
+            val constants = koogChatModels.getValue(entry.provider)
+            listOfNotNull(
+                "Koog declares it now: offer Koog's constant and delete the entry"
+                    .takeIf { constants.any { it.id == entry.model.id } },
+                "it is not offered: delete the entry"
+                    .takeIf { offeredOf(entry.provider).none { it === entry.model } },
+                "it is sent to ${entry.model.provider.id}, not to ${entry.provider.id}"
+                    .takeIf { constants.none { it.provider == entry.model.provider } },
+                "${entry.page} is not a page of the provider"
+                    .takeIf { URI(entry.page).host != PAGE_HOSTS.getValue(entry.provider) },
+            ).map { "$entry (${entry.model.id}): $it" }
+        }
+
+        assertTrue(wrong.joinToString("\n"), wrong.isEmpty())
+    }
+
+    @Test
+    fun `given each provider's list then no model is offered twice`() {
+        koogChatModels.keys.forEach { provider ->
+            val ids = offeredOf(provider).map { it.id }
+            assertEquals("${provider.id} offers a model twice", ids.distinct(), ids)
+        }
     }
 
     @Test
@@ -133,6 +172,10 @@ class CloudModelListGuardTest {
     private fun offeredOf(provider: CloudProvider): List<LLModel> =
         checkNotNull(KoogModelMapper.offeredModels(provider)) { "${provider.id} offers no built-in list" }
 
+    /** The models of [provider] taken from its own pages. */
+    private fun pageModelsOf(provider: CloudProvider): List<ProviderPageModel> =
+        ProviderPageModel.entries.filter { it.provider == provider }
+
     /** Every static [LLModel] field declared by [holder] — Koog declares its constants there. */
     private fun constantsOf(holder: Class<*>): List<LLModel> = holder.declaredFields
         .filter { Modifier.isStatic(it.modifiers) && it.type == LLModel::class.java }
@@ -140,4 +183,14 @@ class CloudModelListGuardTest {
             field.isAccessible = true
             field.get(null) as LLModel
         }
+
+    private companion object {
+        /** Where each provider publishes what a model is called and what it can do. */
+        val PAGE_HOSTS: Map<CloudProvider, String> = mapOf(
+            CloudProvider.OPENAI to "developers.openai.com",
+            CloudProvider.ANTHROPIC to "platform.claude.com",
+            CloudProvider.GOOGLE to "aistudio.google.com",
+            CloudProvider.DEEPSEEK to "api-docs.deepseek.com",
+        )
+    }
 }

@@ -102,7 +102,10 @@ Only Kotlin files appear inside the generated blocks.
     - `SqlCipherDatabaseSnapshotterTest.kt` - What `SqlCipherDatabaseSnapshotter` decides before it opens anything: a key that is not 32 bytes is refused, and a phone without room for the copy is reported full.
     - `StagedDatabasePreparerFailureTest.kt` - How `SqlCipherStagedDatabasePreparer` names a failure of the staged database's work: a full disk anywhere in the chain is the phone being full, never a damaged archive; anything else is a database that cannot be used.
   - `engine/` - Tests for the inference engines, client factories and the task queue.
+    - `AnthropicAnswerLimitEndToEndTest.kt` - How long an answer the app lets Claude write, read off the request on the wire: the client the production `KoogClientFactory` builds, against a local server.
+    - `CloudAnswerEndEndToEndTest.kt` - What the app makes of the reason a provider gives for ending an answer, end to end: the clients `KoogClientFactory` builds against a local server, and the three places that turn a cloud stream into an answer — a Cloud node, a structured step and a delegated task.
     - `CloudModelListGuardTest.kt` - The cloud model lists against Koog's own catalogue: every model the app offers is one of Koog's chat constants, and every chat constant Koog declares for the four providers it lists is either offered or left out here with a reason.
+    - `Ipv6LoopbackServerEndToEndTest.kt` - A server the user runs at an IPv6 address, reached on the wire through the production `KoogClientFactory`: the address is typed as a bracketed literal, judged by `ModelNetworkGate` and by the transport's per-hop rule, and then has to be the address the client connects to.
     - `KoogClientFactoryTest.kt` - Tests for KoogClientFactory.
     - `KoogClientFactoryTimeoutTest.kt` - Guards the network deadlines applied to cloud clients.
     - `KoogCloudLlmModelResolverTest.kt` - Unit tests for `KoogCloudLlmModelResolver` — the model object a Cloud node sends, resolved from the saved id through `KoogCloudModelCatalog`, the same answer the screens show.
@@ -112,10 +115,13 @@ Only Kotlin files appear inside the generated blocks.
     - `KoogTimeoutReflection.kt` - Reads the `ConnectionTimeoutConfig` a Koog provider client was built with.
     - `KoogTransportFactoryTest.kt` - Unit tests for `KoogTransportFactory`.
     - `LiteRTLlmEngineTest.kt` - Tests for LiteRTLlmEngine.
+    - `LiteRtModelCacheTest.kt` - Covers which cached files belong to which model: a deletion that takes too little leaves hundreds of megabytes behind, one that takes too much makes another model rebuild its cache.
     - `LocalOnlyPolicyParserAgreementTest.kt` - Checks `LocalOnlyPolicy` against the parser that actually opens the connection.
-    - `MediaPipeTextEmbeddingEngineTest.kt` - Tests for MediaPipeTextEmbeddingEngine.
+    - `LocalServerClients.kt` - The clients a run uses for the hosted providers, sending to a local server: built by the production `KoogClientFactory`, so the path, the headers and the body are the ones the provider would receive.
+    - `MediaPipeTextEmbeddingEngineTest.kt` - Unit tests for `MediaPipeTextEmbeddingEngine` over a fake model: the cut, a refused text, a failed load, a cancelled caller.
     - `ModelHopRuleTest.kt` - Unit tests for `ModelHopRule`: where one request of a model client may go.
     - `ModelNetworkGateTest.kt` - Unit tests for `ModelNetworkGate` — the single decision every model client asks before it is built.
+    - `OfferedCloudModelsEndToEndTest.kt` - Every model the app offers, asked one question through the client a run uses: the request has to leave under the id the user picked, and the answer has to arrive.
     - `OpenAiCompatibleClientsTest.kt` - Unit tests for `OpenAiCompatibleClients`: the addresses, paths, headers and deadlines the three OpenAI-compatible providers are built with.
     - `OpenAiCompatibleServerEndToEndTest.kt` - A server the user runs, reached on the wire through the production `KoogClientFactory` and `KoogCloudLlmModelResolver`: the address the way vLLM and LM Studio document it (ending in `/v1`), the paths, the key or its absence, and the model list.
     - `OpenAiResponsesStreamEndToEndTest.kt` - A CLOUD node answered by OpenAI, end to end: Koog's real OpenAI client against a local server, the real `CloudLlmNodeExecutor`, and the model `KoogCloudLlmModelResolver` resolves for a saved id.
@@ -157,6 +163,7 @@ Only Kotlin files appear inside the generated blocks.
     - `PathContainmentTest.kt` - Verifies `PathContainment` on a real filesystem: `..`, a sibling sharing the root's name as a prefix, and a symlink out are all refused — the three ways a prefix test on the string as written lets a path escape.
     - `settings/` - Tests of the settings section stores' shared read helper.
       - `GenerationSettingsStoreProbeTest.kt` - The last backend probe as `GenerationSettingsStore` keeps it, on a real file-backed DataStore: the typed failure the settings row words survives a write and a read, and a record an earlier release stored — the engine's text only — reads as it did.
+      - `MemorySettingsStoreAnswersTest.kt` - The answers of the last asked model as `MemorySettingsStore` keeps them, on a real file-backed DataStore: what is written is read back, a record that cannot be read holds no answers, and answers dropped by turning automatic extraction on do not come back.
       - `PreferencesOrEmptyTest.kt` - `preferencesOrEmpty`: readable preferences pass through, an `IOException` becomes empty preferences, any other failure propagates.
       - `ToolSettingsStoreTest.kt` - `ToolSettingsStore`'s MCP server list as an observer sees it while a server changes, on a real file-backed DataStore.
       - `ToolSettingsStoreToolSwitchesTest.kt` - The tool switches of `ToolSettingsStore` — `setMcpToolsEnabled` and `setAppFunctionsEnabled` — on a real file-backed DataStore.
@@ -181,12 +188,16 @@ Only Kotlin files appear inside the generated blocks.
     - `McpConnectionPoolTest.kt` - Unit tests for `McpConnectionPool` — the single owner of live MCP connections.
     - `McpServerClosedSessionTest.kt` - An MCP server may close a Streamable-HTTP session at any time, and MCP Kotlin SDK 0.16.0 servers do after 30 minutes without requests.
   - `network/` - Tests for the OkHttp guards, the download path and the Hugging Face client.
+    - `AndroidLocalNetworkAccessTest.kt` - `AndroidLocalNetworkAccess`: when an address needs the permission, and when it does not.
     - `AndroidModelDownloadManagerTest.kt` - Tests for AndroidModelDownloadManager.
     - `ConnectionFailureClassifierTest.kt` - Unit tests for `ConnectionFailureClassifier`.
+    - `FakeLocalNetworkAccess.kt` - `LocalNetworkAccess` with a fixed answer that remembers what it was asked about.
     - `huggingface/` - Tests for the Hugging Face Hub client.
       - `HuggingFaceModelApiTest.kt` - Unit tests for `HuggingFaceModelApi`'s part in the More tab's privacy indicator.
+    - `LocalNetworkBlockedExceptionTest.kt` - The cause behind a connection that did not open: `explain`, and the Ktor plugin that applies it.
     - `ResumableFileDownloaderTest.kt` - Covers the streaming downloader, with the weight on the paths that only matter once a transfer can be interrupted: resuming a partial file, refusing to resume when that would corrupt the result, and never letting an unfinished transfer sit at the final file name where it would pass for an installed model.
     - `SharedHttpClientTest.kt` - The shared client's cleartext guard sees **every hop**, redirects included.
+    - `UnansweredAddress.kt` - A loopback port that never answers a connect request: a listener that accepts nothing, with its queue filled, so the system drops what comes next.
   - `prompt/` - Tests for the built-in `PromptVariableProvider` implementations.
     - `DateVariableProviderTest.kt` - Unit tests for `DateVariableProvider`.
     - `DeviceVariableProviderTest.kt` - `DeviceVariableProvider`: the `$DEVICE` descriptor, whose format a run header shares through `DeviceVariableProvider.describe`.
@@ -223,6 +234,7 @@ Only Kotlin files appear inside the generated blocks.
     - `PendingInteractionRepositoryImplTest.kt` - Unit tests for `PendingInteractionRepositoryImpl`.
     - `PipelineRunRepositoryImplTest.kt` - Unit tests for `PipelineRunRepositoryImpl`: entity↔domain mapping, the terminal-guard plumbing (every mutating call must pass the terminal status list to the DAO), the ownership-filtered orphan query, and the best-effort contract (storage failures are absorbed, never propagated).
     - `PowerStateRepositoryImplTest.kt` - Tests for PowerStateRepositoryImpl.
+    - `ReplacedModelTransitionTest.kt` - What happens to the memory of an install that had the English on-device model (up to 0.15.0): its facts carry vectors of 100 numbers, which the multilingual model's 512 cannot be compared with.
     - `RunRecordPersistenceTest.kt` - What makes a run checkable, through the repositories and a real (in-memory) Room database: the run header, the hashed node records and the model calls come back exactly as written, in one `seq` order, and go with their run.
     - `RunTraceRepositoryImplTest.kt` - Unit tests for `RunTraceRepositoryImpl` — the buffered write path of the persistent run trace.
     - `ShareAdmissionRepositoryImplTest.kt` - Tests for `ShareAdmissionRepositoryImpl` against a real preferences DataStore on disk — the atomicity the share ceiling rests on is DataStore's, so a mocked store would prove nothing about it.
@@ -244,8 +256,8 @@ Only Kotlin files appear inside the generated blocks.
     - `embedding/` - Tests for the embedding service layer.
       - `CloudEmbeddingProviderTest.kt` - Unit tests for `CloudEmbeddingProvider`.
       - `DefaultKoogEmbedderFactoryTest.kt` - Unit tests for `DefaultKoogEmbedderFactory`.
+      - `MuseEmbeddingProviderTest.kt` - Unit tests for `MuseEmbeddingProvider`.
       - `OllamaEmbeddingProviderTest.kt` - Unit tests for `OllamaEmbeddingProvider`.
-      - `UseEmbeddingProviderTest.kt` - Unit tests for `UseEmbeddingProvider`.
     - `ExternalAutomationCallbackSenderTest.kt` - Robolectric coverage for `ExternalAutomationCallbackSender` — the outbound half of the contract.
     - `MemoryCompactionSchedulerTest.kt` - Unit tests for `MemoryCompactionScheduler`.
     - `MemoryCompactionWorkerTest.kt` - Robolectric coverage for the `@HiltWorker`-annotated `MemoryCompactionWorker`.
@@ -344,6 +356,7 @@ Only Kotlin files appear inside the generated blocks.
       - `GoldenTraceTest.kt` - Golden-trace regression gate: every shipped pipeline, run through the real engine under a scripted model, must produce exactly the trace committed for it.
     - `GraphExecutionEngineTest.kt` - Tests for GraphExecutionEngine.
     - `GraphRoutingTest.kt` - Unit coverage for `GraphRouting`.
+    - `LengthLimitNoticeTest.kt` - `LengthLimitNotice`: one visible row per provider and run tree, and an answer that is never lost because the row about it could not be saved.
     - `LiveNodeStepTest.kt` - Unit coverage for `LiveNodeStep`.
     - `MemoryAccessLogFormatterTest.kt` - Unit tests for `MemoryAccessLogFormatter` — the pure formatter behind the `MemoryAccess` console event.
     - `MemoryRetrievalQueryResolverTest.kt` - Unit tests for `MemoryRetrievalQueryResolver` — the `RunOrigin` × declared-query matrix of the retrieval-key contract (`docs/architecture.md`).
@@ -437,19 +450,26 @@ Only Kotlin files appear inside the generated blocks.
     - `CleartextPolicyTest.kt` - Unit tests for `CleartextPolicy` — the rule that replaced the hand-written IP list in `network_security_config.xml`.
     - `CompactionCoverageVerifierTest.kt` - Unit tests for `CompactionCoverageVerifier`.
     - `EmbeddingProviderResolverTest.kt` - Unit tests for `EmbeddingProviderResolver`.
+    - `EmbeddingSimilarityScaleTest.kt` - Unit tests for `EmbeddingSimilarityScale`: the values it refuses, and what the shipped scale admits on the vectors recorded from the bundled embedder.
     - `EnglishChatSystemRows.kt` - `ChatSystemRows` with the English values of the resources, for tests that run without resources.
     - `EnglishDefaultNames.kt` - `DefaultNames` with the English values of the resources, for tests that run without resources.
     - `HttpRequestPolicyTest.kt` - Unit tests for `HttpRequestPolicy` — the pure security policy behind the `http_request` tool.
+    - `Ipv6LiteralTest.kt` - Unit tests for `Ipv6Literal` — the strict reading of an IPv6 address and the three ranges the app treats as this device or a private network.
     - `KMeansClustererTest.kt` - Unit tests for `KMeansClusterer`.
+    - `LocalNetworkAddressTest.kt` - `LocalNetworkAddress` at both edges of every range Android documents as the local network.
     - `LocalOnlyPolicyTest.kt` - Unit tests for `LocalOnlyPolicy` — which model endpoints stay reachable while "Block network from local model" is on.
     - `McpToolRoutingTest.kt` - Pins the one rule for which MCP server answers a tool name: a device tool wins, then the first server in the user's order with the name switched on.
     - `MemoryAutoExtractionCoordinatorTest.kt` - Unit tests for `MemoryAutoExtractionCoordinator`.
+    - `MemoryExtractionProgressTest.kt` - Unit tests for `MemoryExtractionProgress`: which of a chat's messages are unread before the first pass, after one, and after a restart of the process.
+    - `MemoryModelCheckTest.kt` - Unit tests for `MemoryModelCheck`: which answers make a model unfit, when it is asked again, where an interrupted check goes on from, and when there is no verdict yet.
     - `MemoryRerankerTest.kt` - Unit tests for `MemoryReranker`.
     - `MemorySearchStatsTrackerTest.kt` - Unit tests for `MemorySearchStatsTracker` — the session-scoped rolling window behind the Settings AVG SCORE stat cell.
     - `MemorySupersedeFixture.kt` - The supersede fixture (`src/test/resources/memory/supersede_pairs.json`): pairs of a stored memory fact and a newly extracted one, each labelled with what the new fact is and the verdict the supersede judge must give, plus the embedding of every fact as recorded from the app's bundled on-device embedder.
     - `MemorySupersedeFixtureTest.kt` - Holds the supersede fixture to what it claims: recorded from the embedder the app ships, reproducible with the app's own cosine, labelled consistently — and showing the reason the supersede rule asks a model rather than a threshold.
     - `MemorySupersedeJudgeTest.kt` - Unit tests for `MemorySupersedeJudge`: verdict parsing through the real `StructuredOutputGate`, the fail-to-keep-both contract, cancellation, and the prompt layout that keeps a fact from opening a line of its own.
     - `MemoryVectorSimilarityTest.kt` - Unit tests for `MemoryVectorSimilarity` — the metric every stage of the memory subsystem shares, plus the near-duplicate threshold expressed in it.
+    - `PersonalMessageFinderTest.kt` - Unit tests for `PersonalMessageFinder`: which answers make a message read, where the asking stops, and that a model not known to tell facts from questions is never asked.
+    - `PersonalStatementCheckTest.kt` - Unit tests for `PersonalStatementCheck`: the answer read through the real `StructuredOutputGate`, the "no" of a model that does not answer, cancellation, and the prompt, whose exact text was measured on a phone.
     - `PipelineCompositionValidatorTest.kt` - Tests for PipelineCompositionValidator (cycles, depth limit, dangling targets).
     - `ScheduledTaskTagTest.kt` - Verifies `ScheduledTaskTag`: the label a scheduled task carries is the only thing the task monitor can say about it (a queued task's input data is not readable), so it has to survive a round trip through a plain tag string and degrade to `null` — never to a wrong label — on anything it does not recognise.
     - `WorkspaceGlobTest.kt` - Unit tests for `WorkspaceGlob`, pinning the documented glob semantics: `*` stays within a path segment, `**` crosses directories, `?` matches a single non-separator character, and everything else is literal.
@@ -495,6 +515,7 @@ Only Kotlin files appear inside the generated blocks.
     - `CompressChatHistoryUseCaseTest.kt` - Unit tests for `CompressChatHistoryUseCase` — the background pass that summarises the older tail of a long session.
     - `ComputeModelFileHashesUseCaseTest.kt` - `ComputeModelFileHashesUseCase`: one pass hashes every file the registry lists as needing it, stores each result, and leaves an unreadable file for the next pass.
     - `CreatePipelineUseCaseTest.kt` - Unit tests for `CreatePipelineUseCase`.
+    - `DeleteModelUseCaseTest.kt` - Covers the deletion of a model: the engine is told which file went, after it went, and a deletion that has begun is finished.
     - `DeletePipelineUseCaseTest.kt` - Unit tests for `DeletePipelineUseCase`.
     - `DuplicatePipelineUseCaseTest.kt` - Unit tests for `DuplicatePipelineUseCase`.
     - `EstimateCompactionUseCaseTest.kt` - Unit tests for `EstimateCompactionUseCase`.
@@ -507,6 +528,7 @@ Only Kotlin files appear inside the generated blocks.
     - `FindPipelineBindingsUseCaseTest.kt` - `FindPipelineBindingsUseCase` — every id-keyed binding, one source at a time.
     - `FindPipelinesUsingSkillUseCaseTest.kt` - The skill-usage scan is wired now but dormant until the SKILL node ships (no `PipelineGraph` node can reference a skill yet), so it must return empty for every skill regardless of the saved pipelines.
     - `FireTriggerUseCaseTest.kt` - Unit tests for `FireTriggerUseCase` — the worker-side orchestration that loads a trigger, defers the decision to `EvaluateTriggerFiringUseCase`, acts (resolve the bound session, enqueue, mark fired, disarm event triggers, re-arm, or auto-disable), and — the focus of the journal write-point tests — records exactly one evaluation verdict per evaluated trigger.
+    - `FlagOutdatedEmbeddingsUseCaseTest.kt` - Unit tests for `FlagOutdatedEmbeddingsUseCase`.
     - `GetContextWindowUseCaseTest.kt` - Tests for GetContextWindowUseCase.
     - `GetDiscoverableModelDetailUseCaseTest.kt` - Unit tests for `GetDiscoverableModelDetailUseCase`.
     - `GetModelPerformanceUseCaseTest.kt` - Unit tests for `GetModelPerformanceUseCase`.
@@ -526,6 +548,7 @@ Only Kotlin files appear inside the generated blocks.
     - `MemoryExtractionUseCaseTest.kt` - Unit tests for `MemoryExtractionUseCase`.
     - `MemoryImportUseCaseTest.kt` - Unit tests for `MemoryImportUseCase` — Merge / Replace strategies, the provider-mismatch re-embed scheduling, and the empty-document Replace guard.
     - `NotifyStaleTriggersUseCaseTest.kt` - Unit tests for `NotifyStaleTriggersUseCase`: an overdue trigger is announced once per silence, a healthy one never, and a new sign of life starts the next silence.
+    - `ObserveEmbeddingProviderUseCaseTest.kt` - Unit tests for `ObserveEmbeddingProviderUseCase`: what makes another provider serve the memory.
     - `ObserveTriggerHealthInputsUseCaseTest.kt` - Unit tests for `ObserveTriggerHealthInputsUseCase`: it forwards the reactive per-trigger health-inputs stream from the journal repository.
     - `ObserveTriggerJournalUseCaseTest.kt` - Unit tests for `ObserveTriggerJournalUseCase`: it forwards the reactive journal stream for the requested trigger.
     - `ParkedRunResumerTest.kt` - Unit tests for `ParkedRunResumer` — the shared submission tail of the background-HITL decision use cases.
@@ -671,8 +694,11 @@ Only Kotlin files appear inside the generated blocks.
       - `FakePickedDocument.kt` - A `PickedDocument` for tests of the save-to-file points: it records what was written into it, whether its stream was closed, and whether it was asked to delete itself.
       - `JournalExportDelegateTest.kt` - Behaviour of the shared journal-export half of the two journal ViewModels.
       - `JournalExportShareTest.kt` - The share half of the journal export — the part that touches the platform and therefore cannot be reached from the delegate's own tests.
+      - `LocalNetworkPermissionScreensTest.kt` - Every screen whose ViewModel asks for the local network shows the system's question and hands the answer back.
+      - `LocalNetworkPromptTest.kt` - `LocalNetworkPrompt`: an action waits for the user's answer, and only when it has to.
       - `NodeTypeNameTest.kt` - A node type is named in the interface language: a run reports the type's code, and the task monitor and the metrics screen used to show the code itself.
       - `PickedDocumentTest.kt` - `ContentResolverPickedDocument` and `discardUnwritten`: a provider's refusal to open or to delete is an answer, never a crash; a document already gone counts as removed; and a document the provider will not delete is named, so the user can find the empty file.
+      - `RefusedExportScreensTest.kt` - The screens whose export once ended in silence show what became of it: the document the user picked is refused by its provider, which will not delete it either, and the screen names the file.
       - `RunTerminationCopyMapperTest.kt` - Guards the single vocabulary of a stopped run.
       - `TestSubjectTest.kt` - Every state of a test row resolved into its words — the copy the design hand-off fixed, per subject: a hosted provider, a server the user runs, an MCP server.
       - `UiTextTest.kt` - Unit tests for `UiText`.
@@ -688,6 +714,7 @@ Only Kotlin files appear inside the generated blocks.
     - `help/` - Tests of the in-app help: the reader follows the interface language.
       - `HelpReaderViewModelTest.kt` - `HelpReaderViewModel` and the interface language: the document is read in the language the interface is shown in, and again when that language changes — the ViewModel outlives the screen's re-creation in the new language.
     - `memory/` - Tests for the long-term-memory surface.
+      - `MemoryExporterTest.kt` - Unit tests for `MemoryExporter`: a finished export holds the memory and says nothing by itself; a failed one leaves no file, or names it, and is told even to a user who has left the screen.
       - `MemoryScreenMappingTest.kt` - Unit tests for `toViewState` — the pure projection from `MemoryUiState` to the catalog `MemoryViewState` (filtering, grouping, breakdown, detail labels).
       - `MemoryViewModelTest.kt` - Tests for MemoryViewModel.
       - `RunCounterTest.kt` - The plural counters that screen texts carry compare equal when built twice over the same resources — the Memory screen memoises its O(N) projection on its texts, and a fresh lambda on every recomposition rebuilt it on every keystroke of a search.

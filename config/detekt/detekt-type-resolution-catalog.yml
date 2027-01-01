@@ -1,6 +1,6 @@
 # Catalog settings for the type-resolution gate.
 #
-# `:catalog:detektDebug` runs `detekt-type-resolution.yml` — the same four rules as
+# `:catalog:detektDebug` runs `detekt-type-resolution.yml` — the same rules as
 # `:app:detektFullDebug` / `:app:detektFossDebug` — with this file layered on top. It holds only
 # what the design system needs and the app does not, so the app's gate stays as strict as it was.
 # Measured on the catalog before these two settings: 104 findings, 63 of them the two kinds below.

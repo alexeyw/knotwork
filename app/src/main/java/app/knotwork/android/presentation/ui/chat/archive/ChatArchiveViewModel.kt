@@ -37,7 +37,7 @@ import javax.inject.Inject
  * @property chatRepository Source of the archived sessions; sink for the
  *   irreversible delete.
  * @property unarchiveChatUseCase Puts a chat back into the drawer list.
- * @property exportChatUseCase Serialises an archived chat for the share sheet or
+ * @param exportChatUseCase Serialises an archived chat for the share sheet or
  *   a file — archiving must not put a conversation out of reach of the transfer
  *   path.
  */
@@ -45,7 +45,7 @@ import javax.inject.Inject
 class ChatArchiveViewModel @Inject constructor(
     private val chatRepository: ChatRepository,
     private val unarchiveChatUseCase: UnarchiveChatUseCase,
-    private val exportChatUseCase: ExportChatUseCase,
+    exportChatUseCase: ExportChatUseCase,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ChatArchiveUiState())

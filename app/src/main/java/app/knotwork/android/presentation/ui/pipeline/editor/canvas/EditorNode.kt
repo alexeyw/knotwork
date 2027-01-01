@@ -37,7 +37,6 @@ import app.knotwork.design.components.pipelineeditor.NodeError
 import app.knotwork.design.components.pipelineeditor.NodePortGeometry
 import app.knotwork.design.components.pipelineeditor.NodePorts
 import app.knotwork.design.components.pipelineeditor.nodePortLabelLineHeight
-import app.knotwork.design.theme.KnotworkTheme
 import androidx.compose.animation.core.Animatable as AnimFloat
 
 /** Test-tag prefix of an outbound port's touch target; the port's index, left to right, follows. */
@@ -273,7 +272,3 @@ internal fun EditorNode(
  */
 internal fun portsForNode(node: NodeModel, ports: NodePorts? = null): NodePorts =
     ports ?: NodePorts.forType(type = NodeTypeMapper.toCatalog(node.type))
-
-// Keep the KnotworkTheme import alive for callers that inline tokens against the same theme.
-@Suppress("unused")
-private val themeReferenceMarker = KnotworkTheme

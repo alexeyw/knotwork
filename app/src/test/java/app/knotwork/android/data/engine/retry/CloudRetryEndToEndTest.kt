@@ -8,6 +8,7 @@ import ai.koog.prompt.llm.LLModel
 import ai.koog.prompt.streaming.StreamFrame
 import app.knotwork.android.data.engine.KoogClientFactory
 import app.knotwork.android.data.engine.ModelNetworkGate
+import app.knotwork.android.data.network.FakeLocalNetworkAccess
 import app.knotwork.android.domain.models.CloudProvider
 import app.knotwork.android.domain.repositories.ApiKeyRepository
 import app.knotwork.android.domain.repositories.NetworkSettings
@@ -98,7 +99,13 @@ class CloudRetryEndToEndTest {
         val apiKeys = mockk<ApiKeyRepository> {
             every { getBaseUrl(CloudProvider.OLLAMA) } returns flowOf(base)
         }
-        val factory = KoogClientFactory(apiKeys, ModelNetworkGate(networkSettings), CloudRetryWrapper(networkSettings))
+        val factory =
+            KoogClientFactory(
+                apiKeys,
+                ModelNetworkGate(networkSettings),
+                CloudRetryWrapper(networkSettings),
+                FakeLocalNetworkAccess(),
+            )
         return factory.createClient(CloudProvider.OLLAMA) as LLMClient
     }
 

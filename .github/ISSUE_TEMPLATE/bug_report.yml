@@ -10,13 +10,13 @@ body:
 
         Before submitting, please:
 
-        - Search [existing issues](../issues?q=is%3Aissue) to avoid duplicates.
-        - Check [`docs/faq.md`](../blob/main/docs/faq.md) and
-          [`docs/troubleshooting.md`](../blob/main/docs/troubleshooting.md) —
+        - Search [existing issues](https://github.com/alexeyw/knotwork/issues?q=is%3Aissue) to avoid duplicates.
+        - Check [`docs/faq.md`](https://github.com/alexeyw/knotwork/blob/main/docs/faq.md) and
+          [`docs/troubleshooting.md`](https://github.com/alexeyw/knotwork/blob/main/docs/troubleshooting.md) —
           some behaviour is deliberate and already documented there.
         - **Do not file security vulnerabilities here.** Report them privately
           through the **Security** tab → *Report a vulnerability*, as described
-          in [`SECURITY.md`](../blob/main/SECURITY.md).
+          in [`SECURITY.md`](https://github.com/alexeyw/knotwork/blob/main/SECURITY.md).
         - Reproduce the issue on the latest `main` build if you can.
 
   - type: input

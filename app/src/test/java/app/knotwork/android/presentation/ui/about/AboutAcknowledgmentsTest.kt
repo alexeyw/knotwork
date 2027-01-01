@@ -49,12 +49,12 @@ class AboutAcknowledgmentsTest {
 
     @Test
     fun `given acknowledgments when read then the bundled embedding model is credited`() {
-        // The Universal Sentence Encoder TFLite model ships in the released
-        // APK/AAB (assets/universal_sentence_encoder.tflite) and must remain in
+        // The Universal Sentence Encoder Multilingual model ships in the released
+        // APK/AAB (assets/multilingual_sentence_encoder.task) and must remain in
         // the attribution audit even though it is an asset rather than a Gradle
         // dependency.
         val names = AboutAcknowledgments.ENTRIES.map { it.name }.toSet()
-        assertTrue("Bundled embedding model must be credited", "Universal Sentence Encoder" in names)
+        assertTrue("Bundled embedding model must be credited", "Universal Sentence Encoder Multilingual" in names)
     }
 
     @Test

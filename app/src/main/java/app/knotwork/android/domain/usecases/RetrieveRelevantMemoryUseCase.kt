@@ -65,7 +65,8 @@ class RetrieveRelevantMemoryUseCase @Inject constructor(
      * @param threshold Minimum raw similarity a memory must reach to be kept —
      *   the recency and pinned bonuses reorder the survivors but never buy a
      *   chunk past this gate. Pinned chunks bypass the filter. When `null` (the
-     *   default), `MemorySettings.memorySearchThreshold` is used.
+     *   default), the value the user set for the active provider is used, or the
+     *   default of the provider's scale.
      * @return Relevant [MemoryChunk]s ordered best-first (pinned chunks first,
      *   then by descending final score), capped at the effective top-K.
      */
@@ -88,7 +89,8 @@ class RetrieveRelevantMemoryUseCase @Inject constructor(
      * @param threshold Minimum raw similarity a memory must reach to be kept —
      *   the recency and pinned bonuses reorder the survivors but never buy a
      *   chunk past this gate. Pinned chunks bypass the filter. When `null` (the
-     *   default), `MemorySettings.memorySearchThreshold` is used.
+     *   default), the value the user set for the active provider is used, or the
+     *   default of the provider's scale.
      * @return Relevant `(chunk, finalScore)` pairs ordered best-first (pinned
      *   chunks first, then by descending final score), capped at the effective
      *   top-K.
@@ -109,7 +111,9 @@ class RetrieveRelevantMemoryUseCase @Inject constructor(
         val queryEmbedding = provider.embed(query)
 
         val effectiveLimit = limit ?: memorySettings.memorySearchTopK.first()
-        val effectiveThreshold = threshold ?: memorySettings.memorySearchThreshold.first()
+        val effectiveThreshold = threshold
+            ?: memorySettings.memorySearchThreshold(provider.id).first()
+            ?: provider.similarityScale.searchDefault
         val halfLifeDays = memorySettings.memoryRecencyHalfLifeDays.first()
 
         // Pull the full scored pool (not just the raw-cosine top-K) so the
@@ -133,6 +137,7 @@ class RetrieveRelevantMemoryUseCase @Inject constructor(
                     nowMillis = System.currentTimeMillis(),
                     halfLifeDays = halfLifeDays,
                     threshold = effectiveThreshold,
+                    scale = provider.similarityScale,
                     limit = effectiveLimit,
                 )
             }

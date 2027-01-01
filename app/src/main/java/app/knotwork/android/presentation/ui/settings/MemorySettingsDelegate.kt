@@ -10,29 +10,35 @@ import app.knotwork.android.domain.models.MemoryImportStrategy
 import app.knotwork.android.domain.repositories.MemoryRepository
 import app.knotwork.android.domain.repositories.MemorySettings
 import app.knotwork.android.domain.services.EmbeddingProvider
+import app.knotwork.android.domain.services.MemoryModelCheck
+import app.knotwork.android.domain.services.MemoryReembedScheduler
 import app.knotwork.android.domain.services.MemorySearchStatsTracker
 import app.knotwork.android.domain.usecases.ClearAllMemoryUseCase
-import app.knotwork.android.domain.usecases.ExportMemoryBaseUseCase
 import app.knotwork.android.domain.usecases.MemoryImportResult
 import app.knotwork.android.domain.usecases.MemoryImportUseCase
+import app.knotwork.android.domain.usecases.ObserveEmbeddingProviderUseCase
 import app.knotwork.android.domain.usecases.ReembedAllMemoriesUseCase
 import app.knotwork.android.presentation.common.BoundedText
 import app.knotwork.android.presentation.common.importProblemText
 import app.knotwork.android.presentation.common.memoryImportLimitBytes
 import app.knotwork.android.presentation.common.readTextWithin
+import app.knotwork.android.presentation.ui.common.PickedDocument
 import app.knotwork.android.presentation.ui.common.resolve
+import app.knotwork.android.presentation.ui.memory.MemoryExporter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 import java.io.InputStream
-import java.io.OutputStream
 
 /**
  * Memory category delegate of [SettingsViewModel].
@@ -53,10 +59,13 @@ import java.io.OutputStream
  * @property memoryRepository Source of the live aggregate stats.
  * @property memorySearchStatsTracker Rolling average of recent similarity scores.
  * @property embeddingProviders Hilt-registered embedding providers (dropdown source + validation set).
+ * @property memoryModelCheck Names the active model when it cannot tell facts from questions.
  * @property clearAllMemoryUseCase Wipes the entire memory base.
- * @property exportMemoryBaseUseCase Serialises the memory base to a stream.
+ * @property memoryExporter Saves the memory base into a picked document.
  * @property memoryImportUseCase Parses + imports a memory export file.
  * @property reembedAllMemoriesUseCase Re-embeds every stored chunk with the active provider.
+ * @property observeEmbeddingProvider Follows the provider that serves the memory.
+ * @property memoryReembedScheduler Recomputes the vectors the on-device provider's earlier model left.
  */
 @Suppress("TooManyFunctions")
 class MemorySettingsDelegate(
@@ -67,20 +76,27 @@ class MemorySettingsDelegate(
     private val memoryRepository: MemoryRepository,
     private val memorySearchStatsTracker: MemorySearchStatsTracker,
     private val embeddingProviders: Map<String, EmbeddingProvider>,
+    private val memoryModelCheck: MemoryModelCheck,
     private val clearAllMemoryUseCase: ClearAllMemoryUseCase,
-    private val exportMemoryBaseUseCase: ExportMemoryBaseUseCase,
+    private val memoryExporter: MemoryExporter,
     private val memoryImportUseCase: MemoryImportUseCase,
     private val reembedAllMemoriesUseCase: ReembedAllMemoriesUseCase,
+    private val observeEmbeddingProvider: ObserveEmbeddingProviderUseCase,
+    private val memoryReembedScheduler: MemoryReembedScheduler,
 ) {
+
+    /** The provider whose threshold the slider shows, and sets; `null` until it is known. */
+    private var searchProvider: EmbeddingProvider? = null
 
     init {
         loadEmbeddingProviders()
         observeMemoryPreferences()
+        observeSearchProvider()
     }
 
     /**
      * Materialises the Hilt-registered embedding-provider map into the dropdown
-     * options. The on-device default ([EmbeddingProvider.ID_USE]) is hoisted to
+     * options. The on-device default ([EmbeddingProvider.ID_MUSE]) is hoisted to
      * the top; the rest follow in a stable display-name order so the list never
      * re-shuffles between reads.
      */
@@ -88,7 +104,7 @@ class MemorySettingsDelegate(
         val options = embeddingProviders.values
             .map { EmbeddingProviderOption(id = it.id, displayName = it.displayName) }
             .sortedWith(
-                compareByDescending<EmbeddingProviderOption> { it.id == EmbeddingProvider.ID_USE }
+                compareByDescending<EmbeddingProviderOption> { it.id == EmbeddingProvider.ID_MUSE }
                     .thenBy { it.displayName },
             )
         state.update { it.copy(embeddingProviderOptions = options) }
@@ -107,12 +123,12 @@ class MemorySettingsDelegate(
             state.update { it.copy(autoExtractEnabled = value) }
         }.launchIn(scope)
 
-        memorySettings.memorySearchTopK.onEach { value ->
-            state.update { it.copy(memorySearchTopK = value) }
+        memoryModelCheck.unfitModelName.onEach { name ->
+            state.update { it.copy(memoryUnfitModelName = name) }
         }.launchIn(scope)
 
-        memorySettings.memorySearchThreshold.onEach { value ->
-            state.update { it.copy(memorySearchThreshold = value) }
+        memorySettings.memorySearchTopK.onEach { value ->
+            state.update { it.copy(memorySearchTopK = value) }
         }.launchIn(scope)
 
         memorySettings.memoryRecencyHalfLifeDays.onEach { value ->
@@ -160,6 +176,31 @@ class MemorySettingsDelegate(
         }.launchIn(scope)
     }
 
+    /**
+     * Follows the provider that answers a search, which is the on-device one while the selected one
+     * cannot be reached: its search threshold — the user's value, or the default of its scale — and
+     * the range the slider spans.
+     *
+     * When the on-device provider takes over, vectors of the model it had before may be waiting for
+     * it: a user who had switched to OpenAI by the time of the update was not asked to recompute them.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun observeSearchProvider() {
+        observeEmbeddingProvider().onEach { provider ->
+            if (provider.id == EmbeddingProvider.ID_MUSE) scope.launch { memoryReembedScheduler.rearmIfPending() }
+        }.flatMapLatest { provider ->
+            memorySettings.memorySearchThreshold(provider.id).map { value -> provider to value }
+        }.onEach { (provider, value) ->
+            searchProvider = provider
+            state.update {
+                it.copy(
+                    memorySearchThreshold = value ?: provider.similarityScale.searchDefault,
+                    memorySearchThresholdRange = provider.similarityScale.searchRange,
+                )
+            }
+        }.launchIn(scope)
+    }
+
     /** Persists the "Auto-extract from conversations" toggle. */
     fun setAutoExtractEnabled(enabled: Boolean) {
         scope.launch { memorySettings.setAutoExtractEnabled(enabled) }
@@ -193,18 +234,18 @@ class MemorySettingsDelegate(
     }
 
     /**
-     * Persists the memory-retrieval similarity threshold. Out-of-range values
-     * are rejected with [MemoryValidationError.SearchThreshold].
+     * Persists the memory-retrieval similarity threshold of the embedding
+     * provider in use, the one whose value the slider shows. Values outside the
+     * range of its scale are rejected with [MemoryValidationError.SearchThreshold].
      */
     fun setMemorySearchThreshold(value: Float) {
-        if (value < SettingsDefaults.MEMORY_SEARCH_THRESHOLD_MIN ||
-            value > SettingsDefaults.MEMORY_SEARCH_THRESHOLD_MAX
-        ) {
+        val provider = searchProvider ?: return
+        if (value !in provider.similarityScale.searchRange) {
             rejectMemoryEdit(MemoryValidationError.SearchThreshold)
             return
         }
         clearMemoryValidationError()
-        scope.launch { memorySettings.setMemorySearchThreshold(value) }
+        scope.launch { memorySettings.setMemorySearchThreshold(provider.id, value) }
     }
 
     /**
@@ -318,38 +359,37 @@ class MemorySettingsDelegate(
     }
 
     /**
-     * Exports the entire memory base into the supplied [OutputStream]. Called by
-     * the screen after the SAF launcher returns a writable URI.
+     * Exports the entire memory base into [picked], the document the user picked, and says how
+     * many memories it holds. [MemoryExporter] tells the user about a failure.
+     *
+     * @param picked The document the picker created.
      */
-    fun exportMemoryBase(target: OutputStream) {
+    fun exportMemoryBase(picked: PickedDocument) {
         scope.launch {
-            try {
-                val count = exportMemoryBaseUseCase(target)
-                emitSnackbar(appContext.getString(R.string.settings_memory_export_success, count))
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Throwable) {
-                Timber.w(e, "Memory export failed")
-                emitSnackbar(appContext.getString(R.string.settings_memory_export_failed, e.message.orEmpty()))
-            }
+            val count = memoryExporter.exportTo(picked) ?: return@launch
+            emitSnackbar(appContext.getString(R.string.settings_memory_export_success, count))
         }
     }
 
     /**
-     * Parses a memory export file from the supplied [InputStream] and, on a
-     * usable parse, stages the import dialog (strategy choice + any
-     * provider/schema warnings). A failed parse surfaces an error snackbar and
-     * stages nothing. The stream is fully read and closed here; persistence is
-     * deferred to [confirmImport] once the user picks a strategy.
+     * Parses a memory export file and, on a usable parse, stages the import dialog
+     * (strategy choice + any provider/schema warnings). A file that will not open, or
+     * a failed parse, surfaces an error snackbar and stages nothing. The stream is fully
+     * read and closed here; persistence is deferred to [confirmImport] once the user picks
+     * a strategy.
+     *
+     * @param openSource Opens the picked file, off the main thread; `null` or an exception
+     *   when its provider refuses.
      */
-    fun importMemory(source: InputStream) {
+    fun importMemory(openSource: () -> InputStream?) {
         scope.launch {
             // Bounded by the heap, not by a fixed size: the app's own export of a
             // full memory can be hundreds of MB, and what a device can parse is
             // what its heap holds (see `memoryImportLimitBytes`).
             val limitBytes = memoryImportLimitBytes(Runtime.getRuntime().maxMemory())
             val read = try {
-                withContext(Dispatchers.IO) { source.use { it.readTextWithin(limitBytes) } }
+                // Opened where it is closed: a stream handed across a cancelled `withContext` is lost open.
+                withContext(Dispatchers.IO) { openOrNull(openSource)?.use { it.readTextWithin(limitBytes) } }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
@@ -358,6 +398,10 @@ class MemorySettingsDelegate(
                 return@launch
             }
             val jsonText = when (read) {
+                null -> {
+                    emitSnackbar(appContext.getString(R.string.settings_memory_import_unreadable))
+                    return@launch
+                }
                 is BoundedText.Read -> read.text
                 is BoundedText.TooLarge -> {
                     emitSnackbar(
@@ -384,6 +428,19 @@ class MemorySettingsDelegate(
                 is MemoryImportOutcome.SchemaMismatch -> stagePendingImport(outcome.document, schemaMismatch = true)
             }
         }
+    }
+
+    /**
+     * Opens a picked file, absorbing its provider's refusal into `null`. Blocks on the provider.
+     *
+     * @param open Opens the file.
+     * @return The stream, owned by the caller, or `null` when there is none.
+     */
+    private fun openOrNull(open: () -> InputStream?): InputStream? = try {
+        open()
+    } catch (e: Exception) {
+        Timber.w(e, "Memory import: the picked file could not be opened")
+        null
     }
 
     /**

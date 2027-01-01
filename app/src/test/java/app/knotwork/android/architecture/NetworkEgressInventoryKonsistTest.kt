@@ -451,12 +451,21 @@ class NetworkEgressInventoryKonsistTest {
                     "3.1",
                     Indicator.RecordedBy(CHAT_CALLERS + EMBEDDING_CALLERS, listOf("KoogTransportFactory")),
                 ),
+            "$MAIN/data/engine/AnthropicClients.kt" to
+                Egress.Opens("3.1", Indicator.RecordedBy(CHAT_CALLERS, listOf("AnthropicClients"))),
             "$MAIN/data/engine/OpenAiCompatibleClients.kt" to
                 Egress.Opens("3.1", Indicator.RecordedBy(CHAT_CALLERS, listOf("OpenAiCompatibleClients"))),
             "$MAIN/data/engine/retry/CloudRetryPolicy.kt" to
                 Egress.None("reads the status and the requested wait of a failed call; sends nothing"),
             "$MAIN/data/engine/KoogProviderConnectionChecker.kt" to
                 Egress.Opens("3.1", Indicator.RecordsItself),
+            "$MAIN/data/network/AndroidLocalNetworkAccess.kt" to
+                Egress.None(
+                    "asks the system resolver for the address of a host the user entered, as connecting to it " +
+                        "does; opens no connection",
+                ),
+            "$MAIN/data/network/LocalNetworkBlockedException.kt" to
+                Egress.None("a client plugin that names the cause of a request that failed; starts none"),
             "$MAIN/data/network/ConnectionFailureClassifier.kt" to
                 Egress.None("names the cause of a connection check that already failed; sends nothing"),
             "$MAIN/domain/engine/executors/CloudLlmNodeExecutor.kt" to
@@ -501,7 +510,6 @@ class NetworkEgressInventoryKonsistTest {
             "$MAIN/data/network/SharedHttpClient.kt" to
                 Egress.None("builds the shared OkHttpClient and registers the cleartext guard; issues no request"),
             "$MAIN/data/engine/TextEmbedderFactory.kt" to Egress.None(MEDIAPIPE_LOGGER_REMOVED),
-            "$MAIN/data/engine/MediaPipeTextEmbeddingEngine.kt" to Egress.None(MEDIAPIPE_LOGGER_REMOVED),
             "$MAIN/data/network/CleartextGuardInterceptor.kt" to
                 Egress.None(
                     "an OkHttp interceptor on the shared client: it inspects and refuses requests " +
@@ -511,6 +519,8 @@ class NetworkEgressInventoryKonsistTest {
                 Egress.None("a deadline value the client factories pass to Koog; builds no client, sends nothing"),
             "$MAIN/data/engine/KoogModelMapper.kt" to
                 Egress.None("maps provider model ids to Koog model descriptors; no client, no call"),
+            "$MAIN/data/engine/ProviderPageModel.kt" to
+                Egress.None("describes the models Koog has no constant for; no client, no call"),
             "$MAIN/data/engine/KoogCloudLlmModelResolver.kt" to
                 Egress.None("resolves a model descriptor per provider; the call is made by the factory"),
             "$MAIN/domain/engine/CloudStreamEnd.kt" to

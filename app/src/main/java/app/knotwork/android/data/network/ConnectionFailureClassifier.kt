@@ -77,9 +77,11 @@ internal object ConnectionFailureClassifier {
         val chain = causeChain(error)
         val hop = chain.firstNotNullOfOrNull { it as? HopRefusedException }
         val handshake = chain.firstNotNullOfOrNull { it as? McpHandshakeTimeoutException }
+        val blocked = chain.any { it is LocalNetworkBlockedException }
         val answer = chain.firstNotNullOfOrNull(::httpAnswerOf)
         return when {
             hop != null -> ConnectionFailure.RedirectRefused(hop.message.orEmpty())
+            blocked -> ConnectionFailure.LocalNetworkBlocked
             handshake != null -> ConnectionFailure.HandshakeTimeout(handshake.after)
             answer != null -> byStatus(answer, error, context, now)
             chain.any(::isNotTheList) -> if (context.mcp) ConnectionFailure.NotMcp else ConnectionFailure.NoModelList

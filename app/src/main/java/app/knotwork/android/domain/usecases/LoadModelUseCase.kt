@@ -88,20 +88,15 @@ class LoadModelUseCase @Inject constructor(
                 )
             }
 
-            // Keep vision on if it was already enabled for THIS model (a prior
-            // image run). Re-initialization is a full model reload (unload +
-            // reconstruct the engine), so downgrading just to drop the vision
-            // encoder would cost far more than the memory it reclaims — the
-            // encoder is released instead when the engine is unloaded on
-            // background / memory-trim. A model switch resets to the requested
-            // mode, so vision is never forced onto a freshly loaded text-only model.
-            val sameModel = llmInferenceEngine.currentModelPath == pathToLoad
-            val enableVision = requireVision || (llmInferenceEngine.isVisionEnabled && sameModel)
-            val enableAudio = requireAudio || (llmInferenceEngine.isAudioEnabled && sameModel)
+            // Only what this caller needs. The engine keeps on what is already on for the
+            // same model: dropping an encoder means a full model reload, which costs far
+            // more than the memory it reclaims, and only the engine can tell while another
+            // load is in progress. The encoders are released when the engine is unloaded
+            // on background / memory-trim; a model switch starts from this request.
             return@withContext llmInferenceEngine.initialize(
                 pathToLoad,
-                enableVision = enableVision,
-                enableAudio = enableAudio,
+                enableVision = requireVision,
+                enableAudio = requireAudio,
             )
         } catch (e: CancellationException) {
             throw e
