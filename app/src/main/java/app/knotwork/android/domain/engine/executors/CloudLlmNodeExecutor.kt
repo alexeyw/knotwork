@@ -6,10 +6,12 @@ import ai.koog.prompt.llm.LLModel
 import ai.koog.prompt.streaming.StreamFrame
 import app.knotwork.android.domain.constants.DefaultPrompts
 import app.knotwork.android.domain.engine.AutoProvider
+import app.knotwork.android.domain.engine.CloudAnswerEnd
 import app.knotwork.android.domain.engine.CloudErrorSanitizer
 import app.knotwork.android.domain.engine.CloudLlmClientFactory
 import app.knotwork.android.domain.engine.CloudLlmModelResolver
 import app.knotwork.android.domain.engine.CloudStreamEnd
+import app.knotwork.android.domain.engine.LengthLimitNotice
 import app.knotwork.android.domain.engine.retry.CloudRetryListener
 import app.knotwork.android.domain.engine.retry.CollectingCloudRetryListener
 import app.knotwork.android.domain.engine.structured.ReasoningBlockSplitter
@@ -49,6 +51,11 @@ import javax.inject.Inject
  * during streaming, with the final aggregated text emitted as a
  * [NodeOutput.Result] together with an approximate token count for metrics.
  *
+ * **An answer that did not end as a whole one** ([CloudStreamEnd]) is not passed off as one. An
+ * answer the provider declined, broke off or never finished fails the node with that reason. One
+ * that stopped at a length limit is delivered, because a person can read its beginning, and the
+ * console and the chat ([LengthLimitNotice]) say it may be incomplete.
+ *
  * **Privacy contract — attachments never reach the cloud.** A run's image
  * attachment is delivered by [GraphExecutionEngine][app.knotwork.android.domain.engine.GraphExecutionEngine]
  * exclusively to an on-device `LITE_RT` node (via [ExecutionScope.imagePath]).
@@ -64,6 +71,7 @@ class CloudLlmNodeExecutor @Inject constructor(
     private val cloudLlmClientFactory: CloudLlmClientFactory,
     private val cloudLlmModelResolver: CloudLlmModelResolver,
     private val networkActivityTracker: NetworkActivityTracker,
+    private val lengthLimitNotice: LengthLimitNotice,
 ) : NodeExecutor {
 
     override fun execute(
@@ -154,9 +162,9 @@ class CloudLlmNodeExecutor @Inject constructor(
         val accumulatedResponse = StringBuilder()
         var emittedThinking = false
         var approximateTokenCount = 0
-        // Whether the provider ever said *why* it stopped. A dropped connection ends the
-        // stream with no finish reason, which is otherwise indistinguishable from a
-        // complete answer — see [CloudStreamEnd].
+        // Why the provider says it stopped, if it ever did. A dropped connection ends the
+        // stream with no finish reason, and a length limit or a refusal with one of its own;
+        // both are otherwise indistinguishable from a complete answer — see [CloudStreamEnd].
         var finishReason: String? = null
         // Prompt + completion tokens as the provider itself counted them, when it
         // counted them. This is the number a run ceiling should be charged, and the
@@ -211,7 +219,7 @@ class CloudLlmNodeExecutor @Inject constructor(
             // message. Scrub before it reaches the console, the trace or logcat — passing
             // the message rather than the throwable to Timber keeps the key out of the
             // logged stack trace too.
-            val safeMessage = CloudErrorSanitizer.sanitize(e)
+            val safeMessage = messageOf(selectedProvider, e)
             // The exception type is kept because it is the fastest triage signal and
             // carries no credential; only the throwable itself is withheld, since
             // logging it would print the unscrubbed message inside the stack trace.
@@ -227,18 +235,19 @@ class CloudLlmNodeExecutor @Inject constructor(
             return@channelFlow
         }
 
-        // A provider whose connection dies mid-answer does not always raise; the shared
-        // rule says when a missing finish reason means the answer was cut off.
-        if (CloudStreamEnd.cutOff(selectedProvider, model, finishReason)) {
-            emitFailure(CloudStreamEnd.truncatedMessage(selectedProvider.id))
-            return@channelFlow
-        }
-
         // Prefer what the provider counted; fall back to the delta count so a
         // provider that reports nothing still charges the ceiling something rather
-        // than running for free.
+        // than running for free. A rejected answer is charged too: it was paid for.
         val chargedTokenCount = reportedTokenCount ?: approximateTokenCount
         val tokensEstimated = reportedTokenCount == null
+
+        // A stream that ended normally is not always a whole answer; the shared rule reads
+        // how it ended from the finish reason.
+        val end = CloudStreamEnd.of(selectedProvider, model, finishReason)
+        rejectionOf(selectedProvider, end, accumulatedResponse)?.let { rejection ->
+            emitFailure(rejection, chargedTokenCount, tokensEstimated)
+            return@channelFlow
+        }
 
         val endTime = System.currentTimeMillis()
         // The metrics display divides this by elapsed time to show a generation
@@ -267,15 +276,17 @@ class CloudLlmNodeExecutor @Inject constructor(
             )
         }
 
+        consoleLineFor(selectedProvider, end)?.let { line ->
+            send(NodeOutput.Console(ConsoleEventType.SystemMessage, "CLOUD '${node.label}': $line"))
+        }
+        if (end is CloudAnswerEnd.LengthLimit) lengthLimitNotice.write(sessionId, selectedProvider, scope.run)
+
         // Record the cloud provider as the answering "model" so the root OUTPUT
         // attributes the message to the cloud source rather than to whatever local
-        // model happens to be active. selectedProvider is non-null on this success
-        // path (a null provider returns early above).
-        selectedProvider?.let { provider ->
-            scope.run.generatingModel.apply {
-                cloudLabel = provider.id
-                localModelPath = null
-            }
+        // model happens to be active.
+        scope.run.generatingModel.apply {
+            cloudLabel = selectedProvider.id
+            localModelPath = null
         }
 
         send(
@@ -290,18 +301,75 @@ class CloudLlmNodeExecutor @Inject constructor(
     }
 
     /**
+     * What the node says about a call that failed with [error].
+     *
+     * A client that reports a cut stream by raising says so in terms of its own frames; the user
+     * gets the sentence every cut answer gets.
+     *
+     * @param provider The provider that was called.
+     * @param error What the stream failed with.
+     * @return The message, free of credentials.
+     */
+    private fun messageOf(provider: CloudProvider, error: Exception): String = if (CloudStreamEnd.isCutOff(error)) {
+        CloudStreamEnd.truncatedMessage(provider.id)
+    } else {
+        CloudErrorSanitizer.sanitize(error)
+    }
+
+    /**
+     * Why the node must not hand on an answer that ended as [end], or `null` when it may.
+     *
+     * A length limit reached before any text is a failure too: the model spent it on thinking,
+     * and there is no beginning of an answer to hand on.
+     *
+     * @param provider The provider that answered.
+     * @param end How the answer ended.
+     * @param text The text that arrived.
+     * @return The failure to show, or `null`.
+     */
+    private fun rejectionOf(provider: CloudProvider, end: CloudAnswerEnd, text: CharSequence): String? =
+        if (end is CloudAnswerEnd.LengthLimit && text.isBlank()) {
+            CloudStreamEnd.lengthLimitMessage(provider.id, end)
+        } else {
+            CloudStreamEnd.rejectionOf(provider.id, end)
+        }
+
+    /**
+     * What the console says about an answer that is handed on although it may not be whole.
+     *
+     * @param provider The provider that answered.
+     * @param end How the answer ended.
+     * @return The line, or `null` when there is nothing to say.
+     */
+    private fun consoleLineFor(provider: CloudProvider, end: CloudAnswerEnd): String? = when (end) {
+        is CloudAnswerEnd.LengthLimit ->
+            "the answer from '${provider.id}' stopped at its length limit (${end.reason}) and may be incomplete"
+        is CloudAnswerEnd.Unrecognised ->
+            "'${provider.id}' ended the answer with a reason the app does not know (${end.reason}); " +
+                "the answer is used as it came"
+        else -> null
+    }
+
+    /**
      * Terminates the node with a typed failure, using the same two-emission shape as
      * the mid-stream exception path: an [AgentOrchestratorState.Error] for the live UI
      * and a [NodeExecutionResult] carrying `error`, which is what
      * [GraphExecutionEngine][app.knotwork.android.domain.engine.GraphExecutionEngine]
      * inspects to stop the run instead of forwarding the text to the next node.
      *
-     * @param reason User-facing explanation of why no cloud call was attempted.
+     * @param reason User-facing explanation of why there is no answer.
+     * @param tokenCount What the rejected answer cost, or `null` when no cloud call was attempted.
+     * @param tokensEstimated Whether [tokenCount] is the app's estimate rather than the provider's figure.
      */
-    private suspend fun ProducerScope<NodeOutput>.emitFailure(reason: String) {
+    private suspend fun ProducerScope<NodeOutput>.emitFailure(
+        reason: String,
+        tokenCount: Int? = null,
+        tokensEstimated: Boolean = true,
+    ) {
         Timber.tag("PipelineDebug").e("[NODE_ERR] type=CLOUD %s", reason)
         send(NodeOutput.State(AgentOrchestratorState.Error(reason)))
-        send(NodeOutput.Result(NodeExecutionResult(error = reason)))
+        val result = NodeExecutionResult(error = reason, tokenCount = tokenCount, tokensEstimated = tokensEstimated)
+        send(NodeOutput.Result(result))
     }
 
     /**

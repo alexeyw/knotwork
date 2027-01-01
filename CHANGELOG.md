@@ -81,6 +81,15 @@ details.
 
 ### Fixed
 
+- **A cloud answer the provider stopped is no longer passed off as whole.** When
+  a reply reached a length limit, the app went on with the part that arrived
+  and said nothing. You still get that part, and the chat and the console now say
+  that it may be incomplete. Steps that need a complete answer, such as a plan or
+  a tool's arguments, fail instead, and `delegate_task` returns the text marked as
+  partial. A reply the model declined, a content filter stopped or the provider
+  broke off is now an error that names the reason. Two cases stay out of reach:
+  Ollama does not tell the app why a reply ended, and a reply of OpenAI's Codex
+  and Pro models that reached the limit is reported as cut off.
 - **Memory compaction keeps a fact it cannot compare with its summary.** After
   you switch the embedding model, older memories keep their old vectors until you
   run **Re-embed**. If compaction ran before that, it could delete a memory that

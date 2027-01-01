@@ -13,6 +13,7 @@ import app.knotwork.android.domain.models.ChatImportReason
 import app.knotwork.android.domain.models.ChatMessage
 import app.knotwork.android.domain.models.ChatSession
 import app.knotwork.android.domain.models.ClarificationRequest
+import app.knotwork.android.domain.models.CloudProvider
 import app.knotwork.android.domain.models.HardCeilingBreach
 import app.knotwork.android.domain.models.LocalBackend
 import app.knotwork.android.domain.models.LocalModel
@@ -148,6 +149,8 @@ class ChatHomeViewModelTest {
         override fun toolDenied(toolName: String): String = "row:denied:$toolName"
 
         override fun clarificationReplyNotDelivered(): String = "row:reply-not-delivered"
+
+        override fun answerReachedLengthLimit(provider: CloudProvider): String = "row:length-limit:${provider.id}"
     }
 
     private lateinit var agentOrchestratorUseCase: AgentOrchestratorUseCase

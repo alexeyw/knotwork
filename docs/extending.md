@@ -809,9 +809,12 @@ Return `false` when you have no evidence, and say why in the KDoc:
 - **A client that never emits a finish reason** (Koog's Ollama client) —
   returning `true` fails *every healthy run*, because absence carries no
   information.
-- **A client you could not test** (Anthropic, whose parser rejected the
-  crafted SSE fixture) — the existing entries record "excluded pending
-  measurement" rather than a guess, and so should yours.
+- **A client that raises on a cut** (Anthropic's) — there is nothing to
+  look for: `CloudStreamEnd.isCutOff` recognises the exception, and every
+  caller reports it in the same words.
+- **A server you could not test** (OpenRouter, Groq, a server the user
+  runs) — the existing entries record "excluded pending measurement" rather
+  than a guess, and so should yours.
 
 The answer can depend on the model, not only the provider: Koog's OpenAI
 client sends a model that supports only the Responses API through that API,
@@ -824,7 +827,12 @@ To measure it, point the client's `baseUrl` at a local socket stub from a
 JVM test and cut the socket mid-stream: the Koog clients accept `baseUrl`
 in their settings, so this exercises the real SSE branch on the same
 engine the device uses. Compare the terminal frame of a cut stream
-against a complete one. Whatever you conclude, write the evidence into
+against a complete one. Then look up the finish reasons the provider
+documents and check that `CloudStreamEnd` knows each of them: whole, length
+limit, refusal or interruption. One it does not know lets the answer through
+with a console line, so a refusal under a new name would pass as an answer.
+Add the provider to the lists of `CloudAnswerEndEndToEndTest`, which runs the
+three callers on them. Whatever you conclude, write the evidence into
 the KDoc entry — the table is only trustworthy while every row says what
 it is based on.
 

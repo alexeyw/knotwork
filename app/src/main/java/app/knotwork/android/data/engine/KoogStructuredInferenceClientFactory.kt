@@ -2,15 +2,18 @@ package app.knotwork.android.data.engine
 
 import ai.koog.prompt.executor.clients.LLMClient
 import ai.koog.prompt.llm.LLModel
+import ai.koog.prompt.streaming.IncompleteStreamException
 import ai.koog.prompt.streaming.StreamFrame
+import app.knotwork.android.domain.engine.CloudAnswerEnd
+import app.knotwork.android.domain.engine.CloudAnswerRejectedException
 import app.knotwork.android.domain.engine.CloudLlmClientFactory
 import app.knotwork.android.domain.engine.CloudLlmModelResolver
-import app.knotwork.android.domain.engine.CloudStreamCutOffException
 import app.knotwork.android.domain.engine.CloudStreamEnd
 import app.knotwork.android.domain.engine.structured.CloudStructuredInferenceClientFactory
 import app.knotwork.android.domain.engine.structured.StructuredInferenceClient
 import app.knotwork.android.domain.models.CloudProvider
 import app.knotwork.android.domain.repositories.NetworkActivityTracker
+import timber.log.Timber
 import javax.inject.Inject
 import javax.inject.Singleton
 import ai.koog.prompt.dsl.prompt as buildPrompt
@@ -40,10 +43,10 @@ import ai.koog.prompt.dsl.prompt as buildPrompt
  * where it should fix the answer. Each provider's own default applies, as on a first
  * attempt; the on-device path keeps the lowered temperature.
  *
- * **A cut stream is a failure.** An answer that ends without the finish reason its provider
- * always sends ([CloudStreamEnd]) is thrown as a [CloudStreamCutOffException] rather than
- * returned: the gate would otherwise validate half an answer, and a truncated token or list can
- * still parse.
+ * **An answer that did not end as a whole one is a failure.** One that was cut off, declined,
+ * broken off or stopped at a length limit ([CloudStreamEnd]) is thrown as a
+ * [CloudAnswerRejectedException] rather than returned: the gate would otherwise validate part of
+ * an answer, and a truncated token or list can still parse.
  *
  * @property cloudLlmClientFactory Builds the retry-wrapped Koog client.
  * @property cloudLlmModelResolver Resolves the configured model per provider.
@@ -91,27 +94,38 @@ private class KoogStructuredInferenceClient(
      * @param prompt The rendered prompt.
      * @param temperature The gate's override; deliberately not sent (see the factory's KDoc).
      * @return The concatenated streamed text.
-     * @throws CloudStreamCutOffException When the stream ended without the finish reason this
-     *   provider always sends.
+     * @throws CloudAnswerRejectedException When the answer did not end as a whole one.
      */
     override suspend fun infer(prompt: String, temperature: Float?): String {
         networkActivityTracker.recordOutbound()
         val builtPrompt = buildPrompt(id = "structured") { user(prompt) }
         val accumulated = StringBuilder()
         var finishReason: String? = null
-        client.executeStreaming(builtPrompt, model).collect { frame ->
-            // Told again per frame, so a long answer keeps the indicator "online".
-            networkActivityTracker.recordOutbound()
-            when (frame) {
-                is StreamFrame.TextDelta -> {
-                    accumulated.append(frame.text)
-                    onToken(frame.text)
+        try {
+            client.executeStreaming(builtPrompt, model).collect { frame ->
+                // Told again per frame, so a long answer keeps the indicator "online".
+                networkActivityTracker.recordOutbound()
+                when (frame) {
+                    is StreamFrame.TextDelta -> {
+                        accumulated.append(frame.text)
+                        onToken(frame.text)
+                    }
+                    is StreamFrame.End -> finishReason = frame.finishReason
+                    else -> Unit
                 }
-                is StreamFrame.End -> finishReason = frame.finishReason
-                else -> Unit
             }
+        } catch (e: IncompleteStreamException) {
+            Timber.d(e, "Structured answer from %s was cut off", provider.id)
+            throw CloudAnswerRejectedException(CloudStreamEnd.truncatedMessage(provider.id))
         }
-        if (CloudStreamEnd.cutOff(provider, model, finishReason)) throw CloudStreamCutOffException(provider.id)
+        val end = CloudStreamEnd.of(provider, model, finishReason)
+        val rejection = CloudStreamEnd.rejectionOf(provider.id, end)
+            // The gate needs the whole answer, so a length limit is a failure here.
+            ?: (end as? CloudAnswerEnd.LengthLimit)?.let { CloudStreamEnd.lengthLimitMessage(provider.id, it) }
+        if (rejection != null) throw CloudAnswerRejectedException(rejection)
+        if (end is CloudAnswerEnd.Unrecognised) {
+            Timber.i("Structured answer from %s ended with an unknown reason: %s", provider.id, end.reason)
+        }
         return accumulated.toString()
     }
 }

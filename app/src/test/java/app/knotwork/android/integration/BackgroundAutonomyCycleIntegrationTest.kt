@@ -388,6 +388,7 @@ class BackgroundAutonomyCycleIntegrationTest {
                 mockk<KoogClientFactory>(),
                 mockk<KoogCloudLlmModelResolver>(),
                 mockk(relaxed = true),
+                mockk(relaxed = true),
             ),
             SystemNodeExecutor(
                 llmEngine,

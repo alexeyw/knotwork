@@ -153,12 +153,12 @@ For the broader layering rationale, see
   against (route labels, intent classes). A built-in tool's description is
   also shown to the person, so the screens take a translated copy from
   `BUILT_IN_TOOL_DESCRIPTIONS`, whose English string a test holds equal to what
-  the model reads. The system rows a chat shows (a tool
-  call you denied, how a run ended) are written in the interface language when
-  saved, through `ChatSystemRows` or the run's own copy, and kept as written:
-  the model reads them in the language of the conversation. The hidden rows the
-  tool gate records for the model (an observation, a denial, a blocked call)
-  are tool results and stay English.
+  the model reads. The system rows a chat shows (a tool call you denied, an
+  answer stopped at its length limit, how a run ended) are written in the
+  interface language when saved, through `ChatSystemRows` or the run's own
+  copy, and kept as written: the model reads them in the language of the
+  conversation. The hidden rows the tool gate records for the model (an
+  observation, a denial, a blocked call) are tool results and stay English.
 - A failure the app words itself travels as a type, not a sentence: `domain` and
   `data` hand over what happened (`ModelLoadError`, `ConnectionFailure`,
   `TestProbeFailure`), and the screen names it. Text an engine, a server or the

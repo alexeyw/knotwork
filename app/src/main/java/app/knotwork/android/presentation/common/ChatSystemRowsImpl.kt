@@ -2,7 +2,10 @@ package app.knotwork.android.presentation.common
 
 import android.content.Context
 import app.knotwork.android.R
+import app.knotwork.android.domain.models.CloudProvider
+import app.knotwork.android.domain.models.ProviderId
 import app.knotwork.android.domain.services.ChatSystemRows
+import app.knotwork.android.presentation.ui.settings.provider.displayName
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -21,4 +24,9 @@ class ChatSystemRowsImpl @Inject constructor(@param:ApplicationContext private v
 
     override fun clarificationReplyNotDelivered(): String =
         context.getString(R.string.chat_system_clarification_reply_not_delivered)
+
+    override fun answerReachedLengthLimit(provider: CloudProvider): String = context.getString(
+        R.string.chat_system_answer_length_limit,
+        ProviderId.entries.first { it.cloudProvider == provider }.displayName(context),
+    )
 }

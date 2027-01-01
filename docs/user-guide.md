@@ -1862,7 +1862,7 @@ The app ships with the following tools:
 |------------------|---------------------------------------------------------------------------------------|
 | **search_tool**    | Looks up a topic on Wikipedia and returns a concise summary of the top article, under its title and the search term — the top result can be about something else. **This tool leaves the device**, and it is the only built-in that does so without asking: the search term the model wrote is sent to `https://<language>.wikipedia.org`, and the tool is read-only, so no confirmation card appears. It is on from the first launch and the seeded pipeline calls it — turn it off with its switch here, or with *Block network from local model*, which withholds it. |
 | **schedule_task**  | Schedules a task to run later in the background (one-off or recurring).             |
-| **delegate_task**  | Hands a hard subtask to a configured cloud LLM and returns its whole answer to the step that called it. When the model does not name a provider, the first one set up in Settings answers. The answer is not saved to memory. Only appears when at least one cloud provider has an API key configured. |
+| **delegate_task**  | Hands a hard subtask to a configured cloud LLM and returns its whole answer to the step that called it. An answer the provider stopped at its length limit is returned as partial. When the model does not name a provider, the first one set up in Settings answers. The answer is not saved to memory. Only appears when at least one cloud provider has an API key configured. |
 | **read_file**      | Reads a text file from the agent's private workspace, truncated to a token budget so a long file never overflows the model's context; supports byte `offset`/`limit` paging. |
 | **list_files**     | Lists files in the workspace (optionally under a sub-directory) with their size and last-modified time. |
 | **find_files**     | Finds workspace files whose path matches a glob pattern (`*.md`, `reports/**`).      |
@@ -2970,13 +2970,39 @@ working setups:
 | **OpenAI**, **DeepSeek** | Yes — measured. |
 | **Google** | Yes — its client reports a broken stream as an error on its own. |
 | **Ollama** | **No.** Its client never sends the finishing marker at all, so its absence proves nothing; checking for it would fail every healthy run. |
-| **Anthropic** | **No.** We could not produce a trustworthy test either way, and guessing is exactly the failure this check exists to prevent. |
+| **Anthropic** | Yes — measured: its client reports a broken stream as an error on its own. |
 | **OpenRouter**, **Groq**, **OpenAI-compatible server** | **No — not yet measured.** Whether each server sends the marker is checked on a device before it is relied on. |
 
 For the rows marked **No**, a connection that drops mid-answer can still leave you
 with a reply that is shorter than it should be and looks finished. If an answer
 from one of those ends abruptly for no obvious reason, ask again before
 concluding the model had nothing more to say.
+
+#### An answer the provider stopped
+
+A provider can also end a reply itself, and it says why. The app goes by that
+reason:
+
+| Why the provider stopped | What happens |
+|---|---|
+| The reply reached a **length limit** — the model's own, or its context window | You get the text that arrived. A line in the chat, above the run's final answer, and one in the console say that the answer stopped at its length limit and may be incomplete. The line names the provider; one line covers all such replies of that provider in the run. |
+| The model **declined**, or a **content filter** stopped the reply | The step fails and names the provider's reason. The partial text is discarded. |
+| The provider **broke off** on its side, for example because it ran out of capacity | The step fails and names the reason. The partial text is discarded. |
+| A reason the app does not know | The answer is used as it came, and a Cloud node's console line names the reason. |
+
+Where part of an answer is of no use, a length limit is a failure too: in the
+steps that must answer in a fixed shape, and when the limit was reached before
+any text, because a model's thinking counts towards it. A condition on a cloud
+model takes the **False** branch in all these cases, as it does for a cut reply.
+`delegate_task` hands the text over marked as partial. To get the rest of a long
+answer, ask the model to go on, or split the task into smaller ones.
+
+Two cases the app cannot tell:
+
+- **Ollama.** Its client does not pass on why a reply ended, so a reply that
+  reached the limit looks whole.
+- **OpenAI's Codex and Pro models.** The reason is lost on the way as well. A
+  reply that reached the limit fails with the message that it was cut off.
 
 ### Memory
 

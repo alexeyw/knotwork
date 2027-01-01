@@ -173,6 +173,7 @@ class OpenAiResponsesStreamEndToEndTest {
                 factory,
                 KoogCloudLlmModelResolver(keys, KoogCloudModelCatalog()),
                 mockk(relaxed = true),
+                mockk(relaxed = true),
             )
             val node = NodeModel("1", NodeType.CLOUD, 0f, 0f, cloudProvider = CloudProvider.OPENAI.id)
             result = executor.execute(node, "input", "s1", "Q").toList()

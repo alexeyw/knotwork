@@ -348,6 +348,14 @@ interface Tool {
   the Responses API (the Codex and Pro lines) through that API, whose complete
   answers end without a finish reason, and fails a cut Responses stream itself.
   The check applies there to Chat Completions models only.
+- **A finish reason is read, not only looked for.** `CloudStreamEnd.of` says how
+  an answer ended. One the provider declined or broke off is a failure, like a
+  cut one. One that stopped at a length limit is delivered by the Cloud node with
+  a note in the chat (`LengthLimitNotice`) and the console, returned by
+  `delegate_task` as `Partial:`, and rejected where a whole answer is needed. A
+  reason the app does not know lets the answer through and is told. When a
+  provider documents a new reason, add it to the rule and to
+  `CloudAnswerEndEndToEndTest`.
 - **Provider error text is scrubbed before it is shown, logged or stored**
   (`CloudErrorSanitizer`). Google authenticates by query parameter, so its
   transport errors arrive carrying the API key; credentials must never reach the

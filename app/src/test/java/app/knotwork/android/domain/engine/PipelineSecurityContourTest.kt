@@ -212,6 +212,7 @@ class PipelineSecurityContourTest {
                 koogClientFactory,
                 cloudLlmModelResolver,
                 networkActivityTracker,
+                mockk(relaxed = true),
             ),
             SystemNodeExecutor(
                 llmEngine,

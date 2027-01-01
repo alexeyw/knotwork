@@ -236,6 +236,7 @@ class GraphExecutionEngineTest {
             koogClientFactory,
             cloudLlmModelResolver,
             networkActivityTracker,
+            mockk(relaxed = true),
         )
 
         val systemNodeExecutor = SystemNodeExecutor(
@@ -1599,6 +1600,7 @@ class GraphExecutionEngineTest {
                 koogClientFactory,
                 cloudLlmModelResolver,
                 networkActivityTracker,
+                mockk(relaxed = true),
             ),
             SystemNodeExecutor(
                 llmEngine,
@@ -1821,6 +1823,7 @@ class GraphExecutionEngineTest {
                     koogClientFactory,
                     cloudLlmModelResolver,
                     networkActivityTracker,
+                    mockk(relaxed = true),
                 ),
                 SystemNodeExecutor(
                     llmEngine,
