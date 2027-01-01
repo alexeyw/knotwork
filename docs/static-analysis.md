@@ -187,7 +187,7 @@ functions, all removed.
 | `complexity.LongParameterList`          | >10 function parameters, >14 constructor parameters; `@Composable` exempt. |
 | `style.UnusedImport`                    | Imports no longer referenced — ktlint's own check cannot see through extension-property imports. |
 | `style.UnusedPrivateFunction`           | Dead private/internal functions.                                        |
-| `style.UnusedPrivateProperty`           | Private properties nothing reads, and `private val` constructor parameters that only initializers read. |
+| `style.UnusedPrivateProperty`           | Private properties nothing reads, and `private val` constructor parameters that only other properties' initializers read. |
 
 **Why not simply run the strict config under type resolution.** Measured on
 this repository, that surfaces 296 findings, 263 of them from rules the project
@@ -198,9 +198,11 @@ triage via `:app:detektMain` / `:app:detektRelease` (not part of the gate).
 
 **`style.UnusedPrivateProperty` makes two different findings.** *"is unused"* means
 nothing reads the property: delete it. *"is only used as constructor parameter"*
-means only property initializers and `init` blocks read it, so the class keeps a
-field for nothing: drop `private val` and leave the parameter. A lambda created
-there holds on to the parameter by itself.
+means only other properties' initializers read it, so the class keeps a field for
+nothing: drop `private val` and leave the parameter. A lambda created in an
+initializer holds on to the parameter by itself. A parameter read only in an
+`init` block, a `by` delegate or a superclass call is not reported (probed on
+2.0.0-alpha.8), so look for those in review.
 
 ```kotlin
 class C(private val dep: Dep) { val holder = Holder(dep = dep) }  // reported
