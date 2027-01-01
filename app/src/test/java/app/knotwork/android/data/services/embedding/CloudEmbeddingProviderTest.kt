@@ -61,7 +61,7 @@ class CloudEmbeddingProviderTest {
     fun `exposes the OpenAI identity and 1536 dimension`() {
         assertEquals(EmbeddingProvider.ID_OPENAI_3_SMALL, provider.id)
         assertEquals(1536, provider.dimension)
-        assertEquals(EmbeddingSimilarityScale.UNIVERSAL_SENTENCE_ENCODER, provider.similarityScale)
+        assertEquals(EmbeddingSimilarityScale.UNMEASURED, provider.similarityScale)
     }
 
     @Test

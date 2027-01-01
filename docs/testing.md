@@ -370,7 +370,7 @@ until the action makes its unlock step optional.
 ### Two settings that are load-bearing, not decoration
 
 The AVD is given an explicit **10 GB disk**. `abiFilters` strips non-arm64
-only in `release`, so the **debug** APK carries all four ABIs at ~210 MB,
+only in `release`, so the **debug** APK carries all four ABIs at ~310 MB,
 and the default partition runs out while adb is still pushing it — *write
 failed: No space left on device*.
 

@@ -128,7 +128,8 @@ https://github.com/user-attachments/assets/2ea06de5-6832-4e0c-ad48-430f375d8b72
   signed.
 - Long-term memory: facts extracted from conversations or saved by hand, found
   by meaning when a step reads memory, with a manager for search, provenance,
-  compaction and JSON export and import. Memory search works in English — see
+  compaction and JSON export and import. A question finds facts written in other
+  languages too; English, Russian and Spanish have been measured — see
   [Known limitations](docs/faq.md#known-limitations).
 - A chat exports as one JSON file, to the share sheet or saved straight to a
   folder you pick, and imports back as a new chat. Archiving a chat takes it out

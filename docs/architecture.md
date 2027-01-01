@@ -368,14 +368,36 @@ rather than being coalesced away while a pass runs). `MemoryReembedWorker`
 pending chunks in bounded batches (so a multi-thousand-chunk import neither
 issues one oversized request nor loses progress on a mid-corpus failure)
 and clearing the flag — with WorkManager retry/backoff if the provider is
-temporarily unavailable. Retrieval never blocks on this; it simply
+temporarily unavailable. The pass waits for a battery that is not low only when
+it goes over the network. Retrieval never blocks on this; it simply
 tolerates the not-yet-repaired chunks (whose cross-space vectors score ~0)
 until the worker finishes. As a safety net for a one-off pass that was lost
 (process killed before the enqueue persisted) or exhausted its retries,
-`MainActivity` re-arms the worker on cold start whenever
-`countMemoriesNeedingReembedding()` is non-zero. The manual *Settings →
-Memory → Re-embed* action shares the same flag-clearing write so the two
-repair paths converge.
+`MemoryReembedScheduler.rearmIfPending()` re-arms the worker whenever
+`countMemoriesNeedingReembedding()` is non-zero: when the app opens
+(`StartupMaintenance`), when the foreground service starts and when a background
+run begins. It keeps a pass that is still waiting or retrying instead of queueing
+another behind it. The manual *Settings → Memory → Re-embed* action shares the
+same flag-clearing write so the two repair paths converge. That write names the
+text the vector was computed from: a memory the user edited while the pass ran
+already has a vector of its new text and is left alone.
+
+The change of the bundled model goes the same way. Up to 0.15.0 the on-device
+provider was an English model (id `use`) with vectors of 100 numbers; today's is
+multilingual (id `muse`) with 512. `rearmIfPending()` first runs
+`FlagOutdatedEmbeddingsUseCase`, which flags every chunk whose vector has exactly
+100 numbers — no other provider makes such vectors — so memory answers again
+soon after the update without anything being asked of the user. It does so only
+while the on-device model is the one in use: recomputing with OpenAI would send
+the text of every memory out, and that stays the user's decision. The check
+repeats after a memory import (a file exported right after the update can name
+`muse` and still carry the old vectors) and when the Settings screen sees the
+on-device model take over from another provider. A restore from a backup is
+completed first: until the user's OpenAI key is back, the on-device model stands
+in for OpenAI. A background run that is the first thing to start after the update
+arms the pass but does not wait for it, so that one run can still miss memories.
+A stored setting that says `use` is read as `muse`; an export that says `use`
+counts as made by another provider.
 
 ### 2.2. Long-term memory lifecycle
 
@@ -465,8 +487,9 @@ Key invariants:
    cluster's own centroid, within a small margin), and writes the summary plus
    those deletions in a single transaction. Members the summary failed to cover
    stay stored verbatim, and so does a member the embedder cannot tell apart
-   from another member (`EmbeddingSimilarityScale.indistinguishable`, 0.98 on the
-   built-in encoder, which folds Russian text into one direction), and one the
+   from another member (`EmbeddingSimilarityScale.indistinguishable`: 0.80 on the
+   built-in encoder, where a doctor's and a dentist's appointment on one day score
+   0.82), and one the
    summary cannot be compared with, being embedded by another provider; a
    summary covering fewer than two members is discarded entirely. On the read
    side the same contract holds in reverse — a summary is dropped from the

@@ -2519,8 +2519,8 @@ once the on-device model's summary has been checked to actually represent it,
 so facts a summary skipped stay in memory word-for-word, and a summary that
 turned out not to describe its group is discarded with the whole group left
 intact. The check works on the memories' embeddings, so an entry it cannot tell
-apart from another in its group — two facts of the same shape, or text the
-built-in embedder cannot read, such as Russian — is never merged. A run can
+apart from another in its group, such as a doctor's and a dentist's appointment
+on one day, is never merged. A run can
 therefore free less than it predicted — never more, and never at the cost of a
 fact whose only copy it was about to remove. If a merged
 summary and the original wording of one of its facts are both in memory (say
@@ -2568,10 +2568,13 @@ Two things are not taken from the file, whichever strategy you choose:
 
 A file holding more than 20,000 entries — the most memory can be set to keep —
 is refused whole. So is a file too large for the device to read in one go: the
-limit is a quarter of the memory the app may use, and the message names it.
+limit is a quarter of the memory the app may use, and the message names it. With
+the on-device embedding model a thousand memories take about 11 MB in the file.
 
 If the file was exported with a **different embedding provider** than the
-one the new device is using, the app shows a notice and re-computes the
+one the new device is using — a file from version 0.15.0 or earlier counts as
+one, because the on-device model has changed since — the app shows a notice and
+re-computes the
 affected embeddings automatically in the background after import — so the
 transferred entries become findable without any manual step (give it a
 moment to finish before searching). You can also force an immediate pass
@@ -2995,7 +2998,11 @@ Basic:
 Advanced:
 
 - **Search results (top-K)** (1–20, default 5), **Similarity threshold**
-  (0.30–0.90, default 0.55), **Recency half-life** (7–180 days, default 30),
+  (0.05–0.50, default 0.10, with the on-device embedding model; 0.30–0.90,
+  default 0.55, with OpenAI or Ollama — each is kept apart, because the same
+  number means different things there; you see and set the one for the model that
+  answers searches now, which is the on-device one while the provider you chose
+  has no key or is blocked), **Recency half-life** (7–180 days, default 30),
   **Compaction age** (7–90 days, default 30) and **Max stored chunks**
   (1 000–20 000, default 5 000) — the retrieval and housekeeping parameters.
 - **Compression threshold** (500–32 000 tokens, default 3 500) and **Live
@@ -3004,7 +3011,9 @@ Advanced:
   still fit.
 - **Memory summary default limit** (1–50) — how many recent chunks the
   `$MEMORY_SUMMARY` prompt variable injects.
-- **Embedding model** — on-device Universal Sentence Encoder, OpenAI or Ollama.
+- **Embedding model** — on-device (Universal Sentence Encoder Multilingual),
+  OpenAI or Ollama. The on-device model finds a memory in another language than
+  the question's; it reads the first 2,000 characters of a memory.
   OpenAI is not used, and Ollama only at a local address, while **Block network
   from local model** is on — memory falls back to the on-device model instead.
   Switching applies on the next embed/retrieval; a persistent

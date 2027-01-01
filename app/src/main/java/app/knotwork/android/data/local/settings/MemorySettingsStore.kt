@@ -12,6 +12,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import app.knotwork.android.domain.constants.SettingsDefaults
 import app.knotwork.android.domain.models.MemoryModelAnswers
 import app.knotwork.android.domain.repositories.MemorySettings
+import app.knotwork.android.domain.services.EmbeddingProvider
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import org.json.JSONArray
@@ -40,7 +41,13 @@ class MemorySettingsStore @Inject constructor(private val dataStore: DataStore<P
     private object Keys {
         val MEMORY_LAST_COMPACTED_AT = longPreferencesKey("memory_last_compacted_at")
         val MEMORY_SEARCH_TOP_K = intPreferencesKey("memory_search_top_k")
+
+        /**
+         * The search threshold of every provider but the on-device one. Up to 0.15.0 it was the
+         * only key and held the on-device value too; that value was one of another model's scale.
+         */
         val MEMORY_SEARCH_THRESHOLD = floatPreferencesKey("memory_search_threshold")
+        val MEMORY_SEARCH_THRESHOLD_ON_DEVICE = floatPreferencesKey("memory_search_threshold_on_device")
         val MEMORY_RECENCY_HALF_LIFE_DAYS = intPreferencesKey("memory_recency_half_life_days")
         val MEMORY_SUMMARY_DEFAULT_LIMIT = intPreferencesKey("memory_summary_default_limit")
         val ACTIVE_EMBEDDING_PROVIDER_ID = stringPreferencesKey("active_embedding_provider_id")
@@ -79,17 +86,21 @@ class MemorySettingsStore @Inject constructor(private val dataStore: DataStore<P
         }
     }
 
-    override val memorySearchThreshold: Flow<Float> = dataStore.preferencesOrEmpty()
-        .map { preferences ->
-            preferences[Keys.MEMORY_SEARCH_THRESHOLD]
-                ?: SettingsDefaults.MEMORY_SEARCH_THRESHOLD_DEFAULT
-        }
+    override fun memorySearchThreshold(providerId: String): Flow<Float?> = dataStore.preferencesOrEmpty()
+        .map { preferences -> preferences[searchThresholdKey(providerId)] }
 
-    override suspend fun setMemorySearchThreshold(threshold: Float) {
+    override suspend fun setMemorySearchThreshold(providerId: String, threshold: Float) {
         dataStore.edit { preferences ->
-            preferences[Keys.MEMORY_SEARCH_THRESHOLD] = threshold
+            preferences[searchThresholdKey(providerId)] = threshold
         }
     }
+
+    private fun searchThresholdKey(providerId: String): Preferences.Key<Float> =
+        if (providerId == EmbeddingProvider.ID_MUSE) {
+            Keys.MEMORY_SEARCH_THRESHOLD_ON_DEVICE
+        } else {
+            Keys.MEMORY_SEARCH_THRESHOLD
+        }
 
     override val memoryRecencyHalfLifeDays: Flow<Int> = dataStore.preferencesOrEmpty()
         .map { preferences ->
@@ -117,7 +128,7 @@ class MemorySettingsStore @Inject constructor(private val dataStore: DataStore<P
 
     override val activeEmbeddingProviderId: Flow<String> = dataStore.preferencesOrEmpty()
         .map { preferences ->
-            preferences[Keys.ACTIVE_EMBEDDING_PROVIDER_ID]
+            currentProviderId(preferences[Keys.ACTIVE_EMBEDDING_PROVIDER_ID])
                 ?: SettingsDefaults.ACTIVE_EMBEDDING_PROVIDER_ID_DEFAULT
         }
 
@@ -137,15 +148,21 @@ class MemorySettingsStore @Inject constructor(private val dataStore: DataStore<P
     }
 
     override val lastReembedProviderId: Flow<String?> = dataStore.preferencesOrEmpty()
-        .map { preferences ->
-            preferences[Keys.LAST_REEMBED_PROVIDER_ID]
-        }
+        .map { preferences -> currentProviderId(preferences[Keys.LAST_REEMBED_PROVIDER_ID]) }
 
     override suspend fun setLastReembedProviderId(id: String) {
         dataStore.edit { preferences ->
             preferences[Keys.LAST_REEMBED_PROVIDER_ID] = id
         }
     }
+
+    /**
+     * [stored] as the id a provider has today. Up to 0.15.0 the on-device provider was called
+     * [REPLACED_ON_DEVICE_PROVIDER_ID]; whoever chose it chose the on-device one, and a restored
+     * backup of such an install brings the id back.
+     */
+    private fun currentProviderId(stored: String?): String? =
+        if (stored == REPLACED_ON_DEVICE_PROVIDER_ID) EmbeddingProvider.ID_MUSE else stored
 
     override val autoExtractEnabled: Flow<Boolean> = dataStore.preferencesOrEmpty()
         .map { preferences ->
@@ -268,7 +285,9 @@ class MemorySettingsStore @Inject constructor(private val dataStore: DataStore<P
     internal fun writeRecommendedDefaults(preferences: MutablePreferences) {
         preferences[Keys.MEMORY_SUMMARY_DEFAULT_LIMIT] = SettingsDefaults.MEMORY_SUMMARY_DEFAULT_LIMIT_DEFAULT
         preferences[Keys.MEMORY_SEARCH_TOP_K] = SettingsDefaults.MEMORY_SEARCH_TOP_K_DEFAULT
-        preferences[Keys.MEMORY_SEARCH_THRESHOLD] = SettingsDefaults.MEMORY_SEARCH_THRESHOLD_DEFAULT
+        // Without a value of the user's the search takes the default of the provider's scale.
+        preferences.remove(Keys.MEMORY_SEARCH_THRESHOLD)
+        preferences.remove(Keys.MEMORY_SEARCH_THRESHOLD_ON_DEVICE)
         preferences[Keys.MEMORY_RECENCY_HALF_LIFE_DAYS] = SettingsDefaults.MEMORY_RECENCY_HALF_LIFE_DAYS_DEFAULT
         preferences[Keys.MEMORY_COMPACTION_ENABLED] = SettingsDefaults.MEMORY_COMPACTION_ENABLED_DEFAULT
         preferences[Keys.MEMORY_COMPACTION_AGE_DAYS] = SettingsDefaults.MEMORY_COMPACTION_AGE_DAYS_DEFAULT
@@ -311,6 +330,9 @@ class MemorySettingsStore @Inject constructor(private val dataStore: DataStore<P
     }
 
     private companion object {
+        /** The on-device provider's id up to 0.15.0. */
+        const val REPLACED_ON_DEVICE_PROVIDER_ID = "use"
+
         const val ANSWERS_PATH = "path"
         const val ANSWERS_SIZE = "size"
         const val ANSWERS_MODIFIED_AT = "modifiedAt"

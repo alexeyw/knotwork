@@ -196,7 +196,7 @@ data class MemoryStatCell(val label: String, val value: String)
 /**
  * One selectable embedding provider in the Memory embedding dropdown.
  *
- * @property id Stable provider id used as the selection key (e.g. `"use"`).
+ * @property id Stable provider id used as the selection key (e.g. `"muse"`).
  * @property label Human-readable provider name rendered in the dropdown.
  */
 data class EmbeddingOptionRow(val id: String, val label: String)

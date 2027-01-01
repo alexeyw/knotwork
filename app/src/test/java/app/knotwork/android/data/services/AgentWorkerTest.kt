@@ -17,6 +17,7 @@ import app.knotwork.android.domain.models.RunOrigin
 import app.knotwork.android.domain.repositories.BackgroundPromptRepository
 import app.knotwork.android.domain.repositories.ChatRepository
 import app.knotwork.android.domain.repositories.PipelineRunRepository
+import app.knotwork.android.domain.services.MemoryReembedScheduler
 import app.knotwork.android.domain.services.ScheduledTaskNotifier
 import app.knotwork.android.domain.usecases.AgentOrchestratorUseCase
 import io.mockk.Runs
@@ -61,6 +62,7 @@ class AgentWorkerTest {
     private lateinit var backgroundPrompts: BackgroundPromptRepository
     private lateinit var taskScheduler: WorkManagerTaskScheduler
     private lateinit var workManager: WorkManager
+    private val memoryReembedScheduler = mockk<MemoryReembedScheduler>(relaxed = true)
 
     @Before
     fun setup() {
@@ -102,6 +104,7 @@ class AgentWorkerTest {
             backgroundPrompts,
             taskScheduler,
             workManager,
+            memoryReembedScheduler,
         )
     }
 
@@ -172,6 +175,17 @@ class AgentWorkerTest {
         }
         every { chatRepository.getMessagesForSession(terminalRun.sessionId) } returns flowOf(messages)
     }
+
+    @Test
+    fun `given a run after an app update when it starts then the memory pass is armed before the run is queued`() =
+        runTest {
+            coEvery { chatRepository.getSessionById(SESSION_ID) } throws IllegalStateException("stop here")
+
+            buildWorker(inputData()).doWork()
+
+            coVerify(exactly = 1) { memoryReembedScheduler.rearmIfPending() }
+            coVerify(exactly = 0) { useCase.enqueueScheduled(any(), any()) }
+        }
 
     @Test
     fun `given no prompt input when doWork runs then returns failure`() = runTest {

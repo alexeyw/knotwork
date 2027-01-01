@@ -79,7 +79,7 @@ class MemoryCompactionUseCaseTest {
         coEvery { loadModelUseCase.invoke(any()) } returns Result.Success(Unit)
         coEvery { promptTemplateEngine.render(any(), any()) } answers { firstArg() }
         coEvery { embeddingProviderResolver.resolve() } returns embeddingProvider
-        every { embeddingProvider.similarityScale } returns EmbeddingSimilarityScale.UNIVERSAL_SENTENCE_ENCODER
+        every { embeddingProvider.similarityScale } returns EmbeddingSimilarityScale.UNMEASURED
         // The default summary sits at the centre of the default cluster (0, 15
         // and 30 degrees), so the coverage gate passes unless a test moves it.
         coEvery { embeddingProvider.embed(any<String>()) } returns unit(DEFAULT_SPACING)
@@ -159,8 +159,8 @@ class MemoryCompactionUseCaseTest {
 
     @Test
     fun `given a cluster of unrelated Russian facts when invoke then nothing is deleted`() = runTest {
-        // Recorded vectors of the bundled encoder: it cannot tell these facts apart,
-        // so it cannot vouch that a summary carries each of them.
+        // Recorded vectors of the bundled encoder: the summary carries none of these facts.
+        every { embeddingProvider.similarityScale } returns EmbeddingSimilarityScale.MULTILINGUAL_SENTENCE_ENCODER
         val texts = listOf("Живёт в Берлине", "Аллергия на арахис", "Работает программистом")
         val candidates = texts.mapIndexed { index, text ->
             MemoryChunk(
@@ -182,10 +182,9 @@ class MemoryCompactionUseCaseTest {
 
     @Test
     fun `given a provider that cannot tell the members apart when invoke then nothing is deleted`() = runTest {
-        // Neighbours sit at cos 15 = 0.966: told apart on the bundled encoder's scale
+        // Neighbours sit at cos 15 = 0.966: told apart on the default scale here
         // (0.98), not on this provider's.
-        every { embeddingProvider.similarityScale } returns
-            EmbeddingSimilarityScale(supersedeCandidate = 0.55f, sameFact = 0.85f, indistinguishable = 0.8f)
+        every { embeddingProvider.similarityScale } returns EmbeddingSimilarityScale.MULTILINGUAL_SENTENCE_ENCODER
         coEvery { memoryRepository.getCompactionCandidates(any()) } returns
             listOf(chunk(1, "a"), chunk(2, "b"), chunk(3, "c"))
         every { kMeansClusterer.cluster(any()) } returns listOf(listOf(0, 1, 2))

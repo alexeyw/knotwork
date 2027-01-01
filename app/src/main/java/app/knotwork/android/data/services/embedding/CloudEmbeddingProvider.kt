@@ -24,7 +24,7 @@ import kotlin.coroutines.cancellation.CancellationException
  *
  * This provider never silently falls back to another backend: doing so would
  * break its [dimension] contract (a caller sizing buffers on `dimension = 1536`
- * must not receive a 100-d on-device vector). When no key is configured
+ * must not receive a shorter on-device vector). When no key is configured
  * [isAvailable] reports `false` so `EmbeddingProviderResolver` substitutes the
  * on-device default *before* this provider is ever returned; if [embed] is
  * nonetheless called without a key it fails loudly with an [EmbeddingException].
@@ -55,7 +55,7 @@ class CloudEmbeddingProvider @Inject constructor(
 
     override val dimension: Int = DIMENSION
 
-    override val similarityScale: EmbeddingSimilarityScale = EmbeddingSimilarityScale.UNIVERSAL_SENTENCE_ENCODER
+    override val similarityScale: EmbeddingSimilarityScale = EmbeddingSimilarityScale.UNMEASURED
 
     /** Available only when the network gate admits cloud providers and a non-blank OpenAI API key is configured. */
     override suspend fun isAvailable(): Boolean = modelNetworkGate.cloudRefusal() == null &&

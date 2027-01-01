@@ -15,26 +15,25 @@ import org.junit.Before
 import org.junit.Test
 
 /**
- * Unit tests for [UseEmbeddingProvider].
+ * Unit tests for [MuseEmbeddingProvider].
  */
-class UseEmbeddingProviderTest {
+class MuseEmbeddingProviderTest {
 
     private val engine = mockk<TextEmbeddingEngine>()
-    private lateinit var provider: UseEmbeddingProvider
+    private lateinit var provider: MuseEmbeddingProvider
 
     @Before
     fun setup() {
-        provider = UseEmbeddingProvider(engine)
+        provider = MuseEmbeddingProvider(engine)
     }
 
     @Test
     fun `exposes the on-device identity and the dimension the bundled model returns`() {
-        assertEquals(EmbeddingProvider.ID_USE, provider.id)
-        // Recorded from the shipped model file (the fixture pins its SHA-256); the
-        // 512 this test once asserted was assumed, not read from the file.
+        assertEquals(EmbeddingProvider.ID_MUSE, provider.id)
+        // Recorded from the shipped model file (the fixture pins its SHA-256).
         assertEquals(MemorySupersedeFixture.dimension, provider.dimension)
         assertTrue(provider.displayName.isNotBlank())
-        assertEquals(EmbeddingSimilarityScale.UNIVERSAL_SENTENCE_ENCODER, provider.similarityScale)
+        assertEquals(EmbeddingSimilarityScale.MULTILINGUAL_SENTENCE_ENCODER, provider.similarityScale)
     }
 
     @Test

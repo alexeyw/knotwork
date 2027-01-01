@@ -242,13 +242,12 @@ screen's search), work down this list:
   duplicate does not spend a second slot. The surviving copy is the
   pinned one if there is one, otherwise the best-ranked — and at about equal
   relevance and age, one you saved by hand ranks above an extracted one.
-  With the on-device embedding model this also catches unrelated entries
-  written in Russian, which it cannot tell apart — see [Known
-  limitations](faq.md#known-limitations).
 - **The entry is queued for re-embedding.** A chunk imported under a
   different embedding provider can't be matched until the background
-  re-embed finishes (it scores ~0 in the meantime). Give it a moment, or
-  force it with **Settings → Memory → Re-embed**.
+  re-embed finishes (it scores ~0 in the meantime). The same happens once to
+  every memory after an update from version 0.15.0 or earlier, because the
+  on-device embedding model has changed. Give it a moment, or force it with
+  **Settings → Memory → Re-embed**.
 - **The provider changed.** Switching the **Embedding model** leaves
   existing chunks in the old vector space; run **Re-embed** so the whole
   store shares the active provider's space again. The Memory card shows

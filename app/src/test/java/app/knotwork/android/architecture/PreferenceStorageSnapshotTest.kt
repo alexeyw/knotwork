@@ -184,6 +184,7 @@ class PreferenceStorageSnapshotTest {
             "memory_model_answers" to "string",
             "memory_recency_half_life_days" to "int",
             "memory_search_threshold" to "float",
+            "memory_search_threshold_on_device" to "float",
             "memory_search_top_k" to "int",
             "memory_summary_default_limit" to "int",
             "pipeline_max_nesting_depth" to "int",

@@ -107,6 +107,7 @@ internal object PreferenceBackupPolicy {
         "memory_last_compacted_at" to ValueType.LONG,
         "memory_recency_half_life_days" to ValueType.INT,
         "memory_search_threshold" to ValueType.FLOAT,
+        "memory_search_threshold_on_device" to ValueType.FLOAT,
         "memory_search_top_k" to ValueType.INT,
         "memory_summary_default_limit" to ValueType.INT,
         "pipeline_max_nesting_depth" to ValueType.INT,

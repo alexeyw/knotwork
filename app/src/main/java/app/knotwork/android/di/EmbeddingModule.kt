@@ -3,8 +3,8 @@ package app.knotwork.android.di
 import app.knotwork.android.data.services.embedding.CloudEmbeddingProvider
 import app.knotwork.android.data.services.embedding.DefaultKoogEmbedderFactory
 import app.knotwork.android.data.services.embedding.KoogEmbedderFactory
+import app.knotwork.android.data.services.embedding.MuseEmbeddingProvider
 import app.knotwork.android.data.services.embedding.OllamaEmbeddingProvider
-import app.knotwork.android.data.services.embedding.UseEmbeddingProvider
 import app.knotwork.android.domain.services.EmbeddingProvider
 import dagger.Binds
 import dagger.Module
@@ -27,11 +27,11 @@ import javax.inject.Singleton
 @InstallIn(SingletonComponent::class)
 abstract class EmbeddingModule {
 
-    /** On-device Universal Sentence Encoder — the default provider. */
+    /** On-device Universal Sentence Encoder Multilingual — the default provider. */
     @Binds
     @IntoMap
-    @StringKey(EmbeddingProvider.ID_USE)
-    abstract fun bindUseEmbeddingProvider(provider: UseEmbeddingProvider): EmbeddingProvider
+    @StringKey(EmbeddingProvider.ID_MUSE)
+    abstract fun bindMuseEmbeddingProvider(provider: MuseEmbeddingProvider): EmbeddingProvider
 
     /** OpenAI `text-embedding-3-small` (cloud). */
     @Binds

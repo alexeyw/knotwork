@@ -19,7 +19,7 @@ import kotlin.math.sin
 class CompactionCoverageVerifierTest {
 
     private val verifier = CompactionCoverageVerifier()
-    private val scale = EmbeddingSimilarityScale.UNIVERSAL_SENTENCE_ENCODER
+    private val scale = EmbeddingSimilarityScale.UNMEASURED
 
     /** A unit vector at [degrees] in the first two dimensions. */
     private fun unit(degrees: Double): FloatArray {
@@ -171,7 +171,7 @@ class CompactionCoverageVerifierTest {
 
     // ─── Members the embedder cannot tell apart ────────────────────────────
 
-    /** A chunk carrying the vector the bundled USE file recorded for [text]. */
+    /** A chunk carrying the vector the bundled model has for [text]. */
     private fun recorded(id: Long, text: String) =
         MemoryChunk(id = id, text = text, embedding = MemorySupersedeFixture.vector(text), timestamp = 0L)
 
@@ -198,22 +198,22 @@ class CompactionCoverageVerifierTest {
             chunk(1, unit(0.0)),
             chunk(2, unit(15.0)),
         )
-        val wideSpread =
-            EmbeddingSimilarityScale(supersedeCandidate = 0.55f, sameFact = 0.85f, indistinguishable = 0.8f)
+        val wideSpread = EmbeddingSimilarityScale.MULTILINGUAL_SENTENCE_ENCODER
 
         // When
-        val onBundledScale = verifier.verify(members, summaryEmbedding = unit(7.5), scale = scale)
+        val onNarrowScale = verifier.verify(members, summaryEmbedding = unit(7.5), scale = scale)
         val onWideScale = verifier.verify(members, summaryEmbedding = unit(7.5), scale = wideSpread)
 
         // Then
-        assertEquals(listOf(1L, 2L), onBundledScale.covered.map { it.id })
+        assertEquals(listOf(1L, 2L), onNarrowScale.covered.map { it.id })
         assertEquals(listOf(1L, 2L), onWideScale.uncovered.map { it.id })
     }
 
     @Test
     fun `given unrelated Russian facts on the on-device embedder when verified then none is covered`() {
-        // The built-in encoder folds Russian text into one direction: these three
-        // unrelated facts and a summary that carries none of them all sit at 0.99.
+        // The English encoder the app once had folded Russian text into one direction, and
+        // such a summary could stand in for facts it does not carry. The multilingual one
+        // tells these apart, and the distance to the centroid alone refuses the summary.
         val members = listOf(
             recorded(1, "Живёт в Берлине"),
             recorded(2, "Аллергия на арахис"),
@@ -223,7 +223,7 @@ class CompactionCoverageVerifierTest {
         val verdict = verifier.verify(
             members,
             summaryEmbedding = MemorySupersedeFixture.vector("Кошку зовут Мурка"),
-            scale = scale,
+            scale = EmbeddingSimilarityScale.MULTILINGUAL_SENTENCE_ENCODER,
         )
 
         assertTrue(verdict.covered.isEmpty())
@@ -241,7 +241,7 @@ class CompactionCoverageVerifierTest {
         val verdict = verifier.verify(
             members,
             summaryEmbedding = MemorySupersedeFixture.vector("Любит горы и походы"),
-            scale = scale,
+            scale = EmbeddingSimilarityScale.MULTILINGUAL_SENTENCE_ENCODER,
         )
 
         assertTrue(verdict.covered.none { it.id in setOf(1L, 2L, 3L) })

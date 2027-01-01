@@ -313,7 +313,7 @@
     <string name="settings_unit_megabytes">%1$d MB</string>
     <string name="settings_unit_kilobytes">%1$d KB</string>
     <string name="settings_unit_hours">%1$d h</string>
-    <string name="settings_memory_embedding_on_device">En el dispositivo (Universal Sentence Encoder)</string>
+    <string name="settings_memory_embedding_on_device">En el dispositivo (multilingüe)</string>
     <string name="settings_test_backend_failure_no_model">No hay ningún modelo activo seleccionado.</string>
     <string name="settings_test_backend_failure_file_missing">El archivo del modelo no está en el dispositivo. Vuelve a descargarlo.</string>
     <string name="settings_test_backend_failure_load">No se pudo cargar el modelo.</string>

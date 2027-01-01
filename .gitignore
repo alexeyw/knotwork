@@ -59,8 +59,9 @@ fastlane/test_output/
 #     config (project_id "android-ai-agent-placeholder", zeroed project_number,
 #     placeholder API key) required for local & CI builds; carries no real
 #     Firebase identifiers or secrets.
-#   * app/src/main/assets/universal_sentence_encoder.tflite — bundled on-device
-#     USE embedding model, the default embedding provider; required at runtime.
+#   * app/src/main/assets/multilingual_sentence_encoder.task — bundled on-device
+#     embedding model, the default embedding provider; required at runtime.
+#     Built by config/memory-model/build_multilingual_encoder.py.
 
 # --- IDE state ---
 # The whole `.idea/` tree is ignored. It is the state of somebody else's IDE:

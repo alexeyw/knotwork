@@ -4,10 +4,8 @@ import app.knotwork.android.domain.models.MemoryChunk
 import app.knotwork.android.domain.repositories.MemoryRepository
 import app.knotwork.android.domain.services.EmbeddingProvider
 import app.knotwork.android.domain.services.EmbeddingProviderResolver
-import io.mockk.Runs
 import io.mockk.coEvery
 import io.mockk.coVerify
-import io.mockk.just
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -32,7 +30,7 @@ class RecomputePendingEmbeddingsUseCaseTest {
         provider = mockk()
         useCase = RecomputePendingEmbeddingsUseCase(repository, resolver)
         coEvery { resolver.resolve() } returns provider
-        coEvery { repository.markMemoryReembedded(any(), any()) } just Runs
+        coEvery { repository.markMemoryReembedded(any(), any(), any()) } returns true
     }
 
     private fun chunk(id: Long, text: String) =
@@ -59,9 +57,19 @@ class RecomputePendingEmbeddingsUseCaseTest {
 
         assertEquals(2, repaired)
         coVerify(exactly = 1) { provider.embed(listOf("alpha", "beta")) }
-        coVerify(exactly = 1) { repository.markMemoryReembedded(1L, fresh[0]) }
-        coVerify(exactly = 1) { repository.markMemoryReembedded(2L, fresh[1]) }
+        coVerify(exactly = 1) { repository.markMemoryReembedded(1L, "alpha", fresh[0]) }
+        coVerify(exactly = 1) { repository.markMemoryReembedded(2L, "beta", fresh[1]) }
     }
+
+    @Test
+    fun `given a chunk edited during the pass when its vector comes back then it is not counted as repaired`() =
+        runTest {
+            coEvery { repository.getMemoriesNeedingReembedding() } returns listOf(chunk(1, "alpha"), chunk(2, "beta"))
+            coEvery { provider.embed(any<List<String>>()) } returns listOf(floatArrayOf(1f), floatArrayOf(2f))
+            coEvery { repository.markMemoryReembedded(1L, any(), any()) } returns false
+
+            assertEquals(1, useCase())
+        }
 
     @Test
     fun `skips a batch without writing when the provider returns a misaligned shorter list`() = runTest {
@@ -74,7 +82,7 @@ class RecomputePendingEmbeddingsUseCaseTest {
         val repaired = useCase()
 
         assertEquals(0, repaired)
-        coVerify(exactly = 0) { repository.markMemoryReembedded(any(), any()) }
+        coVerify(exactly = 0) { repository.markMemoryReembedded(any(), any(), any()) }
     }
 
     @Test
@@ -90,6 +98,6 @@ class RecomputePendingEmbeddingsUseCaseTest {
         }
 
         assertEquals("offline", thrown?.message)
-        coVerify(exactly = 0) { repository.markMemoryReembedded(any(), any()) }
+        coVerify(exactly = 0) { repository.markMemoryReembedded(any(), any(), any()) }
     }
 }

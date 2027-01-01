@@ -12,10 +12,11 @@ import timber.log.Timber
 
 /**
  * Background worker that re-embeds the memory chunks flagged `needsReembedding`
- * — those imported from a device whose active embedding provider differed.
+ * — those imported from a device whose active embedding provider differed, and
+ * those embedded by an on-device model the app no longer has.
  *
  * Scheduled as a one-off by [MemoryReembedScheduler] at import time (see
- * [app.knotwork.android.domain.usecases.MemoryImportUseCase]). Running the repair
+ * [app.knotwork.android.domain.usecases.MemoryImportUseCase]) and at start-up. Running the repair
  * here — rather than inline on the retrieval path — keeps retrieval O(1) and
  * gives the work WorkManager's retry/backoff: a large corpus or a temporarily
  * unavailable provider never stalls a pipeline run, and a transient failure is
@@ -24,7 +25,7 @@ import timber.log.Timber
  * [MemoryCompactionWorker] delegates to its use case).
  *
  * No agent-busy gate is needed: embedding uses the [EmbeddingProvider] backend
- * (on-device USE or a cloud endpoint), not the single-conversation
+ * (the on-device embedder or a network endpoint), not the single-conversation
  * [app.knotwork.android.domain.engine.LlmInferenceEngine] that compaction shares
  * with foreground generation.
  *
@@ -46,7 +47,7 @@ class MemoryReembedWorker @AssistedInject constructor(
      */
     override suspend fun doWork(): Result = try {
         val repaired = recomputePendingEmbeddings()
-        Timber.tag(TAG).d("Re-embedded %d imported memory chunks", repaired)
+        Timber.tag(TAG).d("Re-embedded %d memory chunks", repaired)
         Result.success()
     } catch (e: CancellationException) {
         throw e

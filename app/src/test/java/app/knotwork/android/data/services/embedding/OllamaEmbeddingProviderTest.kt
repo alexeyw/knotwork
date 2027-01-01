@@ -63,7 +63,7 @@ class OllamaEmbeddingProviderTest {
     fun `exposes the Ollama identity and 768 dimension`() {
         assertEquals(EmbeddingProvider.ID_OLLAMA, provider.id)
         assertEquals(768, provider.dimension)
-        assertEquals(EmbeddingSimilarityScale.UNIVERSAL_SENTENCE_ENCODER, provider.similarityScale)
+        assertEquals(EmbeddingSimilarityScale.UNMEASURED, provider.similarityScale)
     }
 
     @Test

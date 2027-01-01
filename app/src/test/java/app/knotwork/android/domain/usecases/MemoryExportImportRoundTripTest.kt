@@ -38,10 +38,10 @@ class MemoryExportImportRoundTripTest {
 
     private val scheduler = mockk<MemoryReembedScheduler>(relaxed = true)
 
-    // Retrieval resolves to the on-device USE provider; the round-trip files are
+    // Retrieval resolves to the on-device provider; the round-trip files are
     // stamped with the same provider, so no re-embedding is expected.
     private val resolver = mockk<EmbeddingProviderResolver> {
-        coEvery { resolve() } returns mockk { every { id } returns EmbeddingProvider.ID_USE }
+        coEvery { resolve() } returns mockk { every { id } returns EmbeddingProvider.ID_MUSE }
     }
 
     @Test
@@ -78,7 +78,7 @@ class MemoryExportImportRoundTripTest {
         store.seedHistory(1L, listOf(earlier))
 
         val settings = mockk<SettingsRepository>()
-        every { settings.activeEmbeddingProviderId } returns flowOf(EmbeddingProvider.ID_USE)
+        every { settings.activeEmbeddingProviderId } returns flowOf(EmbeddingProvider.ID_MUSE)
         val export = ExportMemoryBaseUseCase(store, settings, store)
         val importUseCase = MemoryImportUseCase(store, resolver, scheduler)
 
@@ -121,7 +121,7 @@ class MemoryExportImportRoundTripTest {
         )
 
         val importUseCase = MemoryImportUseCase(store, resolver, scheduler)
-        val document = MemoryExportDocument(EmbeddingProvider.ID_USE, 0L, incoming)
+        val document = MemoryExportDocument(EmbeddingProvider.ID_MUSE, 0L, incoming)
 
         val result = importUseCase.import(document, MemoryImportStrategy.Merge).getOrThrow()
 
@@ -256,9 +256,12 @@ private class InMemoryMemoryStore :
 
     override suspend fun countMemoriesNeedingReembedding(): Int = 0
 
+    override suspend fun flagMemoriesForReembedding(dimension: Int): Int = throw NotImplementedError()
+
     override suspend fun getMemoriesNeedingReembedding(): List<MemoryChunk> = throw NotImplementedError()
 
-    override suspend fun markMemoryReembedded(id: Long, embedding: FloatArray) = throw NotImplementedError()
+    override suspend fun markMemoryReembedded(id: Long, text: String, embedding: FloatArray) =
+        throw NotImplementedError()
 
     override fun observeStats(): Flow<MemoryStats> = throw NotImplementedError()
 }

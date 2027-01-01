@@ -1,30 +1,72 @@
 package app.knotwork.android.data.engine
 
 import android.content.Context
+import com.google.mediapipe.tasks.core.BaseOptions
 import com.google.mediapipe.tasks.text.textembedder.TextEmbedder
+import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 
 /**
- * Factory interface for creating [TextEmbedder] instances, allowing for easier unit testing.
+ * The bundled embedding model, loaded and ready to turn text into vectors.
+ *
+ * Exists so that what [MediaPipeTextEmbeddingEngine] does around the model can be tested on the
+ * JVM: MediaPipe's own `TextEmbedder` loads native code as soon as the class is touched.
  */
-interface TextEmbedderFactory {
+interface LoadedTextEmbedder : AutoCloseable {
+
     /**
-     * Creates a [TextEmbedder] from the given [options].
+     * Computes the vector of [text].
      *
-     * @param context Application context
-     * @param options Configuration options for the embedder
-     * @return A ready-to-use [TextEmbedder]
+     * @param text The text, no longer than the model takes.
+     * @return The vector the model produced.
+     * @throws RuntimeException When the model could not embed the text. MediaPipe's graph is broken
+     *   from then on: every later call fails too, whatever its text.
      */
-    fun createFromOptions(context: Context, options: TextEmbedder.TextEmbedderOptions): TextEmbedder
+    fun embed(text: String): FloatArray
 }
 
 /**
- * Default implementation of [TextEmbedderFactory] that delegates to MediaPipe's static factory.
+ * Loads the bundled embedding model.
  */
-class DefaultTextEmbedderFactory @Inject constructor() : TextEmbedderFactory {
+interface TextEmbedderFactory {
+
     /**
-     * @inheritDoc
+     * Loads the model. Slow (hundreds of milliseconds) and blocking.
+     *
+     * @return A new embedder, which the caller closes.
      */
-    override fun createFromOptions(context: Context, options: TextEmbedder.TextEmbedderOptions): TextEmbedder =
-        TextEmbedder.createFromOptions(context, options)
+    fun create(): LoadedTextEmbedder
+}
+
+/**
+ * Default implementation of [TextEmbedderFactory]: MediaPipe's Text Embedder over the model in the
+ * app's assets.
+ *
+ * @property context Gives MediaPipe access to the assets.
+ */
+class DefaultTextEmbedderFactory @Inject constructor(@ApplicationContext private val context: Context) :
+    TextEmbedderFactory {
+
+    override fun create(): LoadedTextEmbedder {
+        val options = TextEmbedder.TextEmbedderOptions.builder()
+            .setBaseOptions(BaseOptions.builder().setModelAssetPath(MODEL_ASSET).build())
+            .build()
+        return MediaPipeTextEmbedder(TextEmbedder.createFromOptions(context, options))
+    }
+
+    private class MediaPipeTextEmbedder(private val embedder: TextEmbedder) : LoadedTextEmbedder {
+
+        override fun embed(text: String): FloatArray =
+            embedder.embed(text).embeddingResult().embeddings().first().floatEmbedding()
+
+        override fun close() = embedder.close()
+    }
+
+    private companion object {
+        /**
+         * Universal Sentence Encoder Multilingual, made by
+         * `config/memory-model/build_multilingual_encoder.py`.
+         */
+        const val MODEL_ASSET = "multilingual_sentence_encoder.task"
+    }
 }

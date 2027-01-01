@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.preferencesOf
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import app.knotwork.android.architecture.PreferenceKeyCensus
@@ -23,6 +24,7 @@ import app.knotwork.android.domain.models.McpTransport
 import app.knotwork.android.domain.models.ToolApprovalPolicy
 import app.knotwork.android.domain.models.ToolRisk
 import app.knotwork.android.domain.models.UpdateMcpServerResult
+import app.knotwork.android.domain.services.EmbeddingProvider
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
@@ -351,14 +353,14 @@ class SettingsManagerTest {
     }
 
     @Test
-    fun `memorySearchThreshold returns default value`() = runTest {
-        val prefs = mockk<Preferences>()
-        every { prefs[memorySearchThresholdKey] } returns null
-        every { dataStore.data } returns flowOf(prefs)
-
-        val settingsManager = testSettingsManager(dataStore, secretStore)
-        val result = settingsManager.memorySearchThreshold.first()
-        assertEquals(SettingsDefaults.MEMORY_SEARCH_THRESHOLD_DEFAULT, result)
+    fun `given no threshold set when read then the user has none for any provider`() = runTest {
+        val (manager, scope) = freshManagerWithRealDataStore()
+        try {
+            assertNull(manager.memorySearchThreshold(EmbeddingProvider.ID_MUSE).first())
+            assertNull(manager.memorySearchThreshold(EmbeddingProvider.ID_OPENAI_3_SMALL).first())
+        } finally {
+            scope.cancel()
+        }
     }
 
     @Test
@@ -373,15 +375,43 @@ class SettingsManagerTest {
     }
 
     @Test
-    fun `setMemorySearchThreshold persists and is read back`() = runTest {
+    fun `given a threshold set on the device when read then the other providers keep theirs`() = runTest {
         val (manager, scope) = freshManagerWithRealDataStore()
         try {
-            manager.setMemorySearchThreshold(0.72f)
-            assertEquals(0.72f, manager.memorySearchThreshold.first())
+            manager.setMemorySearchThreshold(EmbeddingProvider.ID_MUSE, 0.2f)
+            manager.setMemorySearchThreshold(EmbeddingProvider.ID_OLLAMA, 0.72f)
+
+            assertEquals(0.2f, manager.memorySearchThreshold(EmbeddingProvider.ID_MUSE).first())
+            assertEquals(0.72f, manager.memorySearchThreshold(EmbeddingProvider.ID_OLLAMA).first())
+            assertEquals(0.72f, manager.memorySearchThreshold(EmbeddingProvider.ID_OPENAI_3_SMALL).first())
+
+            manager.resetToRecommendedDefaults()
+
+            assertNull(manager.memorySearchThreshold(EmbeddingProvider.ID_MUSE).first())
+            assertNull(manager.memorySearchThreshold(EmbeddingProvider.ID_OLLAMA).first())
         } finally {
             scope.cancel()
         }
     }
+
+    @Test
+    fun `given the stored settings of 0_15_0 when read then the on-device provider is today's and has no threshold`() =
+        runTest {
+            // Given — the provider and its marker by the id they had, and the threshold every reset wrote.
+            val stored = preferencesOf(
+                activeEmbeddingProviderIdKey to "use",
+                lastReembedProviderIdKey to "use",
+                memorySearchThresholdKey to 0.55f,
+            )
+            every { dataStore.data } returns flowOf(stored)
+            val manager = testSettingsManager(dataStore, secretStore)
+
+            // Then — no re-embed banner (both ids are equal), and no threshold of the old model's scale.
+            assertEquals(EmbeddingProvider.ID_MUSE, manager.activeEmbeddingProviderId.first())
+            assertEquals(EmbeddingProvider.ID_MUSE, manager.lastReembedProviderId.first())
+            assertNull(manager.memorySearchThreshold(EmbeddingProvider.ID_MUSE).first())
+            assertEquals(0.55f, manager.memorySearchThreshold(EmbeddingProvider.ID_OPENAI_3_SMALL).first())
+        }
 
     @Test
     fun `allowedHttpDomains returns empty list by default`() = runTest {
@@ -1856,7 +1886,7 @@ class SettingsManagerTest {
         val result = settingsManager.activeEmbeddingProviderId.first()
 
         assertEquals(SettingsDefaults.ACTIVE_EMBEDDING_PROVIDER_ID_DEFAULT, result)
-        assertEquals("use", result)
+        assertEquals(EmbeddingProvider.ID_MUSE, result)
     }
 
     @Test
@@ -1886,7 +1916,7 @@ class SettingsManagerTest {
         val (manager, scope) = freshManagerWithRealDataStore()
         try {
             // Default before any write.
-            assertEquals("use", manager.activeEmbeddingProviderId.first())
+            assertEquals(EmbeddingProvider.ID_MUSE, manager.activeEmbeddingProviderId.first())
 
             manager.setActiveEmbeddingProviderId("ollama")
 
@@ -2115,6 +2145,9 @@ class SettingsManagerTest {
                 // independent choice. A reset that wrote it would hand the user
                 // a deliberate-looking decision they never made.
                 "pipeline_max_steps_background",
+                // Removed by the reset for the same reason: unset, the threshold is the
+                // default of the provider in use, and no one number is right for all.
+                "memory_search_threshold", "memory_search_threshold_on_device",
                 // The share target's admission ledger: timestamps of recent shares,
                 // kept in the same DataStore file. A rate limit's memory, not a setting.
                 "share_admission_times",
