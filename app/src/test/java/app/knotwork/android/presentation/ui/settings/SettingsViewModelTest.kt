@@ -21,7 +21,6 @@ import app.knotwork.android.domain.services.MemoryModelCheck
 import app.knotwork.android.domain.services.MemoryReembedScheduler
 import app.knotwork.android.domain.services.MemorySearchStatsTracker
 import app.knotwork.android.domain.usecases.ClearAllMemoryUseCase
-import app.knotwork.android.domain.usecases.ExportMemoryBaseUseCase
 import app.knotwork.android.domain.usecases.GetSystemPromptVariableCatalogUseCase
 import app.knotwork.android.domain.usecases.MemoryImportUseCase
 import app.knotwork.android.domain.usecases.ObserveEmbeddingProviderUseCase
@@ -30,6 +29,7 @@ import app.knotwork.android.domain.usecases.ReembedAllMemoriesUseCase
 import app.knotwork.android.domain.usecases.ResetSamplingDefaultsUseCase
 import app.knotwork.android.domain.usecases.ResetToRecommendedDefaultsUseCase
 import app.knotwork.android.domain.usecases.TestBackendUseCase
+import app.knotwork.android.presentation.ui.memory.MemoryExporter
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -85,7 +85,7 @@ class SettingsViewModelTest {
         every { unfitModelName } returns this@SettingsViewModelTest.unfitModelName
     }
     private val clearMemory = mockk<ClearAllMemoryUseCase>(relaxed = true)
-    private val exportMemory = mockk<ExportMemoryBaseUseCase>(relaxed = true)
+    private val memoryExporter = mockk<MemoryExporter>(relaxed = true)
     private val memoryImport = mockk<MemoryImportUseCase>(relaxed = true)
     private val reembed = mockk<ReembedAllMemoriesUseCase>(relaxed = true)
     private val variableCatalog = mockk<GetSystemPromptVariableCatalogUseCase>(relaxed = true)
@@ -1001,7 +1001,7 @@ class SettingsViewModelTest {
         resetToRecommendedDefaultsUseCase = resetToRecommended,
         memoryModelCheck = memoryModelCheck,
         clearAllMemoryUseCase = clearMemory,
-        exportMemoryBaseUseCase = exportMemory,
+        memoryExporter = memoryExporter,
         memoryImportUseCase = memoryImport,
         reembedAllMemoriesUseCase = reembed,
         observeEmbeddingProvider = ObserveEmbeddingProviderUseCase(

@@ -4,17 +4,11 @@ import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -26,15 +20,12 @@ import app.knotwork.android.domain.models.PipelineRunStatus
 import app.knotwork.android.domain.models.UsageRetention
 import app.knotwork.android.domain.models.UsageTelemetrySummary
 import app.knotwork.android.presentation.ui.common.ContentResolverPickedDocument
-import app.knotwork.android.presentation.ui.common.resolve
 import app.knotwork.design.components.dialogs.ConfirmDialog
 import app.knotwork.design.components.dialogs.ConfirmDialogUi
-import app.knotwork.design.components.misc.KnotworkSnackbarHost
 import app.knotwork.design.screens.settings.UsageStatRow
 import app.knotwork.design.screens.settings.UsageTelemetryCallbacks
 import app.knotwork.design.screens.settings.UsageTelemetryContent
 import app.knotwork.design.screens.settings.UsageTelemetryViewState
-import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /** MIME type of the JSON usage-statistics export document. */
@@ -55,7 +46,6 @@ private const val MIME_JSON = "application/json"
 fun UsageTelemetryScreen(onBack: () -> Unit, viewModel: UsageTelemetryViewModel = hiltViewModel()) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val snackbarHostState = remember { SnackbarHostState() }
     var showResetConfirm by remember { mutableStateOf(false) }
 
     val exportFilename = stringResource(R.string.settings_usage_export_filename)
@@ -67,7 +57,7 @@ fun UsageTelemetryScreen(onBack: () -> Unit, viewModel: UsageTelemetryViewModel 
         viewModel.writeJsonExport(ContentResolverPickedDocument(context.contentResolver, uri))
     }
 
-    LaunchedEffect(viewModel) {
+    androidx.compose.runtime.LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
             when (event) {
                 is UsageTelemetryEvent.ShareText -> {
@@ -78,26 +68,20 @@ fun UsageTelemetryScreen(onBack: () -> Unit, viewModel: UsageTelemetryViewModel 
                     }
                     context.startActivity(Intent.createChooser(sendIntent, shareTitle))
                 }
-                // Launched: a snackbar suspends until it goes, and a share must not wait for it.
-                is UsageTelemetryEvent.ExportFailed ->
-                    launch { snackbarHostState.showSnackbar(context.resolve(event.message)) }
             }
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        UsageTelemetryContent(
-            state = buildUsageViewState(uiState),
-            callbacks = UsageTelemetryCallbacks(
-                onBack = onBack,
-                onToggleRecording = viewModel::setRecordingEnabled,
-                onShare = viewModel::shareAsText,
-                onExportJson = { exportLauncher.launch(exportFilename) },
-                onReset = { showResetConfirm = true },
-            ),
-        )
-        KnotworkSnackbarHost(hostState = snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter))
-    }
+    UsageTelemetryContent(
+        state = buildUsageViewState(uiState),
+        callbacks = UsageTelemetryCallbacks(
+            onBack = onBack,
+            onToggleRecording = viewModel::setRecordingEnabled,
+            onShare = viewModel::shareAsText,
+            onExportJson = { exportLauncher.launch(exportFilename) },
+            onReset = { showResetConfirm = true },
+        ),
+    )
 
     if (showResetConfirm) {
         ConfirmDialog(

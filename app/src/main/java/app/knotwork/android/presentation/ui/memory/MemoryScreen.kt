@@ -23,7 +23,6 @@ import app.knotwork.android.domain.models.MemoryVersion
 import app.knotwork.android.domain.usecases.CompactionEstimate
 import app.knotwork.android.presentation.common.DisplayFormat
 import app.knotwork.android.presentation.ui.common.ContentResolverPickedDocument
-import app.knotwork.android.presentation.ui.common.resolve
 import app.knotwork.design.components.misc.KnotworkSnackbarHost
 import app.knotwork.design.screens.memory.CompactionEstimateView
 import app.knotwork.design.screens.memory.MemoryBreakdownSegment
@@ -83,10 +82,6 @@ fun MemoryScreen(viewModel: MemoryViewModel = hiltViewModel(), onBack: () -> Uni
             }
             snackbarHostState.showSnackbar(text)
         }
-    }
-
-    LaunchedEffect(viewModel) {
-        viewModel.exportFailures.collect { snackbarHostState.showSnackbar(context.resolve(it)) }
     }
 
     val callbacks = MemoryCallbacks(

@@ -14,7 +14,6 @@ import app.knotwork.android.domain.services.MemoryModelCheck
 import app.knotwork.android.domain.services.MemoryReembedScheduler
 import app.knotwork.android.domain.services.MemorySearchStatsTracker
 import app.knotwork.android.domain.usecases.ClearAllMemoryUseCase
-import app.knotwork.android.domain.usecases.ExportMemoryBaseUseCase
 import app.knotwork.android.domain.usecases.MemoryImportResult
 import app.knotwork.android.domain.usecases.MemoryImportUseCase
 import app.knotwork.android.domain.usecases.ObserveEmbeddingProviderUseCase
@@ -24,10 +23,8 @@ import app.knotwork.android.presentation.common.importProblemText
 import app.knotwork.android.presentation.common.memoryImportLimitBytes
 import app.knotwork.android.presentation.common.readTextWithin
 import app.knotwork.android.presentation.ui.common.PickedDocument
-import app.knotwork.android.presentation.ui.common.PickedDocumentSave
 import app.knotwork.android.presentation.ui.common.resolve
-import app.knotwork.android.presentation.ui.common.save
-import app.knotwork.android.presentation.ui.memory.memoryExportText
+import app.knotwork.android.presentation.ui.memory.MemoryExporter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -64,7 +61,7 @@ import java.io.InputStream
  * @property embeddingProviders Hilt-registered embedding providers (dropdown source + validation set).
  * @property memoryModelCheck Names the active model when it cannot tell facts from questions.
  * @property clearAllMemoryUseCase Wipes the entire memory base.
- * @property exportMemoryBaseUseCase Serialises the memory base to a stream.
+ * @property memoryExporter Saves the memory base into a picked document.
  * @property memoryImportUseCase Parses + imports a memory export file.
  * @property reembedAllMemoriesUseCase Re-embeds every stored chunk with the active provider.
  * @property observeEmbeddingProvider Follows the provider that serves the memory.
@@ -81,7 +78,7 @@ class MemorySettingsDelegate(
     private val embeddingProviders: Map<String, EmbeddingProvider>,
     private val memoryModelCheck: MemoryModelCheck,
     private val clearAllMemoryUseCase: ClearAllMemoryUseCase,
-    private val exportMemoryBaseUseCase: ExportMemoryBaseUseCase,
+    private val memoryExporter: MemoryExporter,
     private val memoryImportUseCase: MemoryImportUseCase,
     private val reembedAllMemoriesUseCase: ReembedAllMemoriesUseCase,
     private val observeEmbeddingProvider: ObserveEmbeddingProviderUseCase,
@@ -363,19 +360,14 @@ class MemorySettingsDelegate(
 
     /**
      * Exports the entire memory base into [picked], the document the user picked, and says how
-     * it ended. A failed export removes the document.
+     * many memories it holds. [MemoryExporter] tells the user about a failure.
      *
      * @param picked The document the picker created.
      */
     fun exportMemoryBase(picked: PickedDocument) {
         scope.launch {
-            emitSnackbar(
-                when (val outcome = picked.save { exportMemoryBaseUseCase(it) }) {
-                    is PickedDocumentSave.Saved ->
-                        appContext.getString(R.string.settings_memory_export_success, outcome.value)
-                    is PickedDocumentSave.Failed -> appContext.resolve(outcome.memoryExportText())
-                },
-            )
+            val count = memoryExporter.exportTo(picked) ?: return@launch
+            emitSnackbar(appContext.getString(R.string.settings_memory_export_success, count))
         }
     }
 
@@ -391,17 +383,13 @@ class MemorySettingsDelegate(
      */
     fun importMemory(openSource: () -> InputStream?) {
         scope.launch {
-            val source = openOrNull(openSource)
-            if (source == null) {
-                emitSnackbar(appContext.getString(R.string.settings_memory_import_unreadable))
-                return@launch
-            }
             // Bounded by the heap, not by a fixed size: the app's own export of a
             // full memory can be hundreds of MB, and what a device can parse is
             // what its heap holds (see `memoryImportLimitBytes`).
             val limitBytes = memoryImportLimitBytes(Runtime.getRuntime().maxMemory())
             val read = try {
-                withContext(Dispatchers.IO) { source.use { it.readTextWithin(limitBytes) } }
+                // Opened where it is closed: a stream handed across a cancelled `withContext` is lost open.
+                withContext(Dispatchers.IO) { openOrNull(openSource)?.use { it.readTextWithin(limitBytes) } }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
@@ -410,6 +398,10 @@ class MemorySettingsDelegate(
                 return@launch
             }
             val jsonText = when (read) {
+                null -> {
+                    emitSnackbar(appContext.getString(R.string.settings_memory_import_unreadable))
+                    return@launch
+                }
                 is BoundedText.Read -> read.text
                 is BoundedText.TooLarge -> {
                     emitSnackbar(
@@ -439,20 +431,16 @@ class MemorySettingsDelegate(
     }
 
     /**
-     * Opens a picked file, absorbing its provider's refusal into `null`.
+     * Opens a picked file, absorbing its provider's refusal into `null`. Blocks on the provider.
      *
      * @param open Opens the file.
      * @return The stream, owned by the caller, or `null` when there is none.
      */
-    private suspend fun openOrNull(open: () -> InputStream?): InputStream? = withContext(Dispatchers.IO) {
-        try {
-            open()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Timber.w(e, "Memory import: the picked file could not be opened")
-            null
-        }
+    private fun openOrNull(open: () -> InputStream?): InputStream? = try {
+        open()
+    } catch (e: Exception) {
+        Timber.w(e, "Memory import: the picked file could not be opened")
+        null
     }
 
     /**

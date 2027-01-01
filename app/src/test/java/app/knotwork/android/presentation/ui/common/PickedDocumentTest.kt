@@ -12,6 +12,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
@@ -268,6 +269,19 @@ class PickedDocumentTest {
     }
 
     @Test
+    fun `given the caller is cancelled as an unwritten document is discarded then it is still removed`() = runTest {
+        val picked = FakePickedDocument()
+        // Undispatched: it is waiting for the I/O dispatcher when the cancellation comes.
+        val discarding = launch(start = CoroutineStart.UNDISPATCHED) {
+            picked.discardUnwritten(StandardTestDispatcher(testScheduler))
+        }
+
+        discarding.cancelAndJoin()
+
+        assertTrue("the empty file the picker created stayed", picked.deleteAsked)
+    }
+
+    @Test
     fun `given the caller is cancelled while saving when it ends then the document is whole`() = runTest {
         val picked = FakePickedDocument()
         val saving = launch {
@@ -292,7 +306,7 @@ class PickedDocumentTest {
 
         assertEquals(notSaved, PickedDocumentSave.Failed(UnwrittenDocument.Removed, cause = null).messageOr(notSaved))
         assertEquals(
-            UiText.of(R.string.export_unfinished_file_left, "memory.json"),
+            UiText.of(R.string.export_empty_file_left, "memory.json"),
             PickedDocumentSave.Failed(UnwrittenDocument.Left("memory.json"), cause = null).messageOr(notSaved),
         )
     }

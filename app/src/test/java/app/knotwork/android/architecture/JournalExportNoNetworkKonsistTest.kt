@@ -96,16 +96,16 @@ class JournalExportNoNetworkKonsistTest {
      * their own names, and a name-only filter left all four unguarded — which is
      * how the coverage test below earned its place on the first run.
      *
-     * The hand-off file is named in: the journals stage and write through it, it
-     * shares it with the chat export, and its name carries neither token
-     * (`ChatExportNoNetworkKonsistTest` pins what it declares).
+     * The two hand-off files are named in: the journals are staged and written through
+     * them, as the chat export is, and their names carry neither token
+     * (`ChatExportNoNetworkKonsistTest` pins what they declare).
      *
      * @return Every production file on the journal-export path.
      */
     private fun guardedFiles() = ArchitectureScope.production
         .files
         .filter { file ->
-            file.name == HAND_OFF_FILE ||
+            file.name in HAND_OFF_FILES ||
                 file.name.contains(EXPORT_TOKEN) ||
                 file.imports.any { it.name.contains(EXPORT_TOKEN) }
         }
@@ -118,8 +118,8 @@ class JournalExportNoNetworkKonsistTest {
          */
         const val EXPORT_TOKEN = "JournalExport"
 
-        /** The staging-and-writing file the journal and chat exports share. */
-        const val HAND_OFF_FILE = "ExportDocumentHandOff"
+        /** The files every export is staged for sharing and written into a picked document by. */
+        val HAND_OFF_FILES = setOf("ExportDocumentHandOff", "PickedDocument")
 
         /** Text that marks a file as talking about a journal export, for the coverage test. */
         val JOURNAL_EXPORT_MENTIONS = listOf(EXPORT_TOKEN)
@@ -130,7 +130,7 @@ class JournalExportNoNetworkKonsistTest {
          * with its UI wiring, and the two screens with their ViewModels — and a
          * filter that suddenly matches a couple of files has stopped describing it.
          */
-        const val MINIMUM_GUARDED_FILES = 8
+        const val MINIMUM_GUARDED_FILES = 9
 
         const val EMPTY_SCOPE_FAILURE =
             "the journal-export no-network guard matched almost nothing. The surface has not shrunk to a " +

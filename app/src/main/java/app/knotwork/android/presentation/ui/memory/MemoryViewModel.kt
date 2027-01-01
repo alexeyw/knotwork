@@ -2,7 +2,6 @@ package app.knotwork.android.presentation.ui.memory
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import app.knotwork.android.di.IoDispatcher
 import app.knotwork.android.domain.models.MemorySource
 import app.knotwork.android.domain.repositories.ChatRepository
 import app.knotwork.android.domain.repositories.MemoryHistoryRepository
@@ -10,21 +9,16 @@ import app.knotwork.android.domain.repositories.MemoryRepository
 import app.knotwork.android.domain.repositories.MemorySettings
 import app.knotwork.android.domain.services.EmbeddingProviderResolver
 import app.knotwork.android.domain.usecases.EstimateCompactionUseCase
-import app.knotwork.android.domain.usecases.ExportMemoryBaseUseCase
 import app.knotwork.android.domain.usecases.MemoryCompactionUseCase
 import app.knotwork.android.domain.usecases.RetrieveRelevantMemoryUseCase
 import app.knotwork.android.domain.usecases.SaveMessageToMemoryUseCase
 import app.knotwork.android.domain.usecases.SaveToMemoryOutcome
 import app.knotwork.android.presentation.ui.common.PickedDocument
-import app.knotwork.android.presentation.ui.common.PickedDocumentSave
-import app.knotwork.android.presentation.ui.common.UiText
-import app.knotwork.android.presentation.ui.common.save
 import app.knotwork.design.screens.memory.MemoryCategory
 import app.knotwork.design.screens.memory.MemoryDateFilter
 import app.knotwork.design.screens.memory.MemorySortMode
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -55,13 +49,12 @@ class MemoryViewModel @Inject constructor(
     private val memoryRepository: MemoryRepository,
     private val memorySettings: MemorySettings,
     private val embeddingProviderResolver: EmbeddingProviderResolver,
-    private val exportMemoryBaseUseCase: ExportMemoryBaseUseCase,
+    private val memoryExporter: MemoryExporter,
     private val saveMessageToMemoryUseCase: SaveMessageToMemoryUseCase,
     private val memoryCompactionUseCase: MemoryCompactionUseCase,
     private val estimateCompactionUseCase: EstimateCompactionUseCase,
     private val retrieveRelevantMemoryUseCase: RetrieveRelevantMemoryUseCase,
     private val memoryHistoryRepository: MemoryHistoryRepository,
-    @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(MemoryUiState())
@@ -82,11 +75,6 @@ class MemoryViewModel @Inject constructor(
      * layer rather than the ViewModel.
      */
     val messageEvents: SharedFlow<MemoryMessage> = _messageEvents.asSharedFlow()
-
-    private val _exportFailures = MutableSharedFlow<UiText>(extraBufferCapacity = 1)
-
-    /** Why an export left no file, for the snackbar. A finished export says nothing. */
-    val exportFailures: SharedFlow<UiText> = _exportFailures.asSharedFlow()
 
     private var searchJob: Job? = null
 
@@ -348,16 +336,13 @@ class MemoryViewModel @Inject constructor(
     }
 
     /**
-     * Writes every chunk into [picked], the document the user picked. A failure removes the
-     * document and is told through [exportFailures].
+     * Writes every chunk into [picked], the document the user picked. [MemoryExporter] tells
+     * the user about a failure; a finished export says nothing.
      *
      * @param picked The document the picker created.
      */
     fun exportAllTo(picked: PickedDocument) {
-        viewModelScope.launch {
-            val outcome = picked.save(ioDispatcher) { exportMemoryBaseUseCase(target = it, ids = null) }
-            if (outcome is PickedDocumentSave.Failed) _exportFailures.tryEmit(outcome.memoryExportText())
-        }
+        viewModelScope.launch { memoryExporter.exportTo(picked) }
     }
 
     private companion object {

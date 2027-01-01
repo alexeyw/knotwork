@@ -28,7 +28,6 @@ import app.knotwork.android.domain.settings.SettingsRegistry
 import app.knotwork.android.domain.settings.SettingsSearchEngine
 import app.knotwork.android.domain.settings.anchorKey
 import app.knotwork.android.domain.usecases.ClearAllMemoryUseCase
-import app.knotwork.android.domain.usecases.ExportMemoryBaseUseCase
 import app.knotwork.android.domain.usecases.GetSystemPromptVariableCatalogUseCase
 import app.knotwork.android.domain.usecases.MemoryImportUseCase
 import app.knotwork.android.domain.usecases.ObserveEmbeddingProviderUseCase
@@ -38,6 +37,7 @@ import app.knotwork.android.domain.usecases.ResetToRecommendedDefaultsUseCase
 import app.knotwork.android.domain.usecases.SetSurfacePipelineUseCase
 import app.knotwork.android.domain.usecases.TestBackendUseCase
 import app.knotwork.android.presentation.ui.common.PickedDocument
+import app.knotwork.android.presentation.ui.memory.MemoryExporter
 import app.knotwork.design.R
 import app.knotwork.design.components.dialogs.typedConfirmMatches
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -81,7 +81,7 @@ class SettingsViewModel @Inject constructor(
     resetToRecommendedDefaultsUseCase: ResetToRecommendedDefaultsUseCase,
     memoryModelCheck: MemoryModelCheck,
     clearAllMemoryUseCase: ClearAllMemoryUseCase,
-    exportMemoryBaseUseCase: ExportMemoryBaseUseCase,
+    memoryExporter: MemoryExporter,
     memoryImportUseCase: MemoryImportUseCase,
     reembedAllMemoriesUseCase: ReembedAllMemoriesUseCase,
     observeEmbeddingProvider: ObserveEmbeddingProviderUseCase,
@@ -127,7 +127,7 @@ class SettingsViewModel @Inject constructor(
         embeddingProviders = embeddingProviders,
         memoryModelCheck = memoryModelCheck,
         clearAllMemoryUseCase = clearAllMemoryUseCase,
-        exportMemoryBaseUseCase = exportMemoryBaseUseCase,
+        memoryExporter = memoryExporter,
         memoryImportUseCase = memoryImportUseCase,
         reembedAllMemoriesUseCase = reembedAllMemoriesUseCase,
         observeEmbeddingProvider = observeEmbeddingProvider,

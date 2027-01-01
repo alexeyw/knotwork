@@ -4,8 +4,9 @@ import app.knotwork.android.domain.usecases.ChatExportDocument
 import app.knotwork.android.domain.usecases.ExportChatUseCase
 import app.knotwork.android.presentation.ui.common.ExportDocumentHandOff
 import app.knotwork.android.presentation.ui.common.PickedDocument
+import app.knotwork.android.presentation.ui.common.PickedDocumentSave
 import app.knotwork.android.presentation.ui.common.UnwrittenDocument
-import app.knotwork.android.presentation.ui.common.discardUnwritten
+import app.knotwork.android.presentation.ui.common.saveText
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -13,7 +14,6 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import timber.log.Timber
 import java.util.Date
 
@@ -47,15 +47,14 @@ sealed interface ChatExportEvent {
     data object Saved : ChatExportEvent
 
     /**
-     * The picked file could not be written, or the rendered chat was no longer held
-     * and the empty file the picker created was removed.
+     * The picked file could not be written, or the rendered chat was no longer held;
+     * nothing is left for the user to clean up.
      */
     data object SaveFailed : ChatExportEvent
 
     /**
-     * Nothing could be written, and the provider of the picked file would not delete
-     * it: an empty file is left where the user chose to save, and they are told its
-     * name.
+     * The chat was not written, and the picked file is still there, empty or
+     * incomplete as far as the app can tell: the user is told its name.
      *
      * @property fileName The left file's name.
      */
@@ -149,11 +148,10 @@ class ChatExportDelegate(
 
     /**
      * Writes the held chat into [picked] — the document the user picked — and reports
-     * the outcome. The picker has already created the file, so a save that cannot
-     * write a byte removes it again: the render did not survive a process death
-     * while the picker was open, or the provider would not open the document. An
-     * empty file left where the user chose to save would look like a saved chat.
-     * The stream, once opened, is closed on every path.
+     * the outcome. The picker has already created the file, so a save that does not
+     * finish removes it again: the render did not survive a process death while the
+     * picker was open, the provider would not open the document, or the write failed.
+     * An empty file left where the user chose to save would look like a saved chat.
      *
      * @param picked The document the picker created.
      */
@@ -161,11 +159,12 @@ class ChatExportDelegate(
         val document = pendingSave
         pendingSave = null
         scope.launch {
-            val outputStream = if (document == null) null else withContext(ioDispatcher) { picked.openOutput() }
-            val event = when {
-                document == null || outputStream == null -> unwritten(picked)
-                ExportDocumentHandOff.write(outputStream, document.json, ioDispatcher) -> ChatExportEvent.Saved
-                else -> ChatExportEvent.SaveFailed
+            val event = when (val outcome = picked.saveText(document?.json, ioDispatcher)) {
+                is PickedDocumentSave.Saved -> ChatExportEvent.Saved
+                is PickedDocumentSave.Failed -> when (val left = outcome.document) {
+                    UnwrittenDocument.Removed, UnwrittenDocument.Untouched -> ChatExportEvent.SaveFailed
+                    is UnwrittenDocument.Left -> ChatExportEvent.FileLeft(left.fileName)
+                }
             }
             _events.tryEmit(event)
         }
@@ -184,11 +183,4 @@ class ChatExportDelegate(
     private suspend fun renderOrNull(sessionId: String): ChatExportDocument? = exportChat(sessionId)
         .onFailure { e -> Timber.w(e, "Chat export could not be rendered") }
         .getOrNull()
-
-    /** Removes [picked], which holds nothing, and names the outcome. */
-    private suspend fun unwritten(picked: PickedDocument): ChatExportEvent =
-        when (val outcome = picked.discardUnwritten(ioDispatcher)) {
-            UnwrittenDocument.Removed, UnwrittenDocument.Untouched -> ChatExportEvent.SaveFailed
-            is UnwrittenDocument.Left -> ChatExportEvent.FileLeft(outcome.fileName)
-        }
 }

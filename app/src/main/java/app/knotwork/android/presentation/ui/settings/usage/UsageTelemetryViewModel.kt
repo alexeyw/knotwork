@@ -8,6 +8,7 @@ import app.knotwork.android.domain.repositories.PipelineRepository
 import app.knotwork.android.domain.repositories.PrivacySettings
 import app.knotwork.android.domain.repositories.UsageTelemetryRepository
 import app.knotwork.android.domain.usecases.BuildUsageTelemetryExportUseCase
+import app.knotwork.android.presentation.state.TransientMessageRelay
 import app.knotwork.android.presentation.ui.common.PickedDocument
 import app.knotwork.android.presentation.ui.common.PickedDocumentSave
 import app.knotwork.android.presentation.ui.common.UiText
@@ -15,6 +16,7 @@ import app.knotwork.android.presentation.ui.common.messageOr
 import app.knotwork.android.presentation.ui.common.save
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -24,6 +26,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import timber.log.Timber
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -42,6 +45,7 @@ import javax.inject.Inject
  * @property privacySettings Owns the recording opt-in flag.
  * @property pipelineRepository Resolves `pipelineId → name` for the rows/export.
  * @property buildExport Pure renderer of the text / JSON export documents.
+ * @property messageRelay Tells the user about a failed export, on whatever screen they are by then.
  * @property ioDispatcher Carries the JSON export's reading, rendering and writing.
  */
 @HiltViewModel
@@ -50,6 +54,7 @@ class UsageTelemetryViewModel @Inject constructor(
     private val privacySettings: PrivacySettings,
     private val pipelineRepository: PipelineRepository,
     private val buildExport: BuildUsageTelemetryExportUseCase,
+    private val messageRelay: TransientMessageRelay,
     @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher,
 ) : ViewModel() {
 
@@ -76,7 +81,7 @@ class UsageTelemetryViewModel @Inject constructor(
 
     private val _events = MutableSharedFlow<UsageTelemetryEvent>(extraBufferCapacity = 1)
 
-    /** One-shot events: text to share, and an export that was not saved. */
+    /** One-shot events (share the rendered text through the system share sheet). */
     val events: SharedFlow<UsageTelemetryEvent> = _events
 
     /**
@@ -97,27 +102,27 @@ class UsageTelemetryViewModel @Inject constructor(
 
     /**
      * Renders the statistics to JSON and writes them into [picked], the document the
-     * user picked. A failure removes the document and is told through
-     * [UsageTelemetryEvent.ExportFailed].
+     * user picked. Once started the save runs to its end, and a failure is told even if the
+     * user has left the screen.
      *
      * The statistics are read anew rather than taken from [uiState]: after a process death
      * behind the picker the document arrives before the first read, when that state is all
-     * zeroes; it is all zeroes after a failed read too; and it ends with this view model,
-     * while a save started goes on.
+     * zeroes, and it is all zeroes after a failed read too.
      *
      * @param picked The document the picker created.
      */
     fun writeJsonExport(picked: PickedDocument) {
         viewModelScope.launch {
-            val outcome = picked.save(ioDispatcher) { stream ->
-                val summary = usageTelemetry.summary.first()
-                val names = pipelineRepository.observePipelineNames().first()
-                val export = buildExport(summary, names, generatedAtLabel())
-                stream.write(export.json.toByteArray())
-            }
-            if (outcome is PickedDocumentSave.Failed) {
-                val message = outcome.messageOr(UiText(R.string.settings_usage_export_failed))
-                _events.tryEmit(UsageTelemetryEvent.ExportFailed(message))
+            withContext(NonCancellable) {
+                val outcome = picked.save(ioDispatcher) { stream ->
+                    val summary = usageTelemetry.currentSummary()
+                    val names = pipelineRepository.observePipelineNames().first()
+                    val export = buildExport(summary, names, generatedAtLabel())
+                    stream.write(export.json.toByteArray())
+                }
+                if (outcome is PickedDocumentSave.Failed) {
+                    messageRelay.post(outcome.messageOr(UiText(R.string.settings_usage_export_failed)))
+                }
             }
         }
     }

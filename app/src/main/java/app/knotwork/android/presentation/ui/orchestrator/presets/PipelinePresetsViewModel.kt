@@ -11,11 +11,11 @@ import app.knotwork.android.domain.repositories.PipelinePresetRepository
 import app.knotwork.android.domain.usecases.LoadPipelineFromPresetUseCase
 import app.knotwork.android.domain.usecases.SavePipelineAsPresetUseCase
 import app.knotwork.android.presentation.state.TransientMessageRelay
-import app.knotwork.android.presentation.ui.common.ExportDocumentHandOff
 import app.knotwork.android.presentation.ui.common.PickedDocument
+import app.knotwork.android.presentation.ui.common.PickedDocumentSave
 import app.knotwork.android.presentation.ui.common.UiText
-import app.knotwork.android.presentation.ui.common.UnwrittenDocument
-import app.knotwork.android.presentation.ui.common.discardUnwritten
+import app.knotwork.android.presentation.ui.common.messageOr
+import app.knotwork.android.presentation.ui.common.saveText
 import app.knotwork.android.presentation.ui.orchestrator.OrchestratorErrorText
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -26,7 +26,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 /**
@@ -230,10 +229,10 @@ class PipelinePresetsViewModel @Inject constructor(
      * Writes the held preset into [picked], the document the user picked, and confirms
      * it; a failure surfaces through [PipelinePresetsUiState.errorMessage].
      *
-     * The picker has already created the document, so an export that cannot write a
-     * byte removes it again: the preset did not survive a process death while the
-     * picker was open, or the document would not open. When its provider will not
-     * delete it, the message names the empty file.
+     * The picker has already created the document, so an export that does not finish
+     * removes it again: the preset did not survive a process death while the picker was
+     * open, the document would not open, or the write failed. When the document is still
+     * there, the message names it.
      *
      * @param picked The document the picker created.
      */
@@ -241,41 +240,18 @@ class PipelinePresetsViewModel @Inject constructor(
         val preset = awaitingExport
         awaitingExport = null
         viewModelScope.launch {
-            val outputStream = if (preset == null) null else withContext(ioDispatcher) { picked.openOutput() }
-            val outcome = when {
-                preset == null || outputStream == null -> when (val left = picked.discardUnwritten(ioDispatcher)) {
-                    UnwrittenDocument.Removed, UnwrittenDocument.Untouched -> ExportOutcome.Failed
-                    is UnwrittenDocument.Left -> ExportOutcome.FileLeft(left.fileName)
-                }
-                ExportDocumentHandOff.write(outputStream, exportPresetToJson(preset), ioDispatcher) ->
-                    ExportOutcome.Exported
-                else -> ExportOutcome.Failed
-            }
+            val outcome = picked.saveText(preset?.let { exportPresetToJson(it) }, ioDispatcher)
             _uiState.update { state ->
                 when (outcome) {
-                    ExportOutcome.Exported -> state.copy(
+                    is PickedDocumentSave.Saved -> state.copy(
                         feedbackMessage = UiText(R.string.orchestrator_preset_exported),
                     )
-                    ExportOutcome.Failed -> state.copy(
-                        errorMessage = UiText(R.string.orchestrator_preset_export_failed),
+                    is PickedDocumentSave.Failed -> state.copy(
+                        errorMessage = outcome.messageOr(UiText(R.string.orchestrator_preset_export_failed)),
                     )
-                    is ExportOutcome.FileLeft ->
-                        state.copy(errorMessage = UiText.of(R.string.export_empty_file_left, outcome.fileName))
                 }
             }
         }
-    }
-
-    /** How a preset export into a picked document ended. */
-    private sealed interface ExportOutcome {
-        /** The preset was written. */
-        data object Exported : ExportOutcome
-
-        /** Nothing usable was written; the picked file is gone or partly written. */
-        data object Failed : ExportOutcome
-
-        /** Nothing was written and the empty file is left. */
-        data class FileLeft(val fileName: String) : ExportOutcome
     }
 
     /**

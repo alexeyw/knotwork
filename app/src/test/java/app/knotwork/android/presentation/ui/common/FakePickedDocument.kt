@@ -15,6 +15,8 @@ import java.io.OutputStream
  * @property size What the document holds before anything is written ([PickedDocument.size]):
  *   more than zero plays an existing file picked to be overwritten, `null` a provider that
  *   does not say.
+ * @property onOpen Runs as the document is opened: what happens meanwhile, such as the user
+ *   leaving the screen.
  * @param failOnWrite Whether a write to the stream throws, as a full disk does.
  * @param failOnClose Whether closing the stream throws, as a provider that went away does.
  */
@@ -23,6 +25,7 @@ class FakePickedDocument(
     private val opens: Boolean = true,
     private val deletes: Boolean = true,
     private val size: Long? = 0,
+    private val onOpen: () -> Unit = {},
     failOnWrite: Boolean = false,
     failOnClose: Boolean = false,
 ) : PickedDocument {
@@ -43,6 +46,7 @@ class FakePickedDocument(
 
     override fun openOutput(): OutputStream? {
         openCount++
+        onOpen()
         return if (opens) stream else null
     }
 

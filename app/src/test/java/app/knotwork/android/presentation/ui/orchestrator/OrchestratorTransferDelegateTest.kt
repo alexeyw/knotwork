@@ -4,7 +4,9 @@ import app.knotwork.android.R
 import app.knotwork.android.presentation.ui.common.FakePickedDocument
 import app.knotwork.android.presentation.ui.common.UiText
 import io.mockk.mockk
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -31,8 +33,8 @@ class OrchestratorTransferDelegateTest {
 
     private val uiState = MutableStateFlow(OrchestratorUiState())
 
-    private fun TestScope.delegate() = OrchestratorTransferDelegate(
-        scope = this,
+    private fun TestScope.delegate(screen: CoroutineScope = this) = OrchestratorTransferDelegate(
+        scope = screen,
         uiState = uiState,
         useCases = mockk(),
         ioDispatcher = StandardTestDispatcher(testScheduler),
@@ -137,6 +139,21 @@ class OrchestratorTransferDelegateTest {
         }
 
     @Test
+    fun `given the screen is left as the file opens when the bundle is saved then it is written whole`() = runTest {
+        uiState.value = OrchestratorUiState(pendingBundleExport = bundle)
+        val screen = CoroutineScope(StandardTestDispatcher(testScheduler))
+        val delegate = delegate(screen)
+        val picked = FakePickedDocument(onOpen = { screen.cancel() })
+
+        delegate.consumeBundleExport()
+        delegate.saveBundleTo(picked)
+        advanceUntilIdle()
+
+        assertEquals(bundle.content, picked.bytes.toString(Charsets.UTF_8))
+        assertTrue(picked.stream.closed)
+    }
+
+    @Test
     fun `given the write fails when the bundle is saved then the failure is said and the stream closed`() = runTest {
         uiState.value = OrchestratorUiState(pendingBundleExport = bundle)
         val delegate = delegate()
@@ -149,5 +166,6 @@ class OrchestratorTransferDelegateTest {
         assertTrue(picked.stream.closed)
         assertEquals(UiText.of(R.string.errors_generic_unexpected), uiState.value.errorMessage)
         assertNull(uiState.value.feedbackMessage)
+        assertTrue("a half-written file must be removed", picked.deleteAsked)
     }
 }

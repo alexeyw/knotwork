@@ -47,6 +47,15 @@ interface UsageTelemetryRepository {
     val summary: Flow<UsageTelemetrySummary>
 
     /**
+     * Reads the statistics once, for a caller that has to tell "nothing recorded" from "could
+     * not be read" — [summary] shows both as [UsageTelemetrySummary.EMPTY].
+     *
+     * @return The statistics as of now.
+     * @throws Exception When the store cannot be read.
+     */
+    suspend fun currentSummary(): UsageTelemetrySummary
+
+    /**
      * Whether local statistics recording is currently enabled (mirrors
      * [PrivacySettings.usageTelemetryEnabled]). Exposed so a hot recording
      * chokepoint can skip the work it would otherwise do to gather the data for

@@ -21,15 +21,15 @@ import java.io.OutputStream
  * A document the user picked in the system's create-document picker to save something
  * into. The picker has already created it — empty — by the time the app hears back, so
  * every answer to a pick ends one of two ways: the content written into it, or the
- * document removed again ([discardUnwritten]). The exception is an existing file picked to
+ * document removed again ([save]). The exception is an existing file picked to
  * be overwritten: until it is opened it still holds what it held, and it is left alone.
  *
  * The second way matters because what the app meant to write can be gone when the picker
  * returns: Android may end the app's process while the picker is open, and content kept
  * only in a screen's composition does not survive a rotation. An empty file left where the
  * user chose to save looks like a saved export and holds nothing. So each save-to-file
- * point holds its content in a ViewModel across the picker, or reads it when the document
- * arrives ([save]), and answers the pick with one of these; `PickedDocumentCensusTest` keeps
+ * point holds its content in a ViewModel across the picker ([saveText]), or reads it when the
+ * document arrives ([save]), and answers the pick with one of these; `PickedDocumentCensusTest` keeps
  * every `CreateDocument` launcher on this path or names why it is not.
  *
  * Every call blocks on the document's provider: make it off the main thread.
@@ -84,8 +84,9 @@ sealed interface UnwrittenDocument {
     data object Untouched : UnwrittenDocument
 
     /**
-     * The provider would not delete the document: an empty file is left, and the user
-     * has to be told its name to remove it.
+     * The document is still there, empty or unfinished, because its provider would not
+     * delete it — or would not say what it holds, and then it may be an existing file. The
+     * user has to be told its name, to look and remove it.
      *
      * @property fileName The left document's name ([PickedDocument.displayName]).
      */
@@ -103,10 +104,10 @@ sealed interface UnwrittenDocument {
  * @param ioDispatcher Dispatcher carrying the provider calls; injected so a test can
  *   drive it on the test scheduler.
  * @return [UnwrittenDocument.Removed]; [UnwrittenDocument.Untouched] for an existing file; or
- *   [UnwrittenDocument.Left] with the name the user needs to find the empty file.
+ *   [UnwrittenDocument.Left] with the name the user needs to find the file.
  */
 suspend fun PickedDocument.discardUnwritten(ioDispatcher: CoroutineDispatcher = Dispatchers.IO): UnwrittenDocument =
-    withContext(ioDispatcher) {
+    withContext(NonCancellable + ioDispatcher) {
         val size = size()
         if (size != null && size > 0) UnwrittenDocument.Untouched else remove(mayDelete = size != null)
     }
@@ -145,8 +146,7 @@ sealed interface PickedDocumentSave<out T> {
 /**
  * Lets [write] fill the document and closes it — or removes what was left unfinished.
  *
- * For a save point whose content is read when the document arrives rather than held across the
- * picker. The document is opened at [write]'s first byte, because opening empties it: a writer
+ * The document is opened at [write]'s first byte, because opening empties it: a writer
  * that renders everything first and fails there costs the user nothing of an existing file.
  * Once started, the save runs to its end even if the caller is cancelled: a user who leaves the
  * screen meanwhile finds a whole file or none. So [write] must not wait for anything that ends
@@ -180,6 +180,23 @@ suspend fun <T> PickedDocument.save(
         val left = if (output.opened) remove(mayDelete = true) else discardUnwritten(ioDispatcher)
         PickedDocumentSave.Failed(left, cause = e.takeUnless { output.refused })
     }
+}
+
+/**
+ * A [save] of text the save point held across the picker.
+ *
+ * @param text The text; `null` when there is none — it did not survive the picker, or could
+ *   not be rendered — and the document is discarded.
+ * @param ioDispatcher Dispatcher carrying the provider calls and the write.
+ * @return How the save ended.
+ */
+suspend fun PickedDocument.saveText(
+    text: String?,
+    ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+): PickedDocumentSave<Unit> = if (text == null) {
+    PickedDocumentSave.Failed(discardUnwritten(ioDispatcher), cause = null)
+} else {
+    save(ioDispatcher) { it.write(ExportDocumentHandOff.bytes(text)) }
 }
 
 /**
@@ -226,11 +243,11 @@ private class OpenedAtFirstByte(private val document: PickedDocument) : OutputSt
  * What to tell the user about this failure.
  *
  * @param notSaved The words when there is nothing for the user to clean up.
- * @return [notSaved], or the name of the document the user has to delete.
+ * @return [notSaved], or the name of the document the user has to look at.
  */
 fun PickedDocumentSave.Failed.messageOr(notSaved: UiText): UiText = when (val left = document) {
     UnwrittenDocument.Removed, UnwrittenDocument.Untouched -> notSaved
-    is UnwrittenDocument.Left -> UiText.of(R.string.export_unfinished_file_left, left.fileName)
+    is UnwrittenDocument.Left -> UiText.of(R.string.export_empty_file_left, left.fileName)
 }
 
 /**

@@ -2535,9 +2535,10 @@ picker, for backup or migration. The same
 **Export** action lives under **Settings → Memory**.
 
 If the file cannot be written — no space left, or the place you picked refused
-it — a message says so and the unfinished file is deleted. When the app cannot
-delete it, the message names the file for you to remove. An existing file you
-chose to replace stays as it was if the export fails before writing begins.
+it — a message says so, even if you have left the screen, and the unfinished file
+is deleted. When the app cannot delete it, or cannot tell what the file holds, the
+message names it for you to check. An existing file you chose to replace stays as
+it was if the export fails before writing begins.
 
 ### Moving memory to another device (export / import)
 

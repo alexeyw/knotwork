@@ -6,7 +6,9 @@ import app.knotwork.android.presentation.ui.common.FakePickedDocument
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -45,8 +47,8 @@ class ChatExportDelegateTest {
     )
 
     /** A delegate on the test scope, its write driven by the test scheduler and its clock pinned. */
-    private fun TestScope.delegate() = ChatExportDelegate(
-        scope = this,
+    private fun TestScope.delegate(screen: CoroutineScope = this) = ChatExportDelegate(
+        scope = screen,
         exportChat = exportChat,
         ioDispatcher = StandardTestDispatcher(testScheduler),
         clock = { at },
@@ -144,6 +146,23 @@ class ChatExportDelegateTest {
     }
 
     @Test
+    fun `given the screen is left as the file opens when saved then the chat is written whole`() = runTest {
+        // Opening empties the file: stopping there would cost an existing one and leave nothing.
+        coEvery { exportChat("s1") } returns Result.success(document)
+        val screen = CoroutineScope(StandardTestDispatcher(testScheduler))
+        val delegate = delegate(screen)
+        delegate.save("s1")
+        advanceUntilIdle()
+        val picked = FakePickedDocument(onOpen = { screen.cancel() })
+
+        delegate.saveTo(picked)
+        advanceUntilIdle()
+
+        assertEquals(document.json, picked.bytes.toString(Charsets.UTF_8))
+        assertTrue(picked.stream.closed)
+    }
+
+    @Test
     fun `given the write fails when saved then the failure is reported and the stream closed`() = runTest {
         coEvery { exportChat("s1") } returns Result.success(document)
         val delegate = delegate()
@@ -157,6 +176,7 @@ class ChatExportDelegateTest {
 
         assertEquals(ChatExportEvent.SaveFailed, events.last())
         assertTrue("the picked stream must be closed", picked.stream.closed)
+        assertTrue("a half-written file must be removed", picked.deleteAsked)
     }
 
     @Test
