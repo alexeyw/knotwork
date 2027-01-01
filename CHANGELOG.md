@@ -103,6 +103,12 @@ details.
   journal or file failed before writing began, the app deleted the older file; it
   now stays as it was. When one of these broke off midway, an incomplete file
   stayed; it is now deleted, or named for you to check.
+- **TalkBack no longer runs the lines of a tool call's arguments together.** On the
+  approval card, once the arguments were expanded, a line break where the
+  indentation changes was missing from what a screen reader gets. In arguments
+  that are not JSON, the last word of one line could run into the first word of
+  the next. It now gets the arguments with every line break; the card looks the
+  same.
 - **Memory compaction keeps a fact it cannot compare with its summary.** After
   you switch the embedding model, older memories keep their old vectors until you
   run **Re-embed**. If compaction ran before that, it could delete a memory that
